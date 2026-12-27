@@ -9,6 +9,75 @@ compilado junto com um runtime que implementa o hardware do GBA
 precisa do seu próprio dump (SHA-1 `cbc4382b1fff2e1b2d3112ae8fbf290aec662121`).
 Não é necessário BIOS.
 
+## Melhorias visuais
+
+O port inclui uma opção de suavização de pixel art, instalada como recurso
+opcional no launcher em **Mods → Graphics → Pixel Smoothing**:
+
+- **xBR (4x):** suaviza contornos de sprites e elementos pixelados.
+- **ScaleFX (3x):** oferece uma segunda opção de suavização, com resultado visual diferente.
+- A opção vem desativada por padrão. A escolha é salva no estado de Mods.
+- Os filtros atuam somente na imagem apresentada pelo programa; não alteram a
+  ROM, os dados do jogo, colisões, lógica ou arquivos de origem.
+
+Esses filtros são um tratamento de apresentação, não uma recriação de arte em
+alta definição. A resolução original dos recursos do GBA permanece a mesma.
+
+### Modernização de menus
+
+A modernização completa dos menus será feita com os tiles, sprites, paletas,
+fontes e elementos originais do jogo, extraídos localmente da ROM validada.
+O objetivo é reorganizá-los para PC com navegação por mouse, teclado e controle,
+sem mudar a lógica do jogo ou os dados do salvamento.
+
+A auditoria tem três partes: scanner LZ77, pré-visualização de tiles em
+4bpp/8bpp e captura do estado gráfico ao vivo pelo TCP de diagnóstico do runtime.
+Os recursos decodificados, imagens de contato, capturas VRAM/paleta/OAM e
+screenshots ficam em `build/`, nunca no Git. Os blocos candidatos ainda não
+são considerados assets de menu até serem correlacionados com uma captura real.
+
+Instale a dependência opcional de pré-visualização e rode a auditoria:
+
+```sh
+python -m pip install -r requirements-asset-audit.txt
+python -m unittest discover -s tests -v
+python tools/scan_gba_graphics.py caminho/para/SummonNight2.gba --out build/asset-audit --extract
+python tools/render_gba_tile_atlas.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --out build/asset-audit/previews
+```
+
+O CMake oferece os alvos opcionais `CraftknightAssetAudit`,
+`CraftknightAssetPreview` e `CraftknightAssetToolTests`; nenhum roda na
+compilação normal.
+
+Para mapear uma tela real, inicie o jogo com o servidor TCP de diagnóstico
+habilitado (`debug.ini`, padrão `127.0.0.1:19842`), abra o menu que deseja
+documentar e capture seu estado:
+
+```sh
+python tools/capture_gba_ui_state.py --label inventory
+python tools/capture_gba_ui_state.py --label forge --include-ewram
+python tools/render_gba_ui_capture.py build/ui-captures/inventory.json
+```
+
+A ferramenta salva screenshot, VRAM, paletas, OAM e registradores de vídeo em
+`build/ui-captures/`. O renderer produz imagens separadas dos fundos de texto
+e dos sprites não afins, usando a paleta original capturada. A composição
+completa ainda requer os casos afins, janelas, mistura e prioridade exata.
+Capture cada tela e seus estados de seleção; não envie esses arquivos ao
+repositório.
+
+### O que ainda não foi ativado
+
+- **Widescreen 16:9 real:** o runtime tem infraestrutura para isso, mas Swordcraft
+  Story 2 ainda precisa de provedores próprios para preencher as áreas laterais
+  com cenário válido e manter sprites, transições e HUD corretos. A opção fica
+  oculta até essas telas serem verificadas. Esticar a imagem ou preencher as
+  laterais com conteúdo incorreto não será tratado como widescreen concluído.
+- **Menus PC redesenhados:** ainda não foram portados; o scanner está identificando
+  recursos candidatos para o mapeamento visual de cada tela.
+- Recursos que não combinam com o jogo — como Nuzlocke, estádios de batalha
+  Pokémon ou modos de dificuldade próprios de Pokémon — não fazem parte deste port.
+
 ## Compilar no Windows
 
 1. Baixe o projeto com `git clone` (o "Download ZIP" do GitHub não serve,
@@ -61,20 +130,30 @@ até a tela de recompensa.
 Ainda não testado: forja, salvar/carregar dentro do jogo, áudio ouvido por uma
 pessoa, Windows e o restante da campanha.
 
-## Planejado (ainda não existe)
+## Auditoria de assets
 
-Widescreen 16:9, interface em HD, modo difícil, modo desafio e suporte a
-dublagem. Cada um exige engenharia reversa específica deste jogo.
-
+A auditoria da ROM USA confirmou SHA-1 e CRC32. O scanner encontrou 2.810
+candidatos LZ77; 722 têm tamanho alinhado a tiles 4bpp e 139 também alinham a
+tiles 8bpp na faixa de tamanhos usada para triagem. Esses números são filtros
+estruturais, não uma identificação de 861 imagens nem de assets de menu. O
+mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 ## Estrutura
 
 | Arquivo | Para quê |
 |---|---|
 | `game.toml` | Endereços de funções e rotinas copiadas para a RAM |
 | `tools/find_pointer_funcs.py` | Acha funções chamadas só por tabelas de ponteiros |
+| `tools/scan_gba_graphics.py` | Indexa recursos LZ77 da ROM local |
+| `tools/render_gba_tile_atlas.py` | Gera folhas locais de tiles 4bpp/8bpp |
+| `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
+| `tools/render_gba_ui_capture.py` | Reconstrói BGs de texto e sprites OBJ de uma captura |
+| `docs/MENU_ASSET_MAP.csv` | Inventário dos menus e campos para mapear cada asset |
+| `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
+| `tests/` | Testes do scanner, captura TCP e renderização de BG/OBJ |
 | `build.sh`, `BUILD-WINDOWS.bat` | Compilação |
 | `patches/` | Correção no motor (CpuSet com ponteiro desalinhado) |
-| `src/main.cpp` | Identificação do jogo para o runtime |
+| `src/main.cpp` | Identificação do jogo e configuração do runtime |
+| `mods/preloaded/` | Pacote declarativo de melhorias visuais opcionais |
 
 ## Licenças
 

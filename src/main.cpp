@@ -17,6 +17,14 @@ void configure_game(gbarecomp::RunOptions& opts, bool /*mobile*/) {
     opts.autosave_interval_seconds = 60;       // recover after a crash
     opts.resume_suspend_state_on_launch = true;
     opts.freely_resizable_window = true;
+
+    // Stable identity for this game's data-only enhancement package.
+    opts.mod_game_id = "craftknight-swordcraft2-usa";
+
+    // Do not expose widescreen until this title has verified field, sprite,
+    // transition, and HUD providers for the additional horizontal area.
+    opts.launcher_expose_widescreen = false;
+    opts.launcher_expose_adaptive_view = false;
 }
 }  // namespace
 
