@@ -207,7 +207,7 @@ def render_obj_layer(
             continue
         sprite_w, sprite_h = dimensions
         color_8bpp = bool(attr0 & (1 << 13))
-        bytes_per_tile = 64 if color_8bpp else 32
+        obj_tile_stride = 2 if color_8bpp else 1
         tile_number = attr2 & 0x03FF
         if color_8bpp:
             tile_number &= ~1
@@ -231,10 +231,12 @@ def render_obj_layer(
                 sy = sprite_h - 1 - py if vflip else py
                 tile_x, tile_y = sx // 8, sy // 8
                 if mapping_1d:
-                    obj_tile = tile_number + tile_y * tiles_per_row + tile_x
+                    obj_tile = tile_number + (tile_y * tiles_per_row + tile_x) * obj_tile_stride
                 else:
-                    obj_tile = tile_number + tile_y * 32 + tile_x
-                tile_off = OBJ_VRAM_BASE + obj_tile * bytes_per_tile
+                    obj_tile = tile_number + tile_y * 32 + tile_x * obj_tile_stride
+                # OAM tile numbers are in 32-byte units. An 8bpp tile consumes
+                # two consecutive units; its tile number is therefore even.
+                tile_off = OBJ_VRAM_BASE + obj_tile * 32
                 in_tile = (sy & 7) * 8 + (sx & 7)
                 if color_8bpp:
                     src = tile_off + in_tile
