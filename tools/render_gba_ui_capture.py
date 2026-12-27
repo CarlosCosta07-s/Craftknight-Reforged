@@ -280,9 +280,11 @@ def render_obj_layer(
         sprites.append(info)
         # Higher numeric priority is drawn first (behind). On a tie, larger
         # OAM index is drawn first so lower OAM indices remain in front.
-        draw_items.append((priority, -index, sprite_image, x, y, info))
+        draw_items.append((priority, index, sprite_image, x, y, info))
 
-    for _, _, sprite_image, x, y, _ in sorted(draw_items, key=lambda item: (item[0], item[1]), reverse=True):
+    # Higher priority numbers and higher OAM indices are drawn first (behind).
+    # Lower priority numbers and lower OAM indices therefore remain on top.
+    for _, _, sprite_image, x, y, _ in sorted(draw_items, key=lambda item: (-item[0], -item[1])):
         canvas.alpha_composite(sprite_image, (x, y))
 
     return canvas, sprites, affine_skipped
