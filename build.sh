@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Build Craftknight Reforged from your own ROM dump.
+# Linux, or Windows inside the "MSYS2 MINGW64" shell.
+#   ./build.sh "path/to/Swordcraft Story 2.gba"
+set -euo pipefail
+ROM_ARG="${1:-}"
+[ -n "$ROM_ARG" ] && ROM_ARG="$(realpath "$ROM_ARG")"
+cd "$(dirname "$0")"
+ROM=roms/swordcraft2_usa.gba
+SHA1=cbc4382b1fff2e1b2d3112ae8fbf290aec662121
+
+mkdir -p roms
+if [ -n "$ROM_ARG" ] && ! [ "$ROM_ARG" -ef "$ROM" ]; then cp -f "$ROM_ARG" "$ROM"; fi
+[ -f "$ROM" ] || { echo "ROM not found. Usage: ./build.sh path/to/game.gba"; exit 1; }
+echo "$SHA1  $ROM" | sha1sum -c - >/dev/null 2>&1 || { echo "Wrong ROM: need the USA version (SHA-1 $SHA1)"; exit 1; }
+
+git submodule update --init gbarecomp recomp-ui
+# Only the engine's build dependencies (skips the large Android SDL checkout).
+git -C gbarecomp submodule update --init external
+
+for p in "$PWD"/patches/*.patch; do
+    git -C gbarecomp apply --reverse --check "$p" 2>/dev/null || git -C gbarecomp apply "$p"
+done
+
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+# Each compile job can use a few GB of RAM. Raise JOBS if you have plenty.
+cmake --build build --target CraftknightReforged -j "${JOBS:-4}"
+echo "Done: build/CraftknightReforged"

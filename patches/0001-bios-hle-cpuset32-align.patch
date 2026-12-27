@@ -1,0 +1,16 @@
+diff --git a/src/runtime/bios_hle.cpp b/src/runtime/bios_hle.cpp
+index e31088f..39a2a3d 100644
+--- a/src/runtime/bios_hle.cpp
++++ b/src/runtime/bios_hle.cpp
+@@ -223,6 +223,11 @@ void do_cpu_set() {
+     bool fixed = (ctrl >> 24) & 1u;
+     bool w32   = (ctrl >> 26) & 1u;
+     if (w32) {
++        // The firmware moves words with LDMIA/STMIA, which ignore the low two
++        // address bits. Callers may pass a Thumb function pointer (bit 0 set)
++        // as the source when copying a routine into IWRAM.
++        src &= ~3u;
++        dst &= ~3u;
+         for (uint32_t i = 0; i < count; ++i) {
+             wr32(dst, rd32(src));
+             dst += 4; if (!fixed) src += 4;
