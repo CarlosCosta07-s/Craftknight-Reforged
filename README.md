@@ -33,33 +33,37 @@ sem mudar a lógica do jogo ou os dados do salvamento.
 A auditoria tem três partes: scanner LZ77, pré-visualização de tiles em
 4bpp/8bpp e captura do estado gráfico ao vivo pelo TCP de diagnóstico do runtime.
 Os recursos decodificados, imagens de contato, capturas VRAM/paleta/OAM e
-screenshots ficam em \`build/\`, nunca no Git. Os blocos candidatos ainda não
+screenshots ficam em `build/`, nunca no Git. Os blocos candidatos ainda não
 são considerados assets de menu até serem correlacionados com uma captura real.
 
 Instale a dependência opcional de pré-visualização e rode a auditoria:
 
-\`\`\`sh
+```sh
 python -m pip install -r requirements-asset-audit.txt
 python -m unittest discover -s tests -v
 python tools/scan_gba_graphics.py caminho/para/SummonNight2.gba --out build/asset-audit --extract
 python tools/render_gba_tile_atlas.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --out build/asset-audit/previews
-\`\`\`
+```
 
-O CMake oferece os alvos opcionais \`CraftknightAssetAudit\` e
-\`CraftknightAssetPreview\`; nenhum deles roda na compilação normal.
+O CMake oferece os alvos opcionais `CraftknightAssetAudit` e
+`CraftknightAssetPreview`; nenhum deles roda na compilação normal.
 
 Para mapear uma tela real, inicie o jogo com o servidor TCP de diagnóstico
-habilitado (\`debug.ini\`, padrão \`127.0.0.1:19842\`), abra o menu que deseja
+habilitado (`debug.ini`, padrão `127.0.0.1:19842`), abra o menu que deseja
 documentar e capture seu estado:
 
-\`\`\`sh
+```sh
 python tools/capture_gba_ui_state.py --label inventory
 python tools/capture_gba_ui_state.py --label forge --include-ewram
-\`\`\`
+python tools/render_gba_ui_capture.py build/ui-captures/inventory.json
+```
 
 A ferramenta salva screenshot, VRAM, paletas, OAM e registradores de vídeo em
-\`build/ui-captures/\`. Capture cada tela e seus estados de seleção; não envie
-esses arquivos ao repositório.
+`build/ui-captures/`. O renderer produz imagens separadas dos fundos de texto
+e dos sprites não afins, usando a paleta original capturada. A composição
+completa ainda requer os casos afins, janelas, mistura e prioridade exata.
+Capture cada tela e seus estados de seleção; não envie esses arquivos ao
+repositório.
 
 ### O que ainda não foi ativado
 
@@ -130,6 +134,8 @@ Windows e o jogo completo continuam sem validação integral.
 | `tools/scan_gba_graphics.py` | Indexa recursos LZ77 da ROM local |
 | `tools/render_gba_tile_atlas.py` | Gera folhas locais de tiles 4bpp/8bpp |
 | `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
+| `tools/render_gba_ui_capture.py` | Reconstrói BGs de texto e sprites OBJ de uma captura |
+| `docs/MENU_ASSET_MAP.csv` | Inventário dos menus e campos para mapear cada asset |
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
 | `tests/` | Testes do scanner de recursos |
 | `patches/` | Correção no motor (CpuSet com ponteiro desalinhado) |
