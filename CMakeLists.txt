@@ -20,3 +20,14 @@ gbarecomp_target_pixel_smoothing(CraftknightReforged
     PACKAGE craftknight.display-enhancements
     FEATURE pixel-smoothing
     PLUGIN craftknight.pixel-smoothing)
+
+# Optional asset discovery target. Its output stays under the ignored build/
+# directory; it is not part of the normal game build and adds no ROM data to Git.
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+add_custom_target(CraftknightAssetAudit
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/scan_gba_graphics.py"
+            "${GBARECOMP_ROM}" --out "${CMAKE_CURRENT_BINARY_DIR}/asset-audit" --extract
+    DEPENDS "${GBARECOMP_ROM}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/scan_gba_graphics.py"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Indexing local Swordcraft Story 2 graphics candidates"
+    VERBATIM)
