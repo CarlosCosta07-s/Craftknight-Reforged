@@ -30,21 +30,36 @@ fontes e elementos originais do jogo, extraídos localmente da ROM validada.
 O objetivo é reorganizá-los para PC com navegação por mouse, teclado e controle,
 sem mudar a lógica do jogo ou os dados do salvamento.
 
-A primeira etapa adiciona um scanner de recursos LZ77 e testes. Os recursos
-decodificados ficam em `build/asset-audit/`, não no Git. Os candidatos ainda
-precisam ser identificados contra VRAM, paletas, tilemaps e telas reais antes
-de serem usados nos menus. A lista de etapas e critérios está em
-[`docs/PC_MENU_REDESIGN.md`](docs/PC_MENU_REDESIGN.md).
+A auditoria tem três partes: scanner LZ77, pré-visualização de tiles em
+4bpp/8bpp e captura do estado gráfico ao vivo pelo TCP de diagnóstico do runtime.
+Os recursos decodificados, imagens de contato, capturas VRAM/paleta/OAM e
+screenshots ficam em \`build/\`, nunca no Git. Os blocos candidatos ainda não
+são considerados assets de menu até serem correlacionados com uma captura real.
 
-Para executar a auditoria manualmente:
+Instale a dependência opcional de pré-visualização e rode a auditoria:
 
-```sh
-python -m unittest tests.test_scan_gba_graphics -v
+\`\`\`sh
+python -m pip install -r requirements-asset-audit.txt
+python -m unittest discover -s tests -v
 python tools/scan_gba_graphics.py caminho/para/SummonNight2.gba --out build/asset-audit --extract
-```
+python tools/render_gba_tile_atlas.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --out build/asset-audit/previews
+\`\`\`
 
-No CMake, o mesmo passo também está disponível como alvo opcional
-`CraftknightAssetAudit`; ele não roda durante a compilação normal.
+O CMake oferece os alvos opcionais \`CraftknightAssetAudit\` e
+\`CraftknightAssetPreview\`; nenhum deles roda na compilação normal.
+
+Para mapear uma tela real, inicie o jogo com o servidor TCP de diagnóstico
+habilitado (\`debug.ini\`, padrão \`127.0.0.1:19842\`), abra o menu que deseja
+documentar e capture seu estado:
+
+\`\`\`sh
+python tools/capture_gba_ui_state.py --label inventory
+python tools/capture_gba_ui_state.py --label forge --include-ewram
+\`\`\`
+
+A ferramenta salva screenshot, VRAM, paletas, OAM e registradores de vídeo em
+\`build/ui-captures/\`. Capture cada tela e seus estados de seleção; não envie
+esses arquivos ao repositório.
 
 ### O que ainda não foi ativado
 
@@ -98,12 +113,13 @@ Testado com entradas automáticas, em Linux sem tela física:
 - Logos, tela de título, entrada de nome, diálogos, exploração e menu funcionam.
 - Nos trechos testados, 100% das instruções rodaram como código nativo.
 
-A auditoria de assets foi executada na ROM USA original: 2.810 candidatos LZ77
-foram indexados localmente e os cinco testes do scanner passaram. Esses blocos
-ainda não estão classificados como gráficos de menu. Ainda não testado:
-combates, forja, salvar/carregar dentro do jogo, áudio ouvido por uma pessoa,
-a compilação no Windows e o jogo completo. Os filtros visuais também precisam
-de validação em uma sessão gráfica real.
+A auditoria da ROM USA confirmou SHA-1 e CRC32. O scanner encontrou 2.810
+candidatos LZ77; 722 têm tamanho alinhado a tiles 4bpp e 139 também alinham a
+tiles 8bpp na faixa de tamanhos usada para triagem. Esses números são filtros
+estruturais, não uma identificação de 861 imagens nem de assets de menu. O
+mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
+Combates, forja, salvamento interno, áudio percebido por uma pessoa, compilação
+Windows e o jogo completo continuam sem validação integral.
 
 ## Estrutura
 
@@ -112,6 +128,8 @@ de validação em uma sessão gráfica real.
 | `game.toml` | Endereços de funções e rotinas copiadas para a RAM |
 | `tools/find_pointer_funcs.py` | Acha funções chamadas só por tabelas de ponteiros |
 | `tools/scan_gba_graphics.py` | Indexa recursos LZ77 da ROM local |
+| `tools/render_gba_tile_atlas.py` | Gera folhas locais de tiles 4bpp/8bpp |
+| `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
 | `tests/` | Testes do scanner de recursos |
 | `patches/` | Correção no motor (CpuSet com ponteiro desalinhado) |
