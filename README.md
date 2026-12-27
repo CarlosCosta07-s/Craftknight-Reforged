@@ -9,6 +9,32 @@ compilado junto com um runtime que implementa o hardware do GBA
 precisa do seu próprio dump (SHA-1 `cbc4382b1fff2e1b2d3112ae8fbf290aec662121`).
 Não é necessário BIOS.
 
+## Melhorias visuais
+
+O port inclui uma opção de suavização de pixel art, instalada como recurso
+opcional no launcher em **Mods → Graphics → Pixel Smoothing**:
+
+- **xBR (4x):** suaviza contornos de sprites e elementos pixelados.
+- **ScaleFX (3x):** oferece uma segunda opção de suavização, com resultado visual diferente.
+- A opção vem desativada por padrão. A escolha é salva no estado de Mods.
+- Os filtros atuam somente na imagem apresentada pelo programa; não alteram a
+  ROM, os dados do jogo, colisões, lógica ou arquivos de origem.
+
+Esses filtros são um tratamento de apresentação, não uma recriação de arte em
+alta definição. A resolução original dos recursos do GBA permanece a mesma.
+
+### O que ainda não foi ativado
+
+- **Widescreen 16:9 real:** o runtime tem infraestrutura para isso, mas Swordcraft
+  Story 2 ainda precisa de provedores próprios para preencher as áreas laterais
+  com cenário válido e manter sprites, transições e HUD corretos. A opção fica
+  oculta até essas telas serem verificadas. Esticar a imagem ou preencher as
+  laterais com conteúdo incorreto não será tratado como widescreen concluído.
+- **Interface interna em HD:** os menus e diálogos do jogo ainda usam os recursos
+  originais. A interface do launcher é nativa, mas não substitui a UI interna.
+- Recursos que não combinam com o jogo — como Nuzlocke, estádios de batalha
+  Pokémon ou modos de dificuldade próprios de Pokémon — não fazem parte deste port.
+
 ## Compilar no Windows
 
 1. Instale o [MSYS2](https://www.msys2.org/) e abra o terminal **MSYS2 MINGW64**.
@@ -50,7 +76,8 @@ Testado com entradas automáticas, em Linux sem tela física:
 - Nos trechos testados, 100% das instruções rodaram como código nativo.
 
 Ainda não testado: combates, forja, salvar/carregar dentro do jogo, áudio
-ouvido por uma pessoa, a compilação no Windows e o jogo completo.
+ouvido por uma pessoa, a compilação no Windows e o jogo completo. Os novos
+filtros visuais também precisam de validação em uma sessão gráfica real.
 
 ## Estrutura
 
@@ -59,7 +86,8 @@ ouvido por uma pessoa, a compilação no Windows e o jogo completo.
 | `game.toml` | Endereços de funções e rotinas copiadas para a RAM |
 | `tools/find_pointer_funcs.py` | Acha funções chamadas só por tabelas de ponteiros |
 | `patches/` | Correção no motor (CpuSet com ponteiro desalinhado) |
-| `src/main.cpp` | Identificação do jogo para o runtime |
+| `src/main.cpp` | Identificação do jogo e configuração do runtime |
+| `mods/preloaded/` | Pacote declarativo de melhorias visuais opcionais |
 
 ## Licenças
 
