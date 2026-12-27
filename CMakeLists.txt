@@ -41,3 +41,11 @@ add_custom_target(CraftknightAssetPreview
     COMMENT "Rendering local 4bpp/8bpp tile contact sheets"
     VERBATIM)
 add_dependencies(CraftknightAssetPreview CraftknightAssetAudit)
+
+# Reproducible tests for the local asset-audit/capture tools. Requires Pillow
+# from requirements-asset-audit.txt; this target does not build or launch the game.
+add_custom_target(CraftknightAssetToolTests
+    COMMAND "${Python3_EXECUTABLE}" -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}/tests" -v
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Running Craftknight asset audit and capture unit tests"
+    VERBATIM)
