@@ -84,6 +84,22 @@ only triage aids. They intentionally do not guess BGR555 palettes, tilemap
 ordering, or sprite grouping. A screenshot and its matching live memory capture
 are the evidence required to turn a block candidate into a named game asset.
 
+### Reconstructing captured graphics
+
+Run `python tools/render_gba_ui_capture.py build/ui-captures/inventory.json`
+after capturing a screen. The renderer currently reconstructs GBA text
+backgrounds in display modes 0 and 1 and regular (non-affine) tiled OBJ sprites.
+It uses the actual 15-bit BGR555 palette, BG control registers, scroll values,
+tilemap entries, tile flips, OAM positions, and object palettes. The output
+contains separate BG layer images, a separate OBJ layer, and a JSON inventory.
+
+This is an asset-inspection renderer, not yet the final game presentation
+renderer. It does not currently reconstruct affine BG/OBJ, bitmap modes,
+window masks, mosaic, blending, or exact interleaved PPU priority composition.
+Its BG composite is explicitly approximate; the original framebuffer capture
+remains the reference for visual fidelity. The source map template is
+`docs/MENU_ASSET_MAP.csv`.
+
 ## PC presentation contract
 
 The native game view and the PC menus are separate concerns. The original game
@@ -151,13 +167,23 @@ persistence policy, and a test before it appears in the menu.
 
 ## Current status
 
-- The exact 16 MiB USA ROM identity used by the project was verified locally.
-- The scanner found 2,810 LZ77 candidates; these are not yet classified as UI
-  graphics and do not establish which menus use them.
-- Five unit tests cover literal decoding, back-references, malformed streams,
-  truncation, and the expansion-size limit.
-- No ROM, extracted assets, menu screenshots, generated graphics, or font data
-  were added to the repository.
-- No in-game menu is yet claimed to have been redesigned. The actual redesign
-  starts after the screen-to-asset mapping and runtime interaction points are
-  verified; guessing offsets would risk corrupting menus and gameplay.
+- The exact 16 MiB USA ROM identity was verified locally (SHA-1 and CRC32).
+- The scanner found 2,810 LZ77 candidates. In the selected 256-byte to 64-KiB
+  range, 722 are 32-byte aligned and 139 are 64-byte aligned; the latter set
+  overlaps the former. Alignment is only a structural hint, not proof of a
+  graphics resource or menu usage.
+- A simple aligned absolute-pointer scan found direct references to only three
+  candidate blocks; relative-offset tables and computed addresses are not
+  covered by that heuristic.
+- Local TCP capture, palette-aware BG/OBJ reconstruction, and a menu/asset map
+  template are in the repository. No live capture from a running game session
+  has been recorded here yet.
+- The Python suite contains 19 unit tests across LZ77, tile decoding, TCP
+  chunked reads, BGR555 backgrounds, and regular OBJ rendering. The suite is
+  available through the CMake target `CraftknightAssetToolTests`; it has not
+  been reported as passing until actually executed.
+- The tools write only under ignored `build/`; no ROM or decoded assets,
+  screenshots, generated graphics, or font data have been committed.
+- No in-game menu is yet claimed to have been redesigned. The next implementation
+  gate is capturing and mapping actual screens, then porting one complete menu
+  family at a time without changing game logic or save semantics.
