@@ -23,6 +23,29 @@ opcional no launcher em **Mods → Graphics → Pixel Smoothing**:
 Esses filtros são um tratamento de apresentação, não uma recriação de arte em
 alta definição. A resolução original dos recursos do GBA permanece a mesma.
 
+### Modernização de menus
+
+A modernização completa dos menus será feita com os tiles, sprites, paletas,
+fontes e elementos originais do jogo, extraídos localmente da ROM validada.
+O objetivo é reorganizá-los para PC com navegação por mouse, teclado e controle,
+sem mudar a lógica do jogo ou os dados do salvamento.
+
+A primeira etapa adiciona um scanner de recursos LZ77 e testes. Os recursos
+decodificados ficam em `build/asset-audit/`, não no Git. Os candidatos ainda
+precisam ser identificados contra VRAM, paletas, tilemaps e telas reais antes
+de serem usados nos menus. A lista de etapas e critérios está em
+[`docs/PC_MENU_REDESIGN.md`](docs/PC_MENU_REDESIGN.md).
+
+Para executar a auditoria manualmente:
+
+```sh
+python -m unittest tests.test_scan_gba_graphics -v
+python tools/scan_gba_graphics.py caminho/para/SummonNight2.gba --out build/asset-audit --extract
+```
+
+No CMake, o mesmo passo também está disponível como alvo opcional
+`CraftknightAssetAudit`; ele não roda durante a compilação normal.
+
 ### O que ainda não foi ativado
 
 - **Widescreen 16:9 real:** o runtime tem infraestrutura para isso, mas Swordcraft
@@ -30,8 +53,8 @@ alta definição. A resolução original dos recursos do GBA permanece a mesma.
   com cenário válido e manter sprites, transições e HUD corretos. A opção fica
   oculta até essas telas serem verificadas. Esticar a imagem ou preencher as
   laterais com conteúdo incorreto não será tratado como widescreen concluído.
-- **Interface interna em HD:** os menus e diálogos do jogo ainda usam os recursos
-  originais. A interface do launcher é nativa, mas não substitui a UI interna.
+- **Menus PC redesenhados:** ainda não foram portados; o scanner está identificando
+  recursos candidatos para o mapeamento visual de cada tela.
 - Recursos que não combinam com o jogo — como Nuzlocke, estádios de batalha
   Pokémon ou modos de dificuldade próprios de Pokémon — não fazem parte deste port.
 
@@ -75,9 +98,12 @@ Testado com entradas automáticas, em Linux sem tela física:
 - Logos, tela de título, entrada de nome, diálogos, exploração e menu funcionam.
 - Nos trechos testados, 100% das instruções rodaram como código nativo.
 
-Ainda não testado: combates, forja, salvar/carregar dentro do jogo, áudio
-ouvido por uma pessoa, a compilação no Windows e o jogo completo. Os novos
-filtros visuais também precisam de validação em uma sessão gráfica real.
+A auditoria de assets foi executada na ROM USA original: 2.810 candidatos LZ77
+foram indexados localmente e os cinco testes do scanner passaram. Esses blocos
+ainda não estão classificados como gráficos de menu. Ainda não testado:
+combates, forja, salvar/carregar dentro do jogo, áudio ouvido por uma pessoa,
+a compilação no Windows e o jogo completo. Os filtros visuais também precisam
+de validação em uma sessão gráfica real.
 
 ## Estrutura
 
@@ -85,6 +111,9 @@ filtros visuais também precisam de validação em uma sessão gráfica real.
 |---|---|
 | `game.toml` | Endereços de funções e rotinas copiadas para a RAM |
 | `tools/find_pointer_funcs.py` | Acha funções chamadas só por tabelas de ponteiros |
+| `tools/scan_gba_graphics.py` | Indexa recursos LZ77 da ROM local |
+| `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
+| `tests/` | Testes do scanner de recursos |
 | `patches/` | Correção no motor (CpuSet com ponteiro desalinhado) |
 | `src/main.cpp` | Identificação do jogo e configuração do runtime |
 | `mods/preloaded/` | Pacote declarativo de melhorias visuais opcionais |
