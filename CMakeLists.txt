@@ -21,8 +21,8 @@ gbarecomp_target_pixel_smoothing(CraftknightReforged
     FEATURE pixel-smoothing
     PLUGIN craftknight.pixel-smoothing)
 
-# Optional asset discovery target. Its output stays under the ignored build/
-# directory; it is not part of the normal game build and adds no ROM data to Git.
+# Optional asset discovery and local tile-preview pipeline. Neither target
+# runs during the normal game build, and all outputs stay under ignored build/.
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
 add_custom_target(CraftknightAssetAudit
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/scan_gba_graphics.py"
@@ -31,3 +31,13 @@ add_custom_target(CraftknightAssetAudit
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     COMMENT "Indexing local Swordcraft Story 2 graphics candidates"
     VERBATIM)
+
+add_custom_target(CraftknightAssetPreview
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/render_gba_tile_atlas.py"
+            --index "${CMAKE_CURRENT_BINARY_DIR}/asset-audit/index.json"
+            --blocks "${CMAKE_CURRENT_BINARY_DIR}/asset-audit/blocks"
+            --out "${CMAKE_CURRENT_BINARY_DIR}/asset-audit/previews"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Rendering local 4bpp/8bpp tile contact sheets"
+    VERBATIM)
+add_dependencies(CraftknightAssetPreview CraftknightAssetAudit)
