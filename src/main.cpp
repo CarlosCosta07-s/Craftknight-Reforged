@@ -9,6 +9,14 @@ void configure_game(gbarecomp::RunOptions& opts, bool /*mobile*/) {
     opts.builtin_rom_crc32 = 0x1EAC1F48u;
     opts.launcher_region = "USA";
     opts.launcher_game_config = GBARECOMP_DEFAULT_GAME_CONFIG;
+
+    // Stable identity for this game's data-only enhancement package.
+    opts.mod_game_id = "craftknight-swordcraft2-usa";
+
+    // Do not expose widescreen until this title has verified field, sprite,
+    // transition, and HUD providers for the additional horizontal area.
+    opts.launcher_expose_widescreen = false;
+    opts.launcher_expose_adaptive_view = false;
 }
 }  // namespace
 
