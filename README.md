@@ -11,46 +11,60 @@ Não é necessário BIOS.
 
 ## Compilar no Windows
 
-1. Instale o [MSYS2](https://www.msys2.org/) e abra o terminal **MSYS2 MINGW64**.
-2. Instale as ferramentas:
-   ```sh
-   pacman -S --needed git mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake \
-       mingw-w64-x86_64-ninja mingw-w64-x86_64-SDL2 mingw-w64-x86_64-python
-   ```
-3. Clone e compile:
-   ```sh
-   git clone https://github.com/CarlosCosta07-s/Craftknight-Reforged.git
-   cd Craftknight-Reforged
-   ./build.sh "/c/caminho/para/sua_rom.gba"
-   ```
+1. Baixe o projeto com `git clone` (o "Download ZIP" do GitHub não serve,
+   porque não traz os submódulos).
+2. Arraste a sua ROM para cima de `BUILD-WINDOWS.bat`.
+3. O executável sai em `build\CraftknightReforged.exe`.
+
+O script instala o MSYS2 (via `winget`) e as ferramentas, se preciso. Ele
+**ainda não foi testado em um Windows real**.
 
 ## Compilar no Linux
 
-Instale git, cmake, ninja, um compilador C++20, python3 e o SDL2 de
+Instale git, cmake, ninja, um compilador C++20, python3, zlib e o SDL2 de
 desenvolvimento (`libsdl2-dev`), depois rode `./build.sh sua_rom.gba`.
+
+## Sem interpretador
+
+A compilação padrão não interpreta código do jogo: tudo é convertido antes.
+Se o conversor tiver deixado alguma função de fora, o jogo **para** e informa o
+endereço, em vez de continuar interpretando. Há autosave a cada 60 s.
+Para compilar com o interpretador como reserva: `INTERPRETER=1 ./build.sh`.
+
+## Recursos de PC
+
+Vêm do motor e estão ligados: menu dentro do jogo, avanço rápido (até 10x),
+rebobinar (30 s), estados salvos, autosave, tela cheia, janela redimensionável,
+escala inteira, scanlines e suporte a controle. Só a inicialização e o jogo em
+si foram testados; o menu e esses recursos ainda não.
 
 ## Controles (teclado)
 
-| GBA | Tecla |
+| GBA / função | Tecla |
 |---|---|
 | Direcional | Setas |
 | A / B | X / Z |
 | L / R | C / V |
 | Start / Select | Enter / Shift direito |
+| Menu do jogo | Esc |
+| Avanço rápido (segurar) | Tab |
+| Pausa | Shift+P |
+| Tela cheia | Alt+Enter |
 | Carregar / salvar estado | F1–F9 / Shift+F1–F9 |
-| Sair | Esc |
-
-Controles (gamepad) também funcionam e podem ser remapeados no launcher.
 
 ## Estado atual
 
-Testado com entradas automáticas, em Linux sem tela física:
+Testado com entradas automáticas, em Linux sem tela física, na compilação sem
+interpretador: logos, título, nome, diálogos, exploração e o primeiro combate
+até a tela de recompensa.
 
-- Logos, tela de título, entrada de nome, diálogos, exploração e menu funcionam.
-- Nos trechos testados, 100% das instruções rodaram como código nativo.
+Ainda não testado: forja, salvar/carregar dentro do jogo, áudio ouvido por uma
+pessoa, Windows e o restante da campanha.
 
-Ainda não testado: combates, forja, salvar/carregar dentro do jogo, áudio
-ouvido por uma pessoa, a compilação no Windows e o jogo completo.
+## Planejado (ainda não existe)
+
+Widescreen 16:9, interface em HD, modo difícil, modo desafio e suporte a
+dublagem. Cada um exige engenharia reversa específica deste jogo.
 
 ## Estrutura
 
@@ -58,6 +72,7 @@ ouvido por uma pessoa, a compilação no Windows e o jogo completo.
 |---|---|
 | `game.toml` | Endereços de funções e rotinas copiadas para a RAM |
 | `tools/find_pointer_funcs.py` | Acha funções chamadas só por tabelas de ponteiros |
+| `build.sh`, `BUILD-WINDOWS.bat` | Compilação |
 | `patches/` | Correção no motor (CpuSet com ponteiro desalinhado) |
 | `src/main.cpp` | Identificação do jogo para o runtime |
 

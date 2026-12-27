@@ -22,7 +22,12 @@ for p in "$PWD"/patches/*.patch; do
     git -C gbarecomp apply --reverse --check "$p" 2>/dev/null || git -C gbarecomp apply "$p"
 done
 
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+# qa-stop = no interpreter: all game code is compiled ahead of time, and a
+# function the recompiler missed stops the game with its address instead of
+# being interpreted. INTERPRETER=1 ./build.sh restores the fallback.
+PROFILE=qa-stop
+if [ "${INTERPRETER:-0}" = 1 ]; then PROFILE=hle; fi
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGBARECOMP_EXECUTION_PROFILE=$PROFILE
 # Each compile job can use a few GB of RAM. Raise JOBS if you have plenty.
 cmake --build build --target CraftknightReforged -j "${JOBS:-4}"
 echo "Done: build/CraftknightReforged"

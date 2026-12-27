@@ -9,6 +9,14 @@ void configure_game(gbarecomp::RunOptions& opts, bool /*mobile*/) {
     opts.builtin_rom_crc32 = 0x1EAC1F48u;
     opts.launcher_region = "USA";
     opts.launcher_game_config = GBARECOMP_DEFAULT_GAME_CONFIG;
+
+    // PC quality-of-life features provided by the engine.
+    opts.expose_assist_tools = true;           // in-game menu: speed, rewind, states
+    opts.assist_fast_forward_multiplier_default = 4;
+    opts.rewind_history_seconds = 30;
+    opts.autosave_interval_seconds = 60;       // recover after a crash
+    opts.resume_suspend_state_on_launch = true;
+    opts.freely_resizable_window = true;
 }
 }  // namespace
 
