@@ -138,7 +138,7 @@ Windows e o jogo completo continuam sem validação integral.
 | `tools/render_gba_ui_capture.py` | Reconstrói BGs de texto e sprites OBJ de uma captura |
 | `docs/MENU_ASSET_MAP.csv` | Inventário dos menus e campos para mapear cada asset |
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
-| `tests/` | Testes do scanner de recursos |
+| `tests/` | Testes do scanner, captura TCP e renderização de BG/OBJ |
 | `patches/` | Correção no motor (CpuSet com ponteiro desalinhado) |
 | `src/main.cpp` | Identificação do jogo e configuração do runtime |
 | `mods/preloaded/` | Pacote declarativo de melhorias visuais opcionais |
