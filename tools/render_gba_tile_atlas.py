@@ -209,7 +209,7 @@ def render_sheets(
         filename = f"{mode}_contact_{page:03d}.png"
         sheet.save(out_dir / filename, optimize=True)
         sheet_records.append({
-            "file": filename,
+            "file": f"{mode}/{filename}",
             "mode": mode,
             "items": page_items,
         })
