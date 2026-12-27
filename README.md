@@ -45,8 +45,9 @@ python tools/scan_gba_graphics.py caminho/para/SummonNight2.gba --out build/asse
 python tools/render_gba_tile_atlas.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --out build/asset-audit/previews
 ```
 
-O CMake oferece os alvos opcionais `CraftknightAssetAudit` e
-`CraftknightAssetPreview`; nenhum deles roda na compilação normal.
+O CMake oferece os alvos opcionais `CraftknightAssetAudit`,
+`CraftknightAssetPreview` e `CraftknightAssetToolTests`; nenhum roda na
+compilação normal.
 
 Para mapear uma tela real, inicie o jogo com o servidor TCP de diagnóstico
 habilitado (`debug.ini`, padrão `127.0.0.1:19842`), abra o menu que deseja
