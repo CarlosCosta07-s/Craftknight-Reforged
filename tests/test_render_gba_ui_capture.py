@@ -55,7 +55,7 @@ class GbaCaptureRendererTests(unittest.TestCase):
         set16(oam, 0, (1 << 13))   # Regular 8bpp square OBJ, 8x8.
         set16(oam, 2, 0)           # Position 0,0; size 0.
         set16(oam, 4, 2)           # Tile 2 (rounded down to even).
-        vram[0x10000 + 2 * 64:0x10000 + 3 * 64] = bytes([1] * 64)
+        vram[0x10000 + 2 * 32:0x10000 + 4 * 32] = bytes([1] * 64)
         image, sprites, skipped = render_obj_layer(bytes(vram), palette, bytes(oam), bytes(io))
         self.assertEqual(skipped, 0)
         self.assertEqual(len(sprites), 1)
