@@ -259,6 +259,7 @@ def render_text_bg(
             key=lambda item: (item["tile_number"], item["palette_bank"])
         )
         tilemap_info = {
+            "priority": priority,
             "width_tiles": bg_width // 8,
             "height_tiles": bg_height // 8,
             "scroll": [hofs, vofs],
