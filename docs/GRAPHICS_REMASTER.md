@@ -59,6 +59,36 @@ Rebuild the host presentation of menus around the game's real systems:
 - The interface must remain inside the game presentation. No external developer-looking window or unrelated overlay.
 - Do not import Pokémon-specific party, Pokédex, PC, bag, or other feature names. Map the reference's information hierarchy to Summon Night's actual systems.
 
+## Visual target from the supplied references
+
+The target is an elevated **orthographic 3/4 RPG camera**, close to an
+isometric view but not a steep cinematic angle. The world should read like a
+modernized handheld RPG: the original walkable map remains the coordinate
+foundation, while buildings, roofs, walls, roads, grass, water, cliffs, props,
+trees and furniture gain real 3D volume and material detail.
+
+- Keep the camera high enough to read map routes while showing façades, roof
+  thickness, ledges and vertical surfaces. Prefer orthographic or very low
+  perspective; avoid dramatic distortion.
+- Use colorful, clean low-poly geometry with authored surface detail: roof
+  tiles, stone seams, grass variation, water ripples, signs, window frames,
+  flower beds and layered foliage.
+- Keep characters, NPCs and suitable effects as crisp 2D pixel sprites.
+  Preserve silhouettes, palettes, native frames and animation timing; do not
+  blur, round or invent sprite pixels.
+- Anchor sprites to ground/foot positions and apply correct foreground
+  occlusion. Character shadows are separate ground effects, not sprite blur.
+- Water and weather may animate in the 3D environment while character pixels
+  remain stable.
+- Use a dedicated widescreen composition: a large world viewport with
+  contextual navigation and information panels. The hierarchy can be inspired
+  by the references, but labels, icons, fonts, colors and functions must be
+  from Summon Night itself. Do not copy Pokémon-specific features or branding.
+
+The references show the desired relationship between a 3D map and 2D
+characters. They do not require the whole screen to become 3D or justify
+changing original gameplay logic, map collision, events or saves.
+
 ## Render backend constraints
 
 The pinned engine has an existing SDL/OpenGL GPU compositor for GBA PPU draw
