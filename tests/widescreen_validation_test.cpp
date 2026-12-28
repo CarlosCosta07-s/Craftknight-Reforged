@@ -31,15 +31,18 @@ int main() {
 
     const auto disabled = make_margin_policy(false, true);
     check(!disabled.publish_tilemap_provider && !disabled.authored_layers &&
-          disabled.pillarbox, "disabled feature fails closed");
+          !disabled.clip_native_objects && !disabled.pillarbox,
+          "disabled feature clears all owned presentation policy");
 
     const auto invalid_scene = make_margin_policy(true, false);
-    check(invalid_scene.publish_tilemap_provider && !invalid_scene.authored_layers &&
-          invalid_scene.pillarbox, "invalid scene keeps margins black");
+    check(!invalid_scene.publish_tilemap_provider && !invalid_scene.authored_layers &&
+          invalid_scene.clip_native_objects && invalid_scene.pillarbox,
+          "invalid scene keeps margins black and clips hidden native sprites");
 
     const auto valid_scene = make_margin_policy(true, true);
     check(valid_scene.publish_tilemap_provider && valid_scene.authored_layers &&
-          !valid_scene.pillarbox, "validated field authorizes map margins");
+          valid_scene.clip_native_objects && !valid_scene.pillarbox,
+          "validated field enables map margins and clips parked objects");
 
     if (failures) return 1;
     std::puts("widescreen_validation: PASS");
