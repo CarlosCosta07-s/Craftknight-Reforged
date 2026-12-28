@@ -83,12 +83,6 @@ bool project(const Camera& c,const CameraBasis& b,std::uint32_t width,
 std::uint8_t channel(float value) noexcept{
     return static_cast<std::uint8_t>(std::clamp(std::lround(value),0l,255l));
 }
-Rgba8 shade(Rgba8 albedo,Vec3 normal,const DirectionalLight& light) noexcept{
-    const float diffuse=std::max(0.0f,dot(normalize(normal),normalize(light.direction)));
-    const float intensity=std::clamp(light.ambient+light.diffuse*diffuse,0.0f,1.8f);
-    return {channel(albedo.r*intensity),channel(albedo.g*intensity),
-            channel(albedo.b*intensity),albedo.a};
-}
 float edge(float ax,float ay,float bx,float by,float px,float py) noexcept{
     return (px-ax)*(by-ay)-(py-ay)*(bx-ax);
 }
@@ -124,15 +118,18 @@ Rgba8 sample_nearest(const SpriteTexture& texture,float u,float v) noexcept{
     return texture.texels[static_cast<std::size_t>(y)*texture.width+x];
 }
 
-bool raster_triangle(const Camera& camera,const CameraBasis& basis,
-                     std::uint32_t width,std::uint32_t height,
-                     Vec3 p0,Vec3 p1,Vec3 p2,Rgba8 color,
-                     Image* image,std::vector<float>* depth_buffer,
-                     bool* drawn){
+bool raster_material_triangle(
+    const Camera& camera,const CameraBasis& basis,
+    std::uint32_t width,std::uint32_t height,
+    const Vertex& vertex0,const Vertex& vertex1,const Vertex& vertex2,
+    Vec3 face_normal,const SurfaceMaterial& material,
+    const SurfaceLighting& lighting,
+    Image* image,std::vector<float>* depth_buffer,
+    std::uint64_t* shaded_fragments,bool* drawn,std::string* error) {
     Projected a,b,c;
-    if(!project(camera,basis,width,height,p0,&a)||
-       !project(camera,basis,width,height,p1,&b)||
-       !project(camera,basis,width,height,p2,&c))return true;
+    if(!project(camera,basis,width,height,vertex0.position,&a)||
+       !project(camera,basis,width,height,vertex1.position,&b)||
+       !project(camera,basis,width,height,vertex2.position,&c))return true;
     const float area=edge(a.x,a.y,b.x,b.y,c.x,c.y);
     if(std::abs(area)<kEpsilon)return true;
     const float min_xf=std::min({a.x,b.x,c.x});
@@ -146,6 +143,37 @@ bool raster_triangle(const Camera& camera,const CameraBasis& basis,
     const int max_y=std::min(static_cast<int>(height)-1,static_cast<int>(std::ceil(max_yf)));
     const float sign=area>0.0f?1.0f:-1.0f;
     const float abs_area=std::abs(area);
+    const bool perspective=camera.projection==CameraProjection::Perspective;
+
+    const Vec3 edge1=sub(vertex1.position,vertex0.position);
+    const Vec3 edge2=sub(vertex2.position,vertex0.position);
+    const float du1=vertex1.u-vertex0.u,dv1=vertex1.v-vertex0.v;
+    const float du2=vertex2.u-vertex0.u,dv2=vertex2.v-vertex0.v;
+    const float uv_determinant=du1*dv2-dv1*du2;
+    Vec3 fallback_tangent{},fallback_bitangent{};
+    if(std::abs(uv_determinant)>kEpsilon){
+        fallback_tangent=normalize(mul(sub(mul(edge1,dv2),mul(edge2,dv1)),
+                                       1.0f/uv_determinant));
+        fallback_bitangent=normalize(mul(sub(mul(edge2,du1),mul(edge1,du2)),
+                                          1.0f/uv_determinant));
+    }
+    if(length(fallback_tangent)<0.99f||length(fallback_bitangent)<0.99f){
+        const Vec3 reference=std::abs(face_normal.z)<0.9f
+            ? Vec3{0.0f,0.0f,1.0f} : Vec3{0.0f,1.0f,0.0f};
+        fallback_tangent=normalize(cross(reference,face_normal));
+        fallback_bitangent=normalize(cross(face_normal,fallback_tangent));
+    }
+    const Vec3 face=normalize(face_normal);
+    const Vec3 normal0=length(vertex0.normal)>kEpsilon?normalize(vertex0.normal):face;
+    const Vec3 normal1=length(vertex1.normal)>kEpsilon?normalize(vertex1.normal):face;
+    const Vec3 normal2=length(vertex2.normal)>kEpsilon?normalize(vertex2.normal):face;
+    const Vec3 tangent0=length(vertex0.tangent)>kEpsilon?normalize(vertex0.tangent):fallback_tangent;
+    const Vec3 tangent1=length(vertex1.tangent)>kEpsilon?normalize(vertex1.tangent):fallback_tangent;
+    const Vec3 tangent2=length(vertex2.tangent)>kEpsilon?normalize(vertex2.tangent):fallback_tangent;
+    const Vec3 bitangent0=length(vertex0.bitangent)>kEpsilon?normalize(vertex0.bitangent):fallback_bitangent;
+    const Vec3 bitangent1=length(vertex1.bitangent)>kEpsilon?normalize(vertex1.bitangent):fallback_bitangent;
+    const Vec3 bitangent2=length(vertex2.bitangent)>kEpsilon?normalize(vertex2.bitangent):fallback_bitangent;
+
     for(int y=min_y;y<=max_y;++y)for(int x=min_x;x<=max_x;++x){
         const float px=static_cast<float>(x)+0.5f;
         const float py=static_cast<float>(y)+0.5f;
@@ -153,17 +181,51 @@ bool raster_triangle(const Camera& camera,const CameraBasis& basis,
         const float wb=edge(c.x,c.y,a.x,a.y,px,py)*sign;
         const float wc=edge(a.x,a.y,b.x,b.y,px,py)*sign;
         if(wa<-kEpsilon||wb<-kEpsilon||wc<-kEpsilon)continue;
+        const float w0=wa/abs_area,w1=wb/abs_area,w2=wc/abs_area;
+        float denominator=1.0f;
         float depth=0.0f;
-        if(camera.projection==CameraProjection::Perspective){
-            const float inverse_depth=(wa*a.inverse_depth+wb*b.inverse_depth+wc*c.inverse_depth)/abs_area;
-            if(inverse_depth<=kEpsilon)continue;
-            depth=1.0f/inverse_depth;
-        }else depth=(wa*a.depth+wb*b.depth+wc*c.depth)/abs_area;
+        if(perspective){
+            denominator=w0*a.inverse_depth+w1*b.inverse_depth+w2*c.inverse_depth;
+            if(denominator<=kEpsilon)continue;
+            depth=1.0f/denominator;
+        }else{
+            depth=w0*a.depth+w1*b.depth+w2*c.depth;
+        }
         const std::size_t index=static_cast<std::size_t>(y)*width+static_cast<std::size_t>(x);
         if(depth>=(*depth_buffer)[index]-1.0e-7f)continue;
+
+        const auto interpolate_vec3=[&](Vec3 v0,Vec3 v1,Vec3 v2) noexcept {
+            if(perspective){
+                return mul(add(add(mul(v0,w0*a.inverse_depth),
+                                   mul(v1,w1*b.inverse_depth)),
+                               mul(v2,w2*c.inverse_depth)),1.0f/denominator);
+            }
+            return add(add(mul(v0,w0),mul(v1,w1)),mul(v2,w2));
+        };
+        const auto interpolate_float=[&](float v0,float v1,float v2) noexcept {
+            if(perspective){
+                return (v0*w0*a.inverse_depth+v1*w1*b.inverse_depth+
+                        v2*w2*c.inverse_depth)/denominator;
+            }
+            return v0*w0+v1*w1+v2*w2;
+        };
+        SurfaceFragment fragment;
+        fragment.world_position=interpolate_vec3(vertex0.position,vertex1.position,vertex2.position);
+        fragment.geometric_normal=normalize(interpolate_vec3(normal0,normal1,normal2));
+        if(length(fragment.geometric_normal)<0.99f)fragment.geometric_normal=face;
+        fragment.tangent=interpolate_vec3(tangent0,tangent1,tangent2);
+        fragment.bitangent=interpolate_vec3(bitangent0,bitangent1,bitangent2);
+        fragment.u=interpolate_float(vertex0.u,vertex1.u,vertex2.u);
+        fragment.v=interpolate_float(vertex0.v,vertex1.v,vertex2.v);
+        fragment.camera_depth=depth;
+
+        Rgba8 shaded{};
+        if(!shade_surface_fragment(material,lighting,fragment,&shaded,error))return false;
+        if(shaded.a==0)continue;
+        blend_pixel(&image->pixels[index],shaded);
         (*depth_buffer)[index]=depth;
-        image->pixels[index]=color;
         *drawn=true;
+        ++(*shaded_fragments);
     }
     return true;
 }
@@ -262,10 +324,14 @@ bool SoftwareRenderer::render(const Scene& scene,std::uint32_t width,std::uint32
     }
     CameraBasis basis;
     if(!make_basis(scene.camera,width,height,&basis,error))return false;
-    if(!finite(scene.light.direction)||!std::isfinite(scene.light.ambient)||
-       !std::isfinite(scene.light.diffuse)||scene.light.ambient<0.0f||scene.light.diffuse<0.0f){
-        if(error)*error="directional light contains invalid values";
-        return false;
+    Image frame;
+    frame.width=width;frame.height=height;
+    frame.pixels.assign(static_cast<std::size_t>(width)*height,scene.clear_color);
+    std::vector<float> depth_buffer(frame.pixels.size(),std::numeric_limits<float>::infinity());
+    RenderStats local;
+    if(!validate_surface_lighting(scene.lighting,error))return false;
+    for(const SurfaceMaterial& material:scene.materials){
+        if(!validate_surface_material(material,error))return false;
     }
     Image frame;
     frame.width=width;frame.height=height;
@@ -279,16 +345,26 @@ bool SoftwareRenderer::render(const Scene& scene,std::uint32_t width,std::uint32
             if(error)*error="mesh triangle references a missing vertex";
             return false;
         }
-        const Vec3 a=mesh.vertices[triangle.a].position;
-        const Vec3 b=mesh.vertices[triangle.b].position;
-        const Vec3 c=mesh.vertices[triangle.c].position;
-        const Vec3 normal=cross(sub(b,a),sub(c,a));
-        if(!finite(normal)||length(normal)<kEpsilon)continue;
+        const Vertex& v0=mesh.vertices[triangle.a];
+        const Vertex& v1=mesh.vertices[triangle.b];
+        const Vertex& v2=mesh.vertices[triangle.c];
+        if(triangle.material_index!=kNoSurfaceMaterial&&
+           triangle.material_index>=scene.materials.size()){
+            if(error)*error="mesh triangle references a missing surface material";
+            return false;
+        }
+        const Vec3 face_normal=cross(sub(v1.position,v0.position),
+                                     sub(v2.position,v0.position));
+        if(!finite(face_normal)||length(face_normal)<kEpsilon)continue;
+        SurfaceMaterial flat_material;
+        flat_material.tint=triangle.albedo;
+        const SurfaceMaterial& material=triangle.material_index==kNoSurfaceMaterial
+            ? flat_material : scene.materials[triangle.material_index];
         bool drawn=false;
-        if(!raster_triangle(scene.camera,basis,width,height,a,b,c,
-                            shade(triangle.albedo,normal,scene.light),
-                            &frame,&depth_buffer,&drawn)){
-            if(error)*error="failed to rasterize environment triangle";
+        if(!raster_material_triangle(scene.camera,basis,width,height,v0,v1,v2,
+             face_normal,material,scene.lighting,&frame,&depth_buffer,
+             &local.material_fragments_shaded,&drawn,error)){
+            if(error&&error->empty())*error="failed to shade environment triangle";
             return false;
         }
         if(drawn)++local.triangles_drawn;
