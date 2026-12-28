@@ -68,8 +68,8 @@ repositório.
 
 ### O que ainda não foi ativado
 
-- **Menus PC redesenhados:** ainda não foram portados; o scanner está identificando
-  recursos candidatos para o mapeamento visual de cada tela.
+- **Menus PC redesenhados:** o redesenho visual ainda não foi feito. Já há
+  controle por mouse (veja abaixo).
 - Recursos que não combinam com o jogo — como Nuzlocke, estádios de batalha
   Pokémon ou modos de dificuldade próprios de Pokémon — não fazem parte deste port.
 
@@ -100,6 +100,19 @@ Os números de dano mostrados pelo jogo podem não refletir o ajuste.
 Notas de engenharia reversa: `0x08036C30` aplica dano (`r0` = combatente,
 `r1` = dano); vida atual em `+0xB0`, máxima em `+0xB4`; o jogador é o
 combatente em `*(0x03006808) + 0x55C`, e os demais seguem a cada `0x32C` bytes.
+
+## Mouse nos menus
+
+Ligado por padrão (**Mods → Controls**). Apontar para um item move o cursor do
+jogo, o botão esquerdo confirma, o direito volta e a roda sobe ou desce. Fora de
+listas (diálogos), o botão esquerdo equivale a A. Com uma lista aberta, clicar
+fora dos itens não faz nada. Testado no menu COMMAND, em Equipment e em Status;
+loja, forja, combate e tela de nome ainda não foram testados.
+
+Notas de engenharia reversa: registros das listas em `0x03003190`, `0x18C`
+bytes cada: `+0x00` estado (3 = aceita entrada), `+0x02/+0x03` posição em
+tiles, `+0x07` linhas visíveis, `+0x0A` primeiro item mostrado, `+0x0C` linha do
+cursor, `+0x154` total de itens.
 
 ## Compilar no Windows
 
@@ -178,6 +191,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `src/main.cpp` | Identificação do jogo e configuração do runtime |
 | `src/hard_mode.cpp` | Modo difícil |
 | `src/widescreen.cpp` | Tela 16:9 |
+| `src/mouse_menu.cpp` | Mouse nos menus |
 | `mods/preloaded/` | Pacote declarativo de melhorias visuais opcionais |
 
 ## Licenças

@@ -74,3 +74,14 @@ default_enabled = false
 [[plugin]]
 feature = "widescreen"
 id = "craftknight.widescreen"
+
+[[feature]]
+id = "mouse-menus"
+name = "Mouse Menus"
+description = "Point to select, left click to confirm, right click to go back, wheel to scroll."
+group = "Controls"
+default_enabled = true
+
+[[plugin]]
+feature = "mouse-menus"
+id = "craftknight.mouse-menus"
