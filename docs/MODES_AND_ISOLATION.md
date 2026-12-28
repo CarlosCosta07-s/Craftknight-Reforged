@@ -101,8 +101,12 @@ primary and applies GBA BG/OBJ priorities only at equal depth. All remaster
 transforms are explicit inputs; the tools do not guess screen-to-world scale
 or terrain height.
 
-The isolated pipeline passed seven CTest suites and 68 Python tests on commit
-`44900f2`. This does not make the remaster a running in-game mode: there is
+An offline CPU preview executable now accepts validated texture/tilemap
+catalogs plus a strict calibration file and writes a PPM under ignored
+`build/`. This is a development tool only; it is not connected to SDL, the
+game runtime, or a player-visible mode selector.
+The isolated pipeline passed eight CTest suites and 68 Python tests on commit
+`30d6ed3`. This does not make the remaster a running in-game mode: there is
 still no GPU/deferred backend, game-window/runtime integration, live scene
 snapshot bridge, complete 3D room reconstruction, or fallback validation
 inside the actual game. The player mode selector must remain hidden until those
