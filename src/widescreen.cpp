@@ -111,16 +111,19 @@ void frame(const gbarecomp::ExtendedViewFrameInfo* info) {
     const auto policy = craftknight::widescreen::make_margin_policy(g_requested, field);
     gba::g_ws_tilemap_provider = policy.publish_tilemap_provider ? margin_tile : nullptr;
     gba::g_ws_authored_margin_layers = policy.authored_layers ? 1 : 0;
+    gba::g_ws_obj_native_clip = policy.clip_native_objects ? 1 : 0;
     gba::g_ws_pillarbox = policy.pillarbox ? 1 : 0;
 }
 
 void reset() {
+    const bool was_requested = g_requested;
     g_requested = false;
-    if (gba::g_ws_tilemap_provider == margin_tile) {
+    if (!was_requested) return;
+    if (gba::g_ws_tilemap_provider == margin_tile)
         gba::g_ws_tilemap_provider = nullptr;
-        gba::g_ws_authored_margin_layers = 0;
-        gba::g_ws_pillarbox = 1;
-    }
+    gba::g_ws_authored_margin_layers = 0;
+    gba::g_ws_obj_native_clip = 0;
+    gba::g_ws_pillarbox = 0;
 }
 void activate() {
     g_requested = true;
