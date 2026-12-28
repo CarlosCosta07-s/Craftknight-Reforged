@@ -62,6 +62,29 @@ int main(){
           "transparent texel leaves the 3D scene visible");
     check(stats.sprite_fragments_drawn>0,"textured sprite rasterizes fragments");
 
+    // Transparent environment texels must leave the depth buffer untouched,
+    // otherwise trees/foliage cut-outs would hide original character sprites.
+    Scene transparent_environment;
+    configure_original_camera(transparent_environment.camera,
+        CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
+    SurfaceMaterial cutout_material;
+    cutout_material.albedo.width=1;
+    cutout_material.albedo.height=1;
+    cutout_material.albedo.pixels={{255,255,255,0}};
+    transparent_environment.materials.push_back(cutout_material);
+    Mesh cutout_wall=wall();
+    for(Triangle& triangle:cutout_wall.triangles)triangle.material_index=0;
+    transparent_environment.meshes.push_back(cutout_wall);
+    transparent_environment.sprites.push_back(four_color_sprite());
+    check(renderer.render(transparent_environment,320,240,&image,&stats,&error),
+          "renders a transparent environment cut-out in front of a sprite");
+    check(stats.sprites_drawn==1,
+          "fully transparent environment fragments do not occlude character sprites");
+    const Rgba8* through_cutout=image.pixel(151,99);
+    check(through_cutout&&through_cutout->r==255&&through_cutout->g==0&&
+          through_cutout->b==0,
+          "original sprite pixels remain visible through transparent environment texels");
+
     Scene flipped;
     configure_original_camera(flipped.camera,CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
     auto flip_sprite=four_color_sprite();
