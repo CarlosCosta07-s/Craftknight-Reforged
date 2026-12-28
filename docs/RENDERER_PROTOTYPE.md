@@ -38,6 +38,39 @@ frame can be supplied as a new texture while retaining the same world anchor
 and dimensions. This lets the original character art remain unchanged while
 buildings, trees and props gain real geometry and depth.
 
+## Importing original GBA sprite textures
+
+The existing capture utilities can export regular tiled OBJ sprites as
+individual unflipped RGBA textures, retaining OAM flip flags as metadata:
+
+```sh
+python tools/capture_gba_ui_state.py --label town-player-idle --include-ewram
+python tools/render_gba_ui_capture.py build/ui-captures/town-player-idle.json --export-obj-catalog
+```
+
+This writes a local `town-player-idle.objtex` file in the rendered capture
+directory. The binary format is `SNOBJTX1`: capture dimensions plus one record
+per visible regular OBJ, containing OAM index, signed screen position, texture
+dimensions, source tile, object mode, priority, color depth, palette bank,
+horizontal/vertical flip flags, and raw RGBA texels. The source texture is not
+pre-flipped; the remaster applies OAM flips through its UVs.
+
+The C++ bridge in `gba_sprite_catalog.*` loads this file into
+`GbaSpriteCatalog`. `instantiate_gba_sprite` converts its screen-space foot
+anchor into a 3D world position using `ScreenWorldMapping` supplied by the
+scene. This mapping explicitly requires the world point corresponding to
+screen pixel (0,0), the world displacement per screen pixel on both axes, and
+world units per source sprite texel. It must be calibrated from the original
+scene/camera and map scroll; the importer never guesses it. Feeding raw OAM
+screen coordinates directly as map coordinates would misplace sprites.
+
+Only normal regular OBJ are exported into the opaque RGBA catalog. Semi-
+transparent OBJ are skipped there until the original GBA blend coefficients
+are reproduced; affine OBJ are also not included yet. A catalog is one frame
+snapshot, not a complete animation. Capture multiple moments and correlate
+OAM/tile/palette identities to reconstruct animation frame sets locally.
+Keep all catalogs and extracted textures under `build/`, never in Git.
+
 ## Supported renderer features
 
 - Orthographic and perspective projection.
@@ -46,6 +79,7 @@ buildings, trees and props gain real geometry and depth.
 - Triangle mesh rasterization with a per-pixel depth buffer.
 - Ambient plus directional diffuse environment lighting.
 - RGBA sprite textures mapped to camera-facing world-space quads with foot anchors and world dimensions.
+- Import of local SNOBJTX1 catalogs exported from live GBA OAM/VRAM/palette captures.
 - Perspective-correct UV interpolation for perspective scenes.
 - Nearest-neighbor texture sampling and transparent texels.
 - Depth-tested sprite/environment composition.
@@ -64,7 +98,7 @@ project option CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER defaults to OFF.
 
 - CPU reference backend only; not the final accelerated in-game renderer.
 - Not connected to SDL/window/context or the game's runtime.
-- Does not yet parse the live GBA map, OAM or animation state automatically.
+- The sprite catalog bridge parses captured regular OBJ textures/OAM metadata, but does not yet parse the live GBA map or animation state automatically.
 - No normal maps, physically based materials, dynamic shadow maps, particles,
   weather, or final color pipeline.
 - Sprite billboard orientation is camera-facing for the current 2.5D prototype.
@@ -78,4 +112,6 @@ project option CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER defaults to OFF.
 
 Renderer tests check RGBA texel preservation, nearest sampling, texture flips,
 sprite occlusion, invalid texture/mesh/camera rejection, orthographic and
-perspective projection, and original-scene camera profiles.
+perspective projection, and original-scene camera profiles. The sprite catalog
+test checks binary import, OAM metadata, exact source texels, screen-to-world
+mapping, invalid calibration, truncation and trailing-byte rejection.
