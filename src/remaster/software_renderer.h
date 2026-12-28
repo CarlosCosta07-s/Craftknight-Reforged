@@ -19,10 +19,26 @@ struct Vertex {
     float u=0.0f;
     float v=0.0f;
 };
+inline constexpr std::uint32_t kNoCompositionOrder=0xffffffffu;
+
+// GBA composition is compared only when 3D camera depth is equal. Within one
+// numeric priority: OBJ wins over BG; lower OAM index wins among OBJ; lower
+// BG index wins among backgrounds.
+constexpr std::uint32_t gba_obj_composition_order(
+    std::uint8_t priority,std::uint8_t oam_index) noexcept {
+    const std::uint32_t index=oam_index<128u?oam_index:127u;
+    return static_cast<std::uint32_t>(priority)*512u+index;
+}
+constexpr std::uint32_t gba_bg_composition_order(
+    std::uint8_t priority,std::uint8_t bg_index) noexcept {
+    return static_cast<std::uint32_t>(priority)*512u+256u+bg_index;
+}
+
 struct Triangle {
     std::uint32_t a=0,b=0,c=0;
     Rgba8 albedo{};
     std::uint32_t material_index=kNoSurfaceMaterial;
+    std::uint32_t composition_order=kNoCompositionOrder;
 };
 struct Mesh { std::vector<Vertex> vertices; std::vector<Triangle> triangles; };
 
@@ -59,6 +75,7 @@ struct PixelSprite {
     float world_width=0.75f;
     float world_height=1.25f;
     std::uint8_t priority=0;  // GBA OBJ priority: lower values render in front.
+    std::uint8_t oam_index=255;  // 255 means a non-captured/generic sprite.
     bool flip_x=false;
     bool flip_y=false;
 };
