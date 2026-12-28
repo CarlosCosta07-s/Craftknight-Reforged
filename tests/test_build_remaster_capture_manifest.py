@@ -107,6 +107,20 @@ class BuildRemasterCaptureManifestTests(unittest.TestCase):
         )
         self.assertIn("assets: 2 (all original or derived from original)", report)
 
+    def test_rejects_rendered_bg_with_wrong_dimensions(self) -> None:
+        Image.new("RGBA", (239, 160), (20, 40, 60, 255)).save(
+            self.render_dir / "town.bg0.png"
+        )
+        with self.assertRaisesRegex(CaptureManifestError, "dimensions"):
+            self.build()
+
+    def test_rejects_obj_texture_dimensions_that_disagree_with_oam(self) -> None:
+        Image.new("RGBA", (16, 8), (255, 0, 0, 255)).save(
+            self.sprite_dir / "obj-oam-002.png"
+        )
+        with self.assertRaisesRegex(CaptureManifestError, "dimensions"):
+            self.build()
+
     def test_rejects_wrong_rom_hash(self) -> None:
         with patch(
             "tools.build_remaster_capture_manifest.sha1_file", return_value="0" * 40
