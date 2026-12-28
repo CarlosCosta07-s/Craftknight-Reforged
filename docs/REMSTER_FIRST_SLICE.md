@@ -52,6 +52,6 @@ Before building the town scene, validate an experimental-only GPU probe: context
 
 ## What the current code provides
 
-`src/remaster/remaster_contract.*` is a pure C++ presentation gate. It chooses between the existing original framebuffer and a future experimental scene renderer. The gate defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check.
+`src/remaster/remaster_contract.*` is a pure C++ presentation gate. It chooses between the existing original framebuffer and a future experimental scene renderer. The gate defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. Its 21 automated assertions passed under both a direct strict-warning g++ build and an isolated CMake configure/build.
 
 This is deliberately not yet a 3D renderer, asset extractor, scene parser, launcher switch, or runtime integration. Those are separate milestones after a real source-scene capture is available.
