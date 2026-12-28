@@ -39,6 +39,11 @@ struct ScreenWorldMapping {
     float world_units_per_texture_texel=0.05f;
 };
 
+ // Screen-to-ground pixel basis may be anisotropic because camera elevation
+ // foreshortens the map's vertical axis. Sprite texel scale is independent.
+ bool validate_screen_world_mapping(const ScreenWorldMapping& mapping,
+                                    std::string* error=nullptr) noexcept;
+
 bool load_gba_sprite_catalog(const std::string& path,
                              GbaSpriteCatalog* output,
                              std::string* error=nullptr);
