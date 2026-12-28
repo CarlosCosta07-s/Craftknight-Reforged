@@ -7,12 +7,16 @@ namespace craftknight::widescreen {
 struct MarginPolicy {
     bool publish_tilemap_provider = false;
     bool authored_layers = false;
-    bool pillarbox = true;
+    bool clip_native_objects = false;
+    bool pillarbox = false;
 };
 
 constexpr MarginPolicy make_margin_policy(bool requested, bool field_valid) noexcept {
-    if (!requested) return {false, false, true};
-    return {true, field_valid, !field_valid};
+    if (!requested) return {false, false, false, false};
+    // OBJ sprites hidden just beyond native X=0..239 must not leak into newly
+    // exposed margins. This is safe for the original center: the PPU flag only
+    // affects the expanded renderer.
+    return {field_valid, field_valid, true, !field_valid};
 }
 
 constexpr bool valid_ewram_tilemap_range(std::uint32_t address,
