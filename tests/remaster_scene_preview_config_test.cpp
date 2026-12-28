@@ -32,7 +32,7 @@ const std::string valid_config=
     "camera_height=12\n"
     "sprite_origin=1,2,3\n"
     "sprite_pixel_x=0.25,0,0\n"
-    "sprite_pixel_y=0,-0.25,0\n"
+    "sprite_pixel_y=0,-0.30,0\n"
     "sprite_texel_scale=0.25\n"
     "lighting_direction=0,0,1\n"
     "lighting_ambient=0.8\n"
@@ -101,12 +101,15 @@ int main() {
           "rejects ignored calibration values on disabled BG layers");
 
     std::string invalid_axis=valid_config;
-    const auto axis=invalid_axis.find("sprite_pixel_y=0,-0.25,0");
-    invalid_axis.replace(axis,std::string("sprite_pixel_y=0,-0.25,0").size(),
+    const auto axis=invalid_axis.find("sprite_pixel_y=0,-0.30,0");
+    invalid_axis.replace(axis,std::string("sprite_pixel_y=0,-0.30,0").size(),
                          "sprite_pixel_y=0,0,0");
     write_text(path,invalid_axis);
+    check(!load_remaster_scene_preview_config(path,&config,&error),
+          "rejects a degenerate screen-to-ground mapping");
+    write_text(path,valid_config);
     check(load_remaster_scene_preview_config(path,&config,&error),
-          "parses finite vectors and leaves mapping degeneracy to the scene builder");
+          "accepts foreshortened screen axes with an independent square sprite texel scale");
 
     std::string bad_camera=valid_config;
     const auto camera=bad_camera.find("camera=overworld");
