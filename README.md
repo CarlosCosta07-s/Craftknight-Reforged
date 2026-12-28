@@ -71,8 +71,9 @@ neblina. Sprites ficam em uma passagem separada, sem receber essas alterações
 de cor. O fluxo de captura também registra BGs e sprites OBJ originais em um
 manifesto com hashes do screenshot, VRAM, paleta, OAM, IO e metadados de
 renderização. O backend ainda não está integrado à janela do jogo e não possui
-renderer GPU deferred. As novas regressões de captura e isolamento precisam de
-uma execução CI verde atualizada antes de serem consideradas verificadas.
+renderer GPU deferred. A última validação completa passou com 5 suítes CTest e
+55 testes Python (commit `8796b6c`); isso valida o protótipo isolado e o
+pipeline de recursos, não uma cena executando dentro do jogo.
 Veja **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
 
 Cada cena remasterizada deverá passar pelo validador de procedência antes de
