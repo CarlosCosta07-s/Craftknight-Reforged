@@ -51,8 +51,7 @@ A primeira etapa de código também já existe como contrato C++ isolado em
 `src/remaster/`. Ela não é compilada nem vinculada ao modo original por padrão.
 Para executar suas verificações, configure
 `-DCRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_CONTRACT=ON` e compile o alvo
-`CraftknightRemasterContractCheck`. O roteiro de captura da primeira área está
-em **[docs/REMSTER_FIRST_SLICE.md](docs/REMSTER_FIRST_SLICE.md)**.
+`CraftknightRemasterContractCheck`. O roteiro de captura da primeira área está em **[docs/REMSTER_FIRST_SLICE.md](docs/REMSTER_FIRST_SLICE.md)**. A pesquisa do backend gráfico está em **[docs/RENDER_BACKEND_RESEARCH.md](docs/RENDER_BACKEND_RESEARCH.md)**.
 
 
 ### Modernização de menus
