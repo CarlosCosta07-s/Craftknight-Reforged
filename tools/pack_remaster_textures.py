@@ -20,6 +20,10 @@ from tools.validate_remaster_asset_manifest import ManifestError, validate_manif
 
 MAGIC = b"SNRTX001"
 VERSION = 1
+TILEMAP_MAGIC = b"SNTMAP01"
+TILEMAP_VERSION = 1
+MAX_TILEMAPS = 4
+MAX_TILEMAP_CELLS = 4096
 MAX_ASSETS = 132  # Four BG layers plus up to 128 regular OBJ entries.
 MAX_ID_BYTES = 64
 MAX_SOURCE_TILES = 1024
@@ -192,10 +196,128 @@ def _record_for_asset(root: Path, asset: dict[str, Any]) -> tuple[dict[str, Any]
     return record, rgba
 
 
+def _u32_from_hex(value: Any, label: str) -> int:
+    if not isinstance(value, str) or not re.fullmatch(r"0x[0-9A-Fa-f]{1,8}", value):
+        raise TexturePackError(f"{label} must be a hexadecimal 32-bit value")
+    return int(value, 16)
+
+
+def _pack_tilemaps(
+    manifest: dict[str, Any],
+    records: list[tuple[dict[str, Any], bytes]],
+    sha1: str,
+) -> bytes:
+    tilemaps = manifest.get("tilemaps", [])
+    if not isinstance(tilemaps, list):
+        raise TexturePackError("scene manifest tilemaps must be a list")
+    if not tilemaps:
+        return b""
+    if len(tilemaps) > MAX_TILEMAPS:
+        raise TexturePackError("scene contains more BG tilemaps than the format supports")
+
+    asset_indices = {
+        record["id"]: index
+        for index, (record, _) in enumerate(records)
+        if record["kind"] == 3
+    }
+    if len(asset_indices) != sum(record["kind"] == 3 for record, _ in records):
+        raise TexturePackError("texture catalog has duplicate BG tile asset ids")
+
+    payload = bytearray()
+    payload.extend(struct.pack("<8sHH", TILEMAP_MAGIC, TILEMAP_VERSION, len(tilemaps)))
+    payload.extend(bytes.fromhex(sha1))
+    seen_backgrounds: set[int] = set()
+
+    for tilemap in tilemaps:
+        if not isinstance(tilemap, dict):
+            raise TexturePackError("tilemap entries must be objects")
+        bg_index = tilemap.get("background_index")
+        if (not isinstance(bg_index, int) or isinstance(bg_index, bool) or
+                bg_index not in range(4) or bg_index in seen_backgrounds):
+            raise TexturePackError("tilemap background index is invalid or duplicated")
+        seen_backgrounds.add(bg_index)
+        width, height = tilemap.get("width_tiles"), tilemap.get("height_tiles")
+        if (not isinstance(width, int) or isinstance(width, bool) or
+                not isinstance(height, int) or isinstance(height, bool) or
+                width < 1 or height < 1 or width > 64 or height > 64 or
+                width * height > MAX_TILEMAP_CELLS):
+            raise TexturePackError(f"BG{bg_index} tilemap dimensions are invalid")
+        depth = tilemap.get("color_depth")
+        if depth not in {"4bpp", "8bpp"}:
+            raise TexturePackError(f"BG{bg_index} tilemap color depth is invalid")
+        depth_value = 4 if depth == "4bpp" else 8
+        scroll = tilemap.get("scroll")
+        if (not isinstance(scroll, list) or len(scroll) != 2 or
+                any(not isinstance(value, int) or isinstance(value, bool) or
+                    value < 0 or value > 511 for value in scroll)):
+            raise TexturePackError(f"BG{bg_index} tilemap scroll is invalid")
+        char_base = _u32_from_hex(tilemap.get("char_base"), f"BG{bg_index} char_base")
+        screen_base = _u32_from_hex(tilemap.get("screen_base"), f"BG{bg_index} screen_base")
+        cells = tilemap.get("cells")
+        if not isinstance(cells, list) or len(cells) != width * height:
+            raise TexturePackError(f"BG{bg_index} tilemap cell count is invalid")
+        by_position: dict[tuple[int, int], dict[str, Any]] = {}
+        for cell in cells:
+            if not isinstance(cell, dict):
+                raise TexturePackError(f"BG{bg_index} tilemap cell must be an object")
+            x, y = cell.get("cell_x"), cell.get("cell_y")
+            if (not isinstance(x, int) or isinstance(x, bool) or
+                    not isinstance(y, int) or isinstance(y, bool) or
+                    x not in range(width) or y not in range(height) or
+                    (x, y) in by_position):
+                raise TexturePackError(f"BG{bg_index} tilemap cell coordinate is invalid")
+            by_position[(x, y)] = cell
+
+        payload.extend(struct.pack(
+            "<BBHHHHIII",
+            bg_index, depth_value, width, height, scroll[0], scroll[1],
+            char_base, screen_base, width * height,
+        ))
+        for y in range(height):
+            for x in range(width):
+                cell = by_position[(x, y)]
+                tile_number = cell.get("tile_number")
+                palette_bank = cell.get("palette_bank")
+                hflip, vflip = cell.get("hflip"), cell.get("vflip")
+                if (not isinstance(tile_number, int) or isinstance(tile_number, bool) or
+                        tile_number not in range(1024) or
+                        not isinstance(hflip, bool) or not isinstance(vflip, bool)):
+                    raise TexturePackError(f"BG{bg_index} tilemap cell has invalid source metadata")
+                if depth_value == 4:
+                    if (not isinstance(palette_bank, int) or isinstance(palette_bank, bool) or
+                            palette_bank not in range(16)):
+                        raise TexturePackError(f"BG{bg_index} 4bpp cell has an invalid palette bank")
+                elif palette_bank != 255:
+                    raise TexturePackError(f"BG{bg_index} 8bpp cell must use palette marker 255")
+
+                asset_id = cell.get("tile_asset_id")
+                asset_index = 0xFFFF
+                if asset_id is not None:
+                    if asset_id not in asset_indices:
+                        raise TexturePackError(
+                            f"BG{bg_index} cell references a tile texture absent from SNRTX001"
+                        )
+                    asset_index = asset_indices[asset_id]
+                    record = records[asset_index][0]
+                    if (record["source_index"] != bg_index or
+                            record["tile_numbers"] != [tile_number] or
+                            record["palette_bank"] != palette_bank or
+                            record["color_depth"] != depth_value):
+                        raise TexturePackError(
+                            f"BG{bg_index} cell does not match packed source tile {asset_id}"
+                        )
+                flags = (1 if hflip else 0) | (2 if vflip else 0)
+                payload.extend(struct.pack(
+                    "<HBBH", tile_number, palette_bank, flags, asset_index
+                ))
+    return bytes(payload)
+
+
 def pack_remaster_textures(
     manifest_path: Path,
     output_path: Path,
     repository_root: Path = Path("."),
+    tilemap_output_path: Path | None = None,
 ) -> dict[str, Any]:
     root = repository_root.resolve()
     manifest_file = manifest_path if manifest_path.is_absolute() else root / manifest_path
@@ -244,9 +366,31 @@ def pack_remaster_textures(
             raise TexturePackError("duplicate BG tile/palette slot or duplicate BG/OAM entry")
         seen_sources.add(source_key)
 
+    tilemap_data = _pack_tilemaps(manifest, records, sha1)
+    if tilemap_data and tilemap_output_path is None:
+        raise TexturePackError(
+            "scene manifest contains captured tilemaps; provide --tilemap-out for the SNTMAP01 file"
+        )
+    if not tilemap_data and tilemap_output_path is not None:
+        raise TexturePackError("tilemap output was requested but the scene has no captured BG tilemaps")
+
     output_file = _safe_output_path(root, output_path)
+    tilemap_file = (
+        _safe_output_path(root, tilemap_output_path)
+        if tilemap_output_path is not None else None
+    )
+    if tilemap_file is not None and tilemap_file == output_file:
+        raise TexturePackError("texture and tilemap outputs must be different files")
     output_file.parent.mkdir(parents=True, exist_ok=True)
+    if tilemap_file is not None:
+        tilemap_file.parent.mkdir(parents=True, exist_ok=True)
+
     temporary = output_file.with_name(f".{output_file.name}.tmp")
+    tilemap_temporary = (
+        tilemap_file.with_name(f".{tilemap_file.name}.tmp")
+        if tilemap_file is not None else None
+    )
+    created_outputs: list[Path] = []
     try:
         with temporary.open("wb") as stream:
             stream.write(struct.pack("<8sHH", MAGIC, VERSION, len(records)))
@@ -272,19 +416,39 @@ def pack_remaster_textures(
                 for tile in tiles:
                     stream.write(struct.pack("<H", tile))
                 stream.write(rgba)
+        if tilemap_temporary is not None:
+            tilemap_temporary.write_bytes(tilemap_data)
         temporary.replace(output_file)
+        created_outputs.append(output_file)
+        if tilemap_temporary is not None and tilemap_file is not None:
+            tilemap_temporary.replace(tilemap_file)
+            created_outputs.append(tilemap_file)
+    except OSError:
+        for created in created_outputs:
+            if created.exists():
+                created.unlink()
+        raise
     finally:
-        if temporary.exists():
-            temporary.unlink()
+        for candidate in (temporary, tilemap_temporary):
+            if candidate is not None and candidate.exists():
+                candidate.unlink()
 
     return {
         "path": output_file.relative_to(root).as_posix(),
+        "tilemap_path": (
+            tilemap_file.relative_to(root).as_posix() if tilemap_file is not None else None
+        ),
         "source_rom_sha1": sha1,
         "texture_count": len(records),
+        "tilemap_count": len(manifest.get("tilemaps", [])),
+        "texture_bytes": output_file.stat().st_size,
+        "tilemap_bytes": tilemap_file.stat().st_size if tilemap_file is not None else 0,
         "environment_albedo_count": sum(record["kind"] == 1 for record, _ in records),
         "sprite_texture_count": sum(record["kind"] == 2 for record, _ in records),
         "background_tile_count": sum(record["kind"] == 3 for record, _ in records),
-        "bytes": output_file.stat().st_size,
+        "bytes": output_file.stat().st_size + (
+            tilemap_file.stat().st_size if tilemap_file is not None else 0
+        ),
     }
 
 
@@ -292,6 +456,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path, help="Validated scene asset manifest under build/")
     parser.add_argument("--out", required=True, type=Path, help="New .snrtx path under build/")
+    parser.add_argument("--tilemap-out", type=Path,
+                        help="New .sntm path under build/ when captured BG tilemaps exist")
     parser.add_argument("--root", type=Path, default=Path("."))
     return parser.parse_args(argv)
 
@@ -299,13 +465,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
-        result = pack_remaster_textures(args.manifest, args.out, args.root)
+        result = pack_remaster_textures(
+            args.manifest, args.out, args.root, args.tilemap_out
+        )
     except (TexturePackError, OSError, ValueError) as exc:
         print(f"remaster texture packing failed: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result, indent=2))
     print("PASS: texture pack contains only verified original GBA BG/OBJ pixels.")
-    print("World placement and geometry reconstruction remain separate, calibrated steps.")
+    if result["tilemap_path"]:
+        print(f"Captured BG tilemaps: {result['tilemap_path']}")
+    print("World placement and 3D geometry reconstruction remain separate, calibrated steps.")
     return 0
 
 
