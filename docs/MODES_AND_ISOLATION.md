@@ -106,8 +106,8 @@ An offline CPU preview executable now accepts validated texture/tilemap
 catalogs plus a strict calibration file and writes a PPM under ignored
 `build/`. This is a development tool only; it is not connected to SDL, the
 game runtime, or a player-visible mode selector.
-The isolated pipeline passed eight CTest suites and 74 Python tests on commit
-`3d74ed8`. This does not make the remaster a running in-game mode: there is
+The isolated pipeline passed eight CTest suites and 83 Python tests on commit
+`538af00`. This does not make the remaster a running in-game mode: there is
 still no GPU/deferred backend, game-window/runtime integration, live scene
 snapshot bridge, complete 3D room reconstruction, or fallback validation
 inside the actual game. The player mode selector must remain hidden until those
