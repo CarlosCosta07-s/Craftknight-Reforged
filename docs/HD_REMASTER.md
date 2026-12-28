@@ -1,32 +1,52 @@
-# HD remaster: display and scaling contract
+# HD remaster: pixel-perfect display contract
 
 ## Objective
 
-Present **Summon Night: Swordcraft Story 2** cleanly on modern PC displays without changing its gameplay, timing, save data, original assets, or GBA rendering rules. The remaster work in this track is about output resolution, correct aspect handling, and safe viewport expansion—not replacing the game's art direction.
+Present **Summon Night: Swordcraft Story 2** sharply on modern PC displays while retaining the original GBA pixel-art shapes. This phase improves display sampling and viewport use; it does not redraw the game's art, modify the ROM, or change gameplay.
+
+## Visual target
+
+The intended result is crisp pixel art:
+
+- Each source pixel remains a square, clearly separated unit.
+- Scaling uses nearest-neighbor sampling; neighboring source colors are never blended.
+- The horizontal and vertical scale factors are identical.
+- The default scale is an integer multiplier, so source pixels do not alternate between different displayed widths.
+- No xBR, ScaleFX, HQx, blur, glow, or artificial sharpening is applied by default.
+- Letterboxing/pillarboxing is preferable to stretching or uneven pixels when the display cannot fit an exact integer multiple.
+
+A photographed monitor can add camera blur, reflections, exposure bloom, and moiré. Visual acceptance must therefore use direct PNG captures from the renderer, not phone photographs alone. Any glow baked into an original game asset must be distinguished from blur introduced by the presentation pipeline.
+
+## Current implementation
+
+The base renderer already defaults to nearest texture sampling (`linear_filter = false`). The previous package 1.1.0 incorrectly enabled xBR 4x by default, which softened pixel-art contours. Package 1.2.0 keeps the optional smoothing feature disabled.
+
+A game-specific engine patch now changes the host's default `integer_scale` to true. The build script applies this patch to the pinned gbarecomp submodule before compiling. The normal runtime menu can still let the player turn integer scaling off.
+
+The optional xBR/ScaleFX code remains available as a legacy opt-in, but it is not part of the intended pixel-perfect presentation.
+
+## What integer scaling means
+
+The source view is uniformly enlarged by the largest whole-number multiplier that fits the available output rectangle. Examples:
+
+| Logical view | Integer multiplier | Presented image |
+|---|---:|---:|
+| Native 240x160 at 1080p | 6x | 1440x960 |
+| Field 284x160 at 1080p | 6x | 1704x960 |
+| Native 240x160 at 720p | 4x | 960x640 |
+| Field 284x160 at 720p | 4x | 1136x640 |
+
+The unused area stays black rather than stretching pixels. This guarantees uniform pixel blocks, though it may not fill every monitor edge-to-edge.
 
 ## Rules that must not be broken
 
-- Keep the canonical GBA image and game simulation unchanged. Upscaling is a host-side presentation operation.
-- Never scale X and Y independently. The final viewport must preserve the source aspect ratio; unused space becomes letterboxing or pillarboxing.
+- Keep the canonical GBA image and simulation unchanged. Upscaling is a host-side presentation operation.
+- Never scale X and Y independently.
 - Never crop sprites or UI just to fill a wide monitor.
-- Treat the overworld, battles, title, dialogue, menus, and transitions as separate scene classes. A wider field camera is not automatically safe for every scene.
-- Keep a native-presentation fallback available.
-- Do not treat AI-generated per-frame details as authentic HD assets. Temporal inconsistency can make animated sprites flicker or change shape.
-
-## What is already implemented
-
-The game package already includes host-side xBR (4x) and ScaleFX (3x) pixel-art filters. They process the displayed image and do not modify the ROM or guest memory.
-
-Expected filtered surface dimensions:
-
-| Logical view | xBR 4x | ScaleFX 3x |
-|---|---:|---:|
-| Native 240x160 | 960x640 | 720x480 |
-| Field 284x160 (16:9 option) | 1136x640 | 852x480 |
-
-These are larger presentation buffers, not newly authored source art. The filter reconstructs smoother pixel edges; it cannot recover details that were never present in the GBA assets. The host renderer then fits that buffer to the available display while retaining its aspect ratio.
-
-The current field widescreen implementation reads the game's full background maps and exposes a 284x160 view only when its runtime checks pass. Unsupported scenes remain pillarboxed. The mode remains opt-in because the repository currently records testing only in the initial area through the first battle.
+- Preserve original color values and hard pixel boundaries in the default mode.
+- Treat the overworld, battles, title, dialogue, menus, and transitions as separate scene classes.
+- Keep the native-presentation fallback available.
+- Do not create per-frame AI details for animated sprites; temporal inconsistency can make shapes flicker.
 
 ## Scene policy
 
@@ -34,31 +54,35 @@ The current field widescreen implementation reads the game's full background map
 |---|---|---|
 | Overworld / exploration | Optional 284x160 | Expand only when full-map data and scene state validate; preserve native height and object positioning. |
 | Battles | Native 240x160 | Preserve composition until battle-specific background, sprite, and culling behavior are verified. |
-| Title / dialogue / menus | Native 240x160 | Preserve composition and upscale uniformly; do not stretch the interface. |
-| Transitions / cutscenes | Native 240x160 | Keep the original framing unless a specific transition is proven safe for wider output. |
+| Title / dialogue / menus | Native 240x160 | Keep original composition and use the same crisp integer scaling. |
+| Transitions / cutscenes | Native 240x160 | Keep original framing unless a specific transition is proven safe for wider output. |
 
-## Why the affine internal-resolution path is not enabled here
+The existing widescreen implementation reads the game's full background maps and exposes a 284x160 view only when runtime checks pass. The mode remains opt-in because the recorded test coverage is limited to the initial area through the first battle.
 
-The pinned engine revision has a separate higher-internal-resolution path for game-approved affine backgrounds. It does not automatically increase the resolution of ordinary tiled backgrounds, sprites, or HUD elements. This game currently uses a Mode 0 field path in the widescreen validation, so enabling the affine-only enhancement would not constitute a whole-game HD remaster.
+## Why affine internal resolution is not enabled
+
+The pinned engine's high-resolution path targets game-authorized affine backgrounds. It does not automatically add detail to ordinary tiled backgrounds, sprites, or HUD elements. The current field validation uses a Mode 0 path; enabling the affine-only enhancement would not make the whole game a true HD asset remaster.
 
 ## Implementation sequence
 
-1. **HD output baseline:** make xBR 4x the first-install default, retain ScaleFX 3x and unfiltered presentation as choices, and keep all filtering host-side.
-2. **Aspect-ratio verification:** test 4:3, 16:9, 16:10, ultrawide, fullscreen, and arbitrary window resizing. Compare character proportions and UI edges against the native framebuffer.
-3. **Scene coverage:** capture and classify title, dialogue, menus, battles, results, transitions, and multiple overworld areas. Widescreen must remain disabled or fall back safely in unverified scenes.
-4. **Viewport expansion:** extend the 16:9 field path only after map bounds, object visibility/spawning, camera edges, and scene transitions pass tests. Consider wider-than-16:9 only after separate validation.
-5. **Quality/performance pass:** measure frame time and memory with xBR 4x on modest desktop hardware. Avoid adding higher-cost filters without measured benefit.
-6. **Release gate:** verify save/load, gameplay parity, input mapping, and stable output at 720p, 1080p, 1440p, and 4K.
+1. **Pixel-perfect baseline:** nearest-neighbor sampling, integer scaling on by default, smoothing filters off.
+2. **Aspect-ratio verification:** test 4:3, 16:9, 16:10, ultrawide, fullscreen, and arbitrary window resizing. Compare direct captures against the native framebuffer.
+3. **Scene coverage:** capture title, dialogue, menus, battles, results, transitions, and multiple overworld areas.
+4. **Viewport expansion:** extend field view only after map bounds, object visibility/spawning, camera edges, and scene transitions pass tests.
+5. **Quality/performance pass:** measure frame pacing and verify that the default crisp path does not add unnecessary filtering cost.
+6. **Release gate:** verify save/load, gameplay parity, input mapping, and stable presentation at 720p, 1080p, 1440p, and 4K.
 
 ## Acceptance criteria
 
-- No character, tile, font, or interface element changes proportions when resizing.
-- No visible sprite clipping, edge shimmer, or frame-to-frame shape changes introduced by the filter.
-- The native view remains available and matches the original GBA composition.
+- Pixel edges remain hard and square; no smoothing halos or rounded corners appear.
+- Every source pixel maps to the same integer-sized block in the default mode.
+- Character, tile, font, and interface proportions never change when resizing.
+- No visible sprite clipping, edge shimmer, or frame-to-frame shape changes are introduced.
+- The native view matches the original GBA composition.
 - Wider views expose only valid game-authored content; no stale VRAM, wrapped map edges, missing actors, or incorrect camera behavior.
 - Battles, menus, dialogue, and transitions keep their own validated framing.
 - Presentation settings do not alter canonical game state or save compatibility.
 
 ## Current limitation
 
-A high-resolution output mode is not the same as a fully redrawn HD asset set. The current xBR/ScaleFX pipeline makes the existing pixel art display more cleanly at HD desktop resolutions, while retaining the original logical artwork. A true increase in authored detail would require a separate, carefully verified asset-remaster pipeline and is outside this display-scaling phase.
+Integer upscaling makes existing pixels cleaner and more legible at HD output sizes; it does not invent new source detail. Increasing authored detail would require a separate, carefully verified asset-remaster pipeline and is outside this display-scaling phase.
