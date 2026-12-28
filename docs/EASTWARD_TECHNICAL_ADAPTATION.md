@@ -138,11 +138,16 @@ have warm local lights; an outdoor map can have a broad directional light;
 windows can emit light at night. Fog, rain and time-of-day are scene presets,
 not global effects that obscure the game.
 
-The current CPU reference module in \`surface_shading.*\` is the first testable
-piece of this pipeline. It provides nearest-sampled albedo and tangent-normal
-textures, directional light, up to 64 local point lights, emissive contribution,
-and distance fog. It is not yet connected to \`SoftwareRenderer::render\` or the
-game window. The accelerated G-buffer renderer remains a separate milestone. The surface-shading reference implementation and its test executable were compiled and run in an isolated local C++20 harness with strict warnings and `-Werror`; the tests passed. This does not validate the full updated CMake subproject, GPU renderer, or in-game integration.
+The CPU reference module in `surface_shading.*` is integrated into
+`SoftwareRenderer::render` for mesh fragments. It samples albedo and
+tangent-normal textures with nearest-neighbor filtering, then applies
+directional/local lighting, emissive contribution and distance fog. Pixel
+sprites remain in a separate unlit texture pass so environment lighting and
+fog cannot change their original texels. The accelerated G-buffer renderer and
+game-window integration remain separate milestones. The capture pipeline also
+exports individual regular OBJ textures and creates a scene manifest that
+hashes the screenshot, raw VRAM, palette, OAM, IO and render metadata. A fresh
+full-suite run is still required after the latest capture-pipeline additions.
 
 ## Sprite integration
 
