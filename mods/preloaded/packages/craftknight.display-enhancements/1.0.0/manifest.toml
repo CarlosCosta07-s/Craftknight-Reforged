@@ -63,3 +63,14 @@ label = "Hard (take 150%, deal 75%)"
 [[option.choice]]
 value = "very-hard"
 label = "Very hard (take 200%, deal 60%)"
+
+[[feature]]
+id = "widescreen"
+name = "Widescreen 16:9"
+description = "Shows more of the map in field scenes. Battles and menus keep black side bars."
+group = "Graphics"
+default_enabled = false
+
+[[plugin]]
+feature = "widescreen"
+id = "craftknight.widescreen"

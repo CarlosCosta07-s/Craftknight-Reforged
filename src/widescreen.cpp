@@ -1,0 +1,128 @@
+// Optional 16:9 view (284x160) for the field scenes.
+//
+// The game keeps one complete tilemap per background layer in EWRAM and copies
+// the visible window into a 256px VRAM ring. Layer records start at IWRAM
+// 0x03002990, 0x34 bytes per BG: +0x00 flags, +0x04 map width/height (pixels),
+// +0x08 camera x/y, +0x1C tilemap, +0x20 ring shadow, +0x24 VRAM screenblock.
+// The margins are read from those full maps. A scene is widened only while the
+// records, the registers and the ring contents agree; anything else (battles,
+// menus, cutscenes) is pillarboxed.
+#include "widescreen.h"
+
+#include "gba_bus.h"
+#include "gba_ppu.h"
+#include "mod_runtime.h"
+#include "runtime_bus_bridge.h"
+
+#include <cstring>
+
+namespace {
+constexpr int kWidth = 284;                       // 16:9 at 160 lines
+constexpr std::uint32_t kLayers = 0x2990u;        // IWRAM offset
+constexpr std::uint32_t kLayerSize = 0x34u;
+
+struct Layer {
+    const std::uint8_t* map = nullptr;  // EWRAM tilemap
+    int width = 0, height = 0;          // pixels
+    int x = 0, y = 0;                   // camera matching the scroll registers
+    std::uint16_t tile_base = 0;        // added by the game's ring copy
+};
+Layer g_layers[3];  // index = BG number; only 1 and 2 are used
+bool g_requested = false;
+
+std::uint16_t u16(const std::uint8_t* p) {
+    std::uint16_t v;
+    std::memcpy(&v, p, 2);
+    return v;
+}
+std::uint32_t u32(const std::uint8_t* p) {
+    std::uint32_t v;
+    std::memcpy(&v, p, 4);
+    return v;
+}
+// Full camera position from the record, corrected to the displayed 9-bit scroll.
+int displayed(int camera, int scroll) {
+    return camera + (((scroll - camera + 256) & 511) - 256);
+}
+
+bool read_layer(int bg, const std::uint8_t* io, const std::uint8_t* ewram,
+                const std::uint8_t* iwram, Layer& out) {
+    const std::uint8_t* r = iwram + kLayers + kLayerSize * bg;
+    const std::uint32_t map = u32(r + 0x1C), shadow = u32(r + 0x20), vram = u32(r + 0x24);
+    const std::uint16_t control = u16(io + 0x08 + 2 * bg);
+    if (!(u32(r) & 0x4000u) || (control & 0xC080u) ||      // 256x256, 4bpp
+        vram != 0x06000000u + ((control >> 8) & 31u) * 0x800u ||
+        shadow < 0x03000000u || shadow > 0x03007800u || (shadow & 1u))
+        return false;
+    out.width = u16(r + 4);
+    out.height = u16(r + 6);
+    if (out.width < 240 || out.height < 160 || out.width > 4096 || out.height > 4096 ||
+        (out.width & 7) || (out.height & 7) || map < 0x02000000u ||
+        map + out.width / 8u * (out.height / 8u) * 2u > 0x02040000u)
+        return false;
+    out.map = ewram + (map - 0x02000000u);
+    out.x = displayed(u16(r + 8), u16(io + 0x10 + 4 * bg));
+    out.y = displayed(u16(r + 10), u16(io + 0x12 + 4 * bg));
+    if (out.x < 0 || out.y < 0 || out.x + 240 > out.width || out.y + 160 > out.height)
+        return false;
+
+    // Eight visible cells must match the ring through one tile base.
+    const std::uint8_t* ring = iwram + (shadow - 0x03000000u);
+    int matches = 0;
+    bool first = true;
+    for (int i = 0; i < 8; ++i) {
+        const int x = out.x + 12 + (i & 3) * 70, y = out.y + 20 + (i >> 2) * 110;
+        const std::uint16_t full = u16(out.map + ((y >> 3) * (out.width >> 3) + (x >> 3)) * 2);
+        const std::uint16_t shown = u16(ring + (((y >> 3) & 31) * 32 + ((x >> 3) & 31)) * 2);
+        const std::uint16_t base = static_cast<std::uint16_t>(shown - full);
+        if (first) { out.tile_base = base; first = false; }
+        if (base == out.tile_base) ++matches;
+    }
+    return matches >= 7;
+}
+
+int margin_tile(int bg, int x, int y, std::uint16_t* entry) {
+    if (bg == 3) return gba::kWsTilemapKeepWrapped;
+    if (bg != 1 && bg != 2) return gba::kWsTilemapUnavailable;  // BG0 is the UI
+    const Layer& l = g_layers[bg];
+    const int mx = l.x + x, my = l.y + y;
+    if (!l.map || mx < 0 || my < 0 || mx >= l.width || my >= l.height)
+        return gba::kWsTilemapUnavailable;
+    *entry = static_cast<std::uint16_t>(
+        u16(l.map + ((my >> 3) * (l.width >> 3) + (mx >> 3)) * 2) + l.tile_base);
+    return gba::kWsTilemapReplace;
+}
+
+void frame(const gbarecomp::ExtendedViewFrameInfo* info) {
+    gba::g_ws_tilemap_provider = margin_tile;
+    bool field = false;
+    gba::GbaBus* bus = gbarecomp::active_bus();
+    if (bus && info->io && info->io_size >= 0x20) {
+        const std::uint16_t display = u16(info->io);
+        // Mode 0, BG1-3 on, no windows, not force-blanked.
+        field = (display & 0xE087u) == 0 && (display & 0x0E00u) == 0x0E00u &&
+                read_layer(1, info->io, bus->ewram_ptr(), bus->iwram_ptr(), g_layers[1]) &&
+                read_layer(2, info->io, bus->ewram_ptr(), bus->iwram_ptr(), g_layers[2]);
+    }
+    gba::g_ws_pillarbox = field ? 0 : 1;
+}
+
+void reset() { g_requested = false; }
+void activate() {
+    g_requested = true;
+    gba_mod_set_view_width(kWidth);
+}
+}  // namespace
+
+GBA_MOD_CONSTRUCTOR(register_craftknight_widescreen) {
+    gba_mod_register_reset_callback(reset);
+    gba_mod_register_activation_plugin("craftknight.widescreen", activate);
+}
+
+namespace craftknight {
+void configure_widescreen(gbarecomp::RunOptions& opts) {
+    opts.max_view_width = kWidth;
+    opts.mod_owns_adaptive_view = true;  // the Mods switch is authoritative
+    opts.extended_view_frame = frame;
+}
+}  // namespace craftknight

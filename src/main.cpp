@@ -1,5 +1,6 @@
 // Craftknight Reforged: title declaration for the shared gbarecomp host.
 #include "game_entry.h"
+#include "widescreen.h"
 
 namespace {
 void configure_game(gbarecomp::RunOptions& opts, bool /*mobile*/) {
@@ -21,8 +22,8 @@ void configure_game(gbarecomp::RunOptions& opts, bool /*mobile*/) {
     // Stable identity for this game's data-only enhancement package.
     opts.mod_game_id = "craftknight-swordcraft2-usa";
 
-    // Do not expose widescreen until this title has verified field, sprite,
-    // transition, and HUD providers for the additional horizontal area.
+    // Widescreen is offered through Mods, not as a generic display setting.
+    craftknight::configure_widescreen(opts);
     opts.launcher_expose_widescreen = false;
     opts.launcher_expose_adaptive_view = false;
 }

@@ -68,15 +68,22 @@ repositório.
 
 ### O que ainda não foi ativado
 
-- **Widescreen 16:9 real:** o runtime tem infraestrutura para isso, mas Swordcraft
-  Story 2 ainda precisa de provedores próprios para preencher as áreas laterais
-  com cenário válido e manter sprites, transições e HUD corretos. A opção fica
-  oculta até essas telas serem verificadas. Esticar a imagem ou preencher as
-  laterais com conteúdo incorreto não será tratado como widescreen concluído.
 - **Menus PC redesenhados:** ainda não foram portados; o scanner está identificando
   recursos candidatos para o mapeamento visual de cada tela.
 - Recursos que não combinam com o jogo — como Nuzlocke, estádios de batalha
   Pokémon ou modos de dificuldade próprios de Pokémon — não fazem parte deste port.
+
+## Tela 16:9
+
+Opção em **Mods → Graphics → Widescreen 16:9**, desligada por padrão. Nas cenas
+de exploração o campo de visão vai de 240 para 284 pixels, com o cenário lido do
+mapa completo do próprio jogo (nada é esticado). Combates, menus e abertura
+ficam com barras pretas. Personagens fora da área original podem surgir só
+quando entram nela. Testado apenas na primeira área, até o primeiro combate.
+
+Notas de engenharia reversa: registros das camadas em `0x03002990`, `0x34` bytes
+por fundo: `+0x00` flags, `+0x04` largura/altura do mapa, `+0x08` câmera,
+`+0x1C` mapa completo, `+0x20` cópia do anel, `+0x24` endereço na VRAM.
 
 ## Modo difícil
 
@@ -170,6 +177,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `patches/` | Correção no motor (CpuSet com ponteiro desalinhado) |
 | `src/main.cpp` | Identificação do jogo e configuração do runtime |
 | `src/hard_mode.cpp` | Modo difícil |
+| `src/widescreen.cpp` | Tela 16:9 |
 | `mods/preloaded/` | Pacote declarativo de melhorias visuais opcionais |
 
 ## Licenças

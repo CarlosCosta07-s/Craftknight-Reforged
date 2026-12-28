@@ -13,7 +13,7 @@ include("${GBARECOMP_ROOT}/cmake/GbaGame.cmake")
 gbarecomp_add_game(CraftknightReforged
     CONFIG game.toml
     WINDOW_TITLE "Craftknight Reforged"
-    SOURCES src/main.cpp src/hard_mode.cpp)
+    SOURCES src/main.cpp src/hard_mode.cpp src/widescreen.cpp)
 
 # User-selectable, opt-in image smoothing in the launcher's Mods page.
 gbarecomp_target_pixel_smoothing(CraftknightReforged
