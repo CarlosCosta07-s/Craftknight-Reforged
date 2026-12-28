@@ -35,8 +35,8 @@ struct ScreenWorldMapping {
     Vec3 world_at_screen_origin{};
     Vec3 world_per_screen_x{1.0f,0.0f,0.0f};
     Vec3 world_per_screen_y{0.0f,-1.0f,0.0f};
-    float world_units_per_texture_texel_x=0.05f;
-    float world_units_per_texture_texel_y=0.05f;
+    // One scalar preserves the source sprite's pixel aspect ratio in world space.
+    float world_units_per_texture_texel=0.05f;
 };
 
 bool load_gba_sprite_catalog(const std::string& path,
