@@ -73,7 +73,7 @@ int main() {
     SurfaceLighting point_lighting;
     point_lighting.directional.ambient=0.0f;
     point_lighting.directional.diffuse=0.0f;
-    point_lighting.point_lights.push_back({{0,0,1},{255,200,100,255},2.0f,4.0f});
+    point_lighting.point_lights.push_back({{0,0,1},{255,200,100,255},2.0f,1.0f});
     SurfaceFragment near_fragment=front_fragment();
     near_fragment.world_position={0,0,0.5f};
     SurfaceFragment far_fragment=front_fragment();
