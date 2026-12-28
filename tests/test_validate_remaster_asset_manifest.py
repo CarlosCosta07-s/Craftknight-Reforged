@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from validate_remaster_asset_manifest import ManifestError, validate_manifest
+from tools.validate_remaster_asset_manifest import ManifestError, validate_manifest
 
 GAME = "Summon Night: Swordcraft Story 2"
 ROM_SHA1 = "cbc4382b1fff2e1b2d3112ae8fbf290aec662121"
@@ -19,7 +19,8 @@ class RemasterAssetManifestTests(unittest.TestCase):
         (self.root / "build" / "captures").mkdir(parents=True)
         (self.root / "build" / "assets").mkdir(parents=True)
         (self.root / "build" / "geometry").mkdir(parents=True)
-        (self.capture_path := self.root / "build/captures/town.json").write_text(
+        self.capture_path = self.root / "build/captures/town.json"
+        self.capture_path.write_text(
             '{"label":"town","format_version":1}', encoding="utf-8"
         )
         (self.albedo_path := self.root / "build/assets/wall.png").write_bytes(b"original-wall-art")
