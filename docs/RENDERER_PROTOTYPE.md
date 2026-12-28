@@ -107,6 +107,8 @@ The final remaster must use only art extracted from the user's verified Summon N
 - Per-triangle surface-material selection.
 - Nearest-sampled albedo and tangent-normal maps evaluated per fragment.
 - Directional and point lighting, emissive contribution and distance fog on mesh surfaces.
+- Bounded `SNRTX001` texture catalog reader for original BG albedo and regular OBJ RGBA pixels.
+- BG records convert to `SurfaceMaterial`; OBJ records convert to `PixelSprite` only with an explicit calibrated foot position and shared texel scale.
 - RGBA sprite textures mapped to camera-facing world-space quads with foot anchors and world dimensions.
 - Import of local SNOBJTX1 catalogs exported from live GBA OAM/VRAM/palette captures.
 - Perspective-correct UV interpolation for perspective scenes.
@@ -147,7 +149,7 @@ been reconstructed, or that the GPU/deferred renderer is implemented.
 
 - CPU reference backend only; not the final accelerated in-game renderer.
 - Not connected to SDL/window/context or the game's runtime.
-- The sprite catalog bridge parses captured regular OBJ textures/OAM metadata, but does not yet parse the live GBA map or animation state automatically. A local scene-manifest builder now registers capture-derived BG/OBJ images and hashes the screenshot, raw VRAM, palette, OAM, IO and render metadata.
+- The sprite catalog bridge parses captured regular OBJ textures/OAM metadata, but does not yet parse the live GBA map or animation state automatically. A local scene-manifest builder registers capture-derived BG/OBJ images and hashes the screenshot, raw VRAM, palette, OAM, IO and render metadata. The `SNRTX001` packer/loader bridges those verified RGBA files into C++ materials and sprites; calibrated world placement is still supplied by the scene builder.
 - CPU material shading is now integrated with the mesh rasterizer, but no GPU
   G-buffer/deferred renderer exists yet. There are no dynamic shadow maps,
   volumetric effects, particles, weather simulation, or final color pipeline.
