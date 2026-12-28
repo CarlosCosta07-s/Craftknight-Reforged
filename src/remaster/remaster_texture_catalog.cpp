@@ -1,5 +1,6 @@
 #include "remaster_texture_catalog.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -300,7 +301,7 @@ bool instantiate_remaster_sprite_from_capture(
     const Vec3 cross_xy{
         x.y*y.z-x.z*y.y,
         x.z*y.x-x.x*y.z,
-        x.x*y.y-x.y*x.z
+        x.x*y.y-x.y*y.x
     };
     const float cross_magnitude=length(cross_xy);
     const float scale=mapping.world_units_per_texture_texel;
