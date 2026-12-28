@@ -115,6 +115,70 @@ int main(){
     side_scene.sprites.push_back(four_color_sprite());
     check(renderer.render(side_scene,320,240,&image,&stats,&error),"side-scroll camera profile renders a textured sprite");
 
+
+    Scene textured_mesh;
+    configure_original_camera(textured_mesh.camera,CameraProfile::OriginalOverworldTopDown,{0,0,0},8.0f);
+    textured_mesh.lighting.directional.direction={0,0,1};
+    textured_mesh.lighting.directional.ambient=1.0f;
+    textured_mesh.lighting.directional.diffuse=0.0f;
+    SurfaceMaterial pixel_material;
+    pixel_material.albedo.width=2;
+    pixel_material.albedo.height=2;
+    pixel_material.albedo.pixels={{255,0,0,255},{0,255,0,255},
+                                  {0,0,255,255},{255,255,255,255}};
+    textured_mesh.materials.push_back(pixel_material);
+    Mesh textured_quad;
+    textured_quad.vertices={
+        {{{-3,-3,0}},{0,0,1},{1,0,0},{0,1,0},0,1},
+        {{{3,-3,0}},{0,0,1},{1,0,0},{0,1,0},1,1},
+        {{{3,3,0}},{0,0,1},{1,0,0},{0,1,0},1,0},
+        {{{-3,3,0}},{0,0,1},{1,0,0},{0,1,0},0,0}
+    };
+    textured_quad.triangles={{0,1,2,{255,255,255,255},0},
+                             {0,2,3,{255,255,255,255},0}};
+    textured_mesh.meshes.push_back(textured_quad);
+    check(renderer.render(textured_mesh,320,240,&image,&stats,&error),
+          "rasterizes a mesh using an original-art albedo material");
+    const auto has_color=[&](Rgba8 wanted){
+        for(const Rgba8& pixel:image.pixels)
+            if(pixel.r==wanted.r&&pixel.g==wanted.g&&pixel.b==wanted.b&&pixel.a==wanted.a)return true;
+        return false;
+    };
+    check(has_color({255,0,0,255})&&has_color({0,255,0,255})&&
+          has_color({0,0,255,255})&&has_color({255,255,255,255}),
+          "mesh UVs sample exact albedo texels without filtering");
+    check(stats.material_fragments_shaded>0,
+          "mesh fragments pass through the integrated surface shader");
+
+    Scene flat_light=textured_mesh;
+    flat_light.lighting.directional.direction={1,0,0};
+    flat_light.lighting.directional.ambient=0.0f;
+    flat_light.lighting.directional.diffuse=1.0f;
+    flat_light.materials[0].albedo.width=1;
+    flat_light.materials[0].albedo.height=1;
+    flat_light.materials[0].albedo.pixels={{255,255,255,255}};
+    flat_light.materials[0].tangent_normal.width=0;
+    flat_light.materials[0].tangent_normal.height=0;
+    flat_light.materials[0].tangent_normal.pixels.clear();
+    check(renderer.render(flat_light,320,240,&image,&stats,&error),
+          "renders a flat material under a side directional light");
+    const Rgba8 flat_sample=*image.pixel(160,120);
+    Scene bumped_light=flat_light;
+    bumped_light.materials[0].tangent_normal.width=1;
+    bumped_light.materials[0].tangent_normal.height=1;
+    bumped_light.materials[0].tangent_normal.pixels={{255,128,128,255}};
+    bumped_light.materials[0].bump_strength=1.0f;
+    check(renderer.render(bumped_light,320,240,&image,&stats,&error),
+          "renders a tangent-normal mapped mesh");
+    const Rgba8 bumped_sample=*image.pixel(160,120);
+    check(flat_sample.r<bumped_sample.r&&bumped_sample.r>245,
+          "bump map changes per-fragment lighting while keeping the albedo texel");
+
+    Scene invalid_material=textured_mesh;
+    invalid_material.meshes[0].triangles[0].material_index=8;
+    check(!renderer.render(invalid_material,320,240,&image,&stats,&error),
+          "rejects mesh triangle with invalid material index");
+
     if(failures){
         std::cerr<<failures<<" renderer tests failed\n";
         return EXIT_FAILURE;
