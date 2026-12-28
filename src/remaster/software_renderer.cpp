@@ -226,6 +226,7 @@ bool raster_textured_triangle(const Camera& camera,const CameraBasis& basis,
 
 void configure_original_camera(Camera& camera,CameraProfile profile,
                                Vec3 target,float visible_world_height) noexcept{
+    if(profile==CameraProfile::Custom)return;
     camera.target=target;
     camera.projection=CameraProjection::Orthographic;
     camera.orthographic_height=std::max(visible_world_height,0.1f);
