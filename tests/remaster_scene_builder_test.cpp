@@ -93,7 +93,7 @@ RemasterSceneBuildRequest make_request() {
 
     request.sprite_mapping.world_at_screen_origin={0,0,0};
     request.sprite_mapping.world_per_screen_x={0.25f,0,0};
-    request.sprite_mapping.world_per_screen_y={0,-0.25f,0};
+    request.sprite_mapping.world_per_screen_y={0,-0.30f,0};
     request.sprite_mapping.world_units_per_texture_texel=0.25f;
     request.camera_profile=CameraProfile::OriginalOverworldTopDown;
     request.camera_target={11,19,0};
@@ -134,7 +134,7 @@ int main() {
     if(scene.sprites.size()==1) {
         const PixelSprite& sprite=scene.sprites[0];
         check(close(sprite.foot_position.x,3.0f)&&
-              close(sprite.foot_position.y,-7.0f)&&
+              close(sprite.foot_position.y,-8.4f)&&
               close(sprite.foot_position.z,0.0f),
               "maps the captured OAM foot anchor using explicit screen-to-world calibration");
         check(close(sprite.world_width,2.0f)&&close(sprite.world_height,4.0f),
