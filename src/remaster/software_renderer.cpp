@@ -16,7 +16,7 @@ Vec3 cross(Vec3 a,Vec3 b) noexcept{return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b
 float length(Vec3 v) noexcept{return std::sqrt(dot(v,v));}
 bool finite(Vec3 v) noexcept{return std::isfinite(v.x)&&std::isfinite(v.y)&&std::isfinite(v.z);}
 Vec3 normalize(Vec3 v) noexcept{const float n=length(v);return n>kEpsilon?mul(v,1.0f/n):Vec3{};}
-struct CameraBasis{Vec3 right,up,forward;float focal=0;};
+struct CameraBasis{Vec3 right,up,forward;float focal=0,pixels_per_unit=0;};
 struct Projected{float x=0,y=0,depth=0,inverse_depth=0;};
 bool make_basis(const Camera& c,std::uint32_t width,std::uint32_t height,CameraBasis* b,std::string* e){
     if(!finite(c.position)||!finite(c.target)||!finite(c.world_up)||!std::isfinite(c.near_plane)||c.near_plane<=0.0f){
