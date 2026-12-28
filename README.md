@@ -156,6 +156,9 @@ python tools/build_remaster_capture_manifest.py \
   --render build/ui-captures/town-player-idle-rendered/town-player-idle.render.json \
   --rom /path/to/your/SummonNight2.gba \
   --out build/remaster-scenes/town-player-idle/manifest.json
+python tools/pack_remaster_textures.py \
+  build/remaster-scenes/town-player-idle/manifest.json \
+  --out build/remaster-scenes/town-player-idle/textures.snrtx
 ```
 
 A ferramenta salva screenshot, VRAM, paletas, OAM e registradores de vídeo em
@@ -181,6 +184,13 @@ malhas, não calcula coordenadas de mundo e não aprova a reconstrução visual.
 A geometria e a profundidade de cada objeto precisam ser reconstruídas e
 comparadas manualmente com a captura original antes de a cena poder passar
 pelo contrato de carregamento do remaster.
+
+O pacote `.snrtx` contém apenas pixels RGBA originais de BG/OBJ e seus
+metadados de origem. O leitor C++ em `src/remaster/remaster_texture_catalog.*`
+converte albedos BG em materiais e sprites OBJ em planos com âncora/escala
+fornecidas pelo chamador. Ele exige a identidade SHA-1 da ROM USA e não
+adivinha posições no mundo: a transformação tela→mundo continua calibrada por
+cena. O formato binário é local e também permanece em `build/`.
 
 ### O que ainda não foi ativado
 
@@ -300,6 +310,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
 | `tools/render_gba_ui_capture.py` | Reconstrói BGs de texto e exporta texturas OBJ originais |
 | `tools/build_remaster_capture_manifest.py` | Registra assets e hashes de evidência para uma cena remaster |
+| `tools/pack_remaster_textures.py` | Empacota BG/OBJ originais validados para o leitor C++ `.snrtx` |
 | `docs/MENU_ASSET_MAP.csv` | Inventário dos menus e campos para mapear cada asset |
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
 | `tests/` | Testes do scanner, captura TCP e renderização de BG/OBJ |
