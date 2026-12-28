@@ -79,6 +79,53 @@ class CaptureGbaAnimationSequenceTests(unittest.TestCase):
         self.assertTrue(sequence_path.is_file())
         self.assertEqual(json.loads(sequence_path.read_text())["frame_count_requested"], 3)
 
+    def test_includes_and_hashes_ewram_when_requested(self):
+        result = capture_sequence(
+            "127.0.0.1", 19842, "ewram-cycle", self.out_dir,
+            frame_count=2, interval_ms=0, include_ewram=True,
+            repository_root=self.root, capture_fn=self.fake_capture,
+        )
+        names = {region["name"] for region in result["frames"][0]["raw_regions"]}
+        self.assertIn("ewram", names)
+
+    def test_rejects_requested_ewram_when_capture_omits_it(self):
+        def missing_ewram_metadata(*args, **kwargs):
+            manifest = self.fake_capture(*args, **kwargs)
+            manifest["regions"].pop("ewram", None)
+            return manifest
+
+        with self.assertRaisesRegex(CaptureSequenceError, "missing raw ewram"):
+            capture_sequence(
+                "127.0.0.1", 19842, "missing-ewram", self.out_dir,
+                frame_count=2, interval_ms=0, include_ewram=True,
+                repository_root=self.root, capture_fn=missing_ewram_metadata,
+            )
+
+    def test_rejects_screenshot_resolution_changes_between_frames(self):
+        def resize_second(*args, **kwargs):
+            manifest = self.fake_capture(*args, **kwargs)
+            if manifest["label"].endswith("0001"):
+                manifest["screenshot"]["width"] = 120
+                Image.new("RGB", (120, 160), (90, 80, 70)).save(
+                    self.out_dir / manifest["screenshot"]["file"]
+                )
+                (self.out_dir / f'{manifest["label"]}.json').write_text(
+                    json.dumps(manifest), encoding="utf-8"
+                )
+            return manifest
+
+        with self.assertRaisesRegex(CaptureSequenceError, "dimensions changed"):
+            capture_sequence(
+                "127.0.0.1", 19842, "resolution-change", self.out_dir,
+                frame_count=2, interval_ms=0, repository_root=self.root,
+                capture_fn=resize_second,
+            )
+        index = json.loads(
+            (self.out_dir / "resolution-change.sequence.json").read_text()
+        )
+        self.assertEqual(index["status"], "partial")
+        self.assertEqual(len(index["frames"]), 1)
+
     def test_waits_after_each_completed_frame_except_last(self):
         with patch("tools.capture_gba_animation_sequence.time.sleep") as sleep:
             capture_sequence(
