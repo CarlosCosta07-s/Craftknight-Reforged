@@ -211,6 +211,9 @@ cannot be verified, omit it or leave the scene in Original Mode.
 - Added: an offline `CraftknightRemasterScenePreview` executable and strict
   key/value calibration parser. It loads the two source-pinned catalogs and
   writes a local PPM without SDL or game-runtime integration.
+- Added: a local comparison utility that enlarges the captured GBA
+  screenshot with nearest-neighbor and places it beside the CPU preview,
+  rejecting aspect-ratio changes instead of stretching the reference.
 - Added: unified depth/composition testing. Camera-space 3D depth wins first;
   at equal depth the compositor follows GBA BG/OBJ priority, OBJ-over-BG tie,
   and OAM/BG index ordering.
