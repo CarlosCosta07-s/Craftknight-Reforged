@@ -227,13 +227,30 @@ bool load_remaster_scene_preview_config(
     for(std::uint8_t bg=0;bg<4;++bg) {
         const std::string prefix="bg"+std::to_string(bg)+".";
         const auto enabled=values.find(prefix+"enabled");
-        if(enabled==values.end())continue;
+        const bool has_placement_fields=
+            values.find(prefix+"origin")!=values.end()||
+            values.find(prefix+"tile_x")!=values.end()||
+            values.find(prefix+"tile_y")!=values.end()||
+            values.find(prefix+"normal")!=values.end();
+        if(enabled==values.end()) {
+            if(has_placement_fields) {
+                set_error(error,"BG calibration fields require an explicit enabled=true flag: "+prefix);
+                return false;
+            }
+            continue;
+        }
         bool active=false;
         if(!parse_bool(enabled->second,&active)) {
             set_error(error,"BG enabled flag must be true or false: "+prefix+"enabled");
             return false;
         }
-        if(!active)continue;
+        if(!active) {
+            if(has_placement_fields) {
+                set_error(error,"disabled BG layer must not contain calibration values: "+prefix);
+                return false;
+            }
+            continue;
+        }
         RemasterBackgroundPlacement placement;
         placement.background_index=bg;
         if(!require_vec3(values,prefix+"origin",
