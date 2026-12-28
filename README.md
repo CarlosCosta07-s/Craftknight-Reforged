@@ -298,7 +298,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `tools/scan_gba_graphics.py` | Indexa recursos LZ77 da ROM local |
 | `tools/render_gba_tile_atlas.py` | Gera folhas locais de tiles 4bpp/8bpp |
 | `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
-| `tools/render_gba_ui_capture.py` | Reconstrói BGs de texto, exporta sprites OBJ e tiles de origem |
+| `tools/render_gba_ui_capture.py` | Reconstrói BGs de texto e exporta texturas OBJ originais |
 | `tools/build_remaster_capture_manifest.py` | Registra assets e hashes de evidência para uma cena remaster |
 | `docs/MENU_ASSET_MAP.csv` | Inventário dos menus e campos para mapear cada asset |
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
