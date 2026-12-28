@@ -1,0 +1,14 @@
+diff --git a/src/runtime/runtime.cpp b/src/runtime/runtime.cpp
+--- a/src/runtime/runtime.cpp
++++ b/src/runtime/runtime.cpp
+@@ -223,7 +223,10 @@
+     int fullscreen = 0;
+     int  volume = 100;            // --volume 0..100: pushed-sample gain
+     int audio_rate = 65536;       // Preferred host rate; source PCM retains its true rate.
+     bool linear_filter = false;   // --linear-filter 1: linear texture scaling
+-    bool integer_scale = false;
++    // Craftknight Reforged defaults to pixel-perfect presentation: keep each
++    // source pixel square and use a uniform integer scale on modern displays.
++    bool integer_scale = true;
+     bool scanlines = false;
+     int scanline_strength = 35;
