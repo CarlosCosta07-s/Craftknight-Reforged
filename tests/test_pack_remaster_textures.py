@@ -283,7 +283,7 @@ class PackRemasterTexturesTests(unittest.TestCase):
             },
         })
         self.manifest["tilemaps"] = [{
-            "id": "bg0_tilemap", "background_index": 0,
+            "id": "bg0_tilemap", "background_index": 0, "priority": 2,
             "width_tiles": 1, "height_tiles": 1, "scroll": [0, 0],
             "color_depth": "4bpp",
             "cells": [{
