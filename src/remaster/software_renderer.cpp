@@ -24,16 +24,21 @@ bool make_basis(const Camera& c,std::uint32_t width,std::uint32_t height,CameraB
         return false;
     }
     const Vec3 f=normalize(sub(c.target,c.position)),r=normalize(cross(f,c.world_up)),u=normalize(cross(r,f));
-    if(length(f)<0.99f||length(r)<0.99f||length(u)<0.99f){if(e)*e="camera basis is degenerate";return false;}
+    if(length(f)<0.99f||length(r)<0.99f||length(u)<0.99f){
+        if(e)*e="camera basis is degenerate";
+        return false;
+    }
     b->right=r;b->up=u;b->forward=f;
     if(c.projection==CameraProjection::Perspective){
         if(!std::isfinite(c.vertical_fov_degrees)||c.vertical_fov_degrees<=1.0f||c.vertical_fov_degrees>=175.0f){
-            if(e)*e="perspective camera field of view is invalid";return false;
+            if(e)*e="perspective camera field of view is invalid";
+            return false;
         }
         b->focal=0.5f*static_cast<float>(height)/std::tan(c.vertical_fov_degrees*kPi/360.0f);
     }else{
         if(!std::isfinite(c.orthographic_height)||c.orthographic_height<=0.001f){
-            if(e)*e="orthographic camera height must be positive";return false;
+            if(e)*e="orthographic camera height must be positive";
+            return false;
         }
         b->pixels_per_unit=static_cast<float>(height)/c.orthographic_height;
     }
