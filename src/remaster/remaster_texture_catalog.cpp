@@ -69,6 +69,12 @@ bool valid_id(const std::string& id) {
 bool finite(Vec3 v) noexcept {
     return std::isfinite(v.x)&&std::isfinite(v.y)&&std::isfinite(v.z);
 }
+float dot(Vec3 a,Vec3 b) noexcept {
+    return a.x*b.x+a.y*b.y+a.z*b.z;
+}
+float length(Vec3 value) noexcept {
+    return std::sqrt(dot(value,value));
+}
 bool valid_asset_metadata(const RemasterTextureAsset& asset) {
     if(!valid_id(asset.id)||asset.texture.width==0||asset.texture.height==0)
         return false;
@@ -294,15 +300,19 @@ bool instantiate_remaster_sprite_from_capture(
     const Vec3 cross_xy{
         x.y*y.z-x.z*y.y,
         x.z*y.x-x.x*y.z,
-        x.x*y.y-x.y*y.x
+        x.x*y.y-x.y*x.z
     };
-    const float cross_length=std::sqrt(
-        cross_xy.x*cross_xy.x+cross_xy.y*cross_xy.y+cross_xy.z*cross_xy.z);
-    if(!finite(mapping.world_at_screen_origin)||!finite(x)||!finite(y)||
-       !std::isfinite(mapping.world_units_per_texture_texel)||
-       mapping.world_units_per_texture_texel<=0.0f||
-       mapping.world_units_per_texture_texel>2.0f||cross_length<1.0e-8f||
-       asset.kind!=RemasterTextureKind::Sprite||!valid_asset_metadata(asset)) {
+    const float cross_magnitude=length(cross_xy);
+    const float scale=mapping.world_units_per_texture_texel;
+    const float tolerance=std::max(1.0e-5f,scale*1.0e-3f);
+    const bool calibrated=finite(mapping.world_at_screen_origin)&&
+        finite(x)&&finite(y)&&std::isfinite(scale)&&scale>0.0f&&scale<=2.0f&&
+        std::abs(length(x)-scale)<=tolerance&&
+        std::abs(length(y)-scale)<=tolerance&&
+        std::abs(dot(x,y))<=scale*scale*1.0e-3f&&
+        cross_magnitude>=scale*scale*0.999f;
+    if(!calibrated||asset.kind!=RemasterTextureKind::Sprite||
+       !valid_asset_metadata(asset)) {
         set_error(error,"sprite capture mapping or source metadata is invalid");
         return false;
     }
