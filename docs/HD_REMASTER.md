@@ -1,6 +1,6 @@
 # HD remaster: pixel-perfect display contract
 
-> **Scope update:** this document defines the pixel-perfect fallback for the original GBA frame. The full PC remaster target is now specified in [GRAPHICS_REMASTER.md](GRAPHICS_REMASTER.md): a 2.5D high-resolution environment with crisp original-style pixel sprites, widescreen scene composition, real-time lighting, shadows, and an in-game interface based on Summon Night's own systems. Do not treat integer upscaling alone as the final remaster.
+> **Scope update:** this document defines the pixel-perfect presentation baseline for Original Mode and the fallback frame for Experimental Remaster Mode. The full 2.5D target belongs to the separate experimental mode and is specified in [GRAPHICS_REMASTER.md](GRAPHICS_REMASTER.md). Original Mode remains the stable default and must not depend on the experimental renderer. See [MODES_AND_ISOLATION.md](MODES_AND_ISOLATION.md) for the isolation rules.
  
 ## Objective
 
