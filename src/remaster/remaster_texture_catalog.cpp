@@ -361,6 +361,7 @@ bool instantiate_remaster_sprite(const RemasterTextureAsset& asset,
     sprite.world_width=static_cast<float>(asset.texture.width)*world_units_per_texel;
     sprite.world_height=static_cast<float>(asset.texture.height)*world_units_per_texel;
     sprite.priority=asset.priority;
+    sprite.oam_index=asset.source_index;
     sprite.flip_x=asset.flip_x;
     sprite.flip_y=asset.flip_y;
     if(!std::isfinite(sprite.world_width)||!std::isfinite(sprite.world_height)||
