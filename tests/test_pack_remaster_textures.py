@@ -171,6 +171,7 @@ class PackRemasterTexturesTests(unittest.TestCase):
         self.manifest["tilemaps"] = [{
             "id": "bg0_tilemap",
             "background_index": 0,
+            "priority": 2,
             "width_tiles": 1,
             "height_tiles": 1,
             "scroll": [0, 0],
@@ -200,12 +201,12 @@ class PackRemasterTexturesTests(unittest.TestCase):
         self.assertEqual(result["tilemap_path"], "build/scenes/town/tilemaps.sntm")
         tilemap_data = (self.root / result["tilemap_path"]).read_bytes()
         map_magic, map_version, map_count = struct.unpack_from("<8sHH", tilemap_data, 0)
-        self.assertEqual((map_magic, map_version, map_count), (b"SNTMAP01", 1, 1))
+        self.assertEqual((map_magic, map_version, map_count), (b"SNTMAP01", 2, 1))
         self.assertEqual(tilemap_data[12:32], bytes.fromhex(ROM_SHA1))
-        map_header = struct.unpack_from("<BBHHHHIII", tilemap_data, 32)
-        self.assertEqual(map_header, (0, 4, 1, 1, 0, 0, 0, 0x800, 1))
+        map_header = struct.unpack_from("<BBBBHHHHIII", tilemap_data, 32)
+        self.assertEqual(map_header, (0, 4, 2, 0, 1, 1, 0, 0, 0, 0x800, 1))
         tile_number, palette_bank, cell_flags, texture_index = struct.unpack_from(
-            "<HBBH", tilemap_data, 54
+            "<HBBH", tilemap_data, 56
         )
         self.assertEqual((tile_number, palette_bank, cell_flags, texture_index),
                          (4, 2, 1, 2))
@@ -250,7 +251,7 @@ class PackRemasterTexturesTests(unittest.TestCase):
             },
         })
         self.manifest["tilemaps"] = [{
-            "id": "bg0_tilemap", "background_index": 0,
+            "id": "bg0_tilemap", "background_index": 0, "priority": 2,
             "width_tiles": 1, "height_tiles": 1, "scroll": [0, 0],
             "char_base": "0x00000", "screen_base": "0x00800",
             "color_depth": "4bpp",
