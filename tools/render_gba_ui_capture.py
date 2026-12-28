@@ -287,9 +287,13 @@ def render_obj_layer(
             "vflip": vflip,
             "visible_pixels": visible_pixels,
             "screen_foot_anchor": [x + sprite_w / 2.0, y + sprite_h],
+            "catalog_supported": object_mode == 0,
         }
         sprites.append(info)
-        catalog_items.append((info, source_texture))
+        # Semi-transparent OBJ requires the GBA BLDCNT/BLDALPHA compositor.
+        # Do not silently bake it as opaque into the remaster texture catalog.
+        if object_mode == 0:
+            catalog_items.append((info, source_texture))
         # Higher numeric priority is drawn first (behind). On a tie, larger
         # OAM index is drawn first so lower OAM indices remain in front.
         draw_items.append((priority, index, sprite_image, x, y, info))
@@ -434,11 +438,16 @@ def render_capture(
         "sprites": sprites,
         "obj_texture_catalog": catalog_path.name if catalog_path else None,
         "obj_texture_catalog_format": "SNOBJTX1" if catalog_path else None,
+        "obj_catalog_sprites": sum(1 for sprite in sprites if sprite["catalog_supported"]),
+        "obj_catalog_semtransparent_skipped": sum(
+            1 for sprite in sprites if sprite["object_mode"] == 1
+        ) if export_obj_catalog else 0,
         "affine_sprites_skipped": affine_skipped,
         "unsupported_layers": unsupported,
         "limitations": [
             "BG composite is approximate and does not apply WIN0/WIN1, mosaic, blending, or exact PPU inter-layer priority rules.",
             "Affine backgrounds and affine OBJ are not rendered by this diagnostic tool.",
+            "Semitransparent OBJ are previewed separately but omitted from the remaster texture catalog until GBA blend coefficients are supported.",
             "Bitmap display modes are not rendered as tile backgrounds.",
             "Use the original captured screenshot as the authoritative visual reference.",
         ],
