@@ -92,4 +92,10 @@ The existing `src/` game hooks and GBA runtime path remain the stable foundation
 
 ## Current implementation status
 
-This document records the architecture decision only. The existing original port remains the implemented mode. The 2.5D remaster is still a documented experimental target; the separate renderer, mode selector, runtime fallback, and failure-injection tests have not yet been implemented. Do not describe the experimental mode as playable until those components exist and pass their tests.
+Original Mode remains the stable implemented mode and is not linked to the
+experimental renderer. The C++ safety contract and a standalone CPU reference
+renderer now exist, with separate test suites and a synthetic blockout demo.
+The renderer is not yet connected to the game window, does not reconstruct a
+real game area, and is not yet accelerated by the host GPU. There is no player
+mode selector yet. Keep the selector hidden until a real scene can be rendered
+and the runtime fallback can be validated end-to-end.
