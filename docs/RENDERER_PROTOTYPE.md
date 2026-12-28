@@ -60,7 +60,7 @@ The C++ bridge in `gba_sprite_catalog.*` loads this file into
 into `PixelSprite` world-texture instances using an explicit
 `ScreenWorldMapping` supplied by the scene. The mapping requires the world
 point corresponding to screen pixel (0,0), the world displacement per screen
-pixel on both axes, and world units per source sprite texel. Calibrate it from
+pixel on both axes, and one shared scalar of world units per source sprite texel so the sprite is never stretched. Calibrate it from
 the original scene/camera and map scroll; the importer never guesses it.
 Feeding raw OAM screen coordinates directly as map coordinates would misplace
 sprites.
