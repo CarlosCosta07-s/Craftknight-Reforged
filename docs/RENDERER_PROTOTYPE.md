@@ -42,9 +42,10 @@ buildings, trees and props gain real geometry and depth.
 
 - Orthographic and perspective projection.
 - Cardinal top-down overworld and side-scrolling battle camera profiles.
+- Original map axes preserved during exploration; no forced diagonal/isometric rotation.
 - Triangle mesh rasterization with a per-pixel depth buffer.
 - Ambient plus directional diffuse environment lighting.
-- RGBA sprite textures mapped to world-space billboards.
+- RGBA sprite textures mapped to camera-facing world-space quads with foot anchors and world dimensions.
 - Perspective-correct UV interpolation for perspective scenes.
 - Nearest-neighbor texture sampling and transparent texels.
 - Depth-tested sprite/environment composition.
