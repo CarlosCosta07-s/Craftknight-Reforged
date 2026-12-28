@@ -80,6 +80,10 @@ int main(){
                   mapping.world_units_per_texture_texel*1.5f&&
               std::abs(placed.world_width-placed.world_height)<0.0001f,
               "allows camera foreshortening while keeping source sprite pixels square");
+        ScreenWorldMapping skewed_mapping=mapping;
+        skewed_mapping.world_per_screen_y={0.02f,-0.08f,0.0f};
+        check(instantiate_gba_sprite(captured,skewed_mapping,&placed,&error),
+              "accepts non-orthogonal calibrated ground axes for a rotated camera");
         check(placed.flip_x&&placed.flip_y,"transfers OAM flips to the billboard UV mapping");
         check(placed.oam_index==5&&placed.priority==1,
               "transfers OAM identity and GBA priority to the render compositor");
