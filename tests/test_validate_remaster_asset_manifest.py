@@ -121,6 +121,70 @@ class RemasterAssetManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ManifestError, "SHA-256"):
             validate_manifest(self.manifest_path, self.root)
 
+    def _manifest_with_one_bg_tile(self) -> dict:
+        data = self.base_manifest()
+        tile_path = self.root / "build/assets/bg0-tile-0004-pal-02.png"
+        tile_path.write_bytes(b"original-4bpp-bg-tile")
+        tile_id = "bg0_tile_0004_pal_02"
+        data["assets"].append({
+            "id": tile_id,
+            "kind": "tile_texture",
+            "path": "build/assets/bg0-tile-0004-pal-02.png",
+            "sha256": self.digest(tile_path),
+            "source": {
+                "kind": "gba_bg_capture",
+                "capture_id": "town_capture",
+                "background_index": 0,
+                "tile_numbers": [4],
+                "color_depth": "4bpp",
+                "palette_bank": 2,
+            },
+        })
+        data["materials"].append({
+            "id": "bg0_tile_0004_material",
+            "albedo_asset_id": tile_id,
+        })
+        data["tilemaps"] = [{
+            "id": "bg0_tilemap",
+            "background_index": 0,
+            "width_tiles": 1,
+            "height_tiles": 1,
+            "scroll": [0, 0],
+            "char_base": "0x00000",
+            "screen_base": "0x00800",
+            "color_depth": "4bpp",
+            "cells": [{
+                "cell_x": 0,
+                "cell_y": 0,
+                "tile_number": 4,
+                "palette_bank": 2,
+                "hflip": True,
+                "vflip": False,
+                "tile_asset_id": tile_id,
+            }],
+        }]
+        return data
+
+    def test_accepts_tile_texture_linked_to_original_bg_cell(self) -> None:
+        data = self._manifest_with_one_bg_tile()
+        self.write_manifest(data)
+        report = validate_manifest(self.manifest_path, self.root)
+        self.assertIn("tilemaps: 1", report)
+
+    def test_rejects_tilemap_cell_linked_to_wrong_original_tile(self) -> None:
+        data = self._manifest_with_one_bg_tile()
+        data["tilemaps"][0]["cells"][0]["tile_number"] = 5
+        self.write_manifest(data)
+        with self.assertRaisesRegex(ManifestError, "does not match its original tile asset"):
+            validate_manifest(self.manifest_path, self.root)
+
+    def test_rejects_unreferenced_original_tile_texture(self) -> None:
+        data = self._manifest_with_one_bg_tile()
+        data["tilemaps"][0]["cells"][0]["tile_asset_id"] = None
+        self.write_manifest(data)
+        with self.assertRaisesRegex(ManifestError, "every original BG tile texture"):
+            validate_manifest(self.manifest_path, self.root)
+
     def test_rejects_external_source_kind(self) -> None:
         data = self.base_manifest()
         data["assets"][0]["source"] = {"kind": "external_art", "url": "https://example.com/texture.png"}
