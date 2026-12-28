@@ -23,9 +23,12 @@ class RemasterAssetManifestTests(unittest.TestCase):
         self.capture_path.write_text(
             '{"label":"town","format_version":1}', encoding="utf-8"
         )
-        (self.albedo_path := self.root / "build/assets/wall.png").write_bytes(b"original-wall-art")
-        (self.normal_path := self.root / "build/assets/wall-normal.png").write_bytes(b"derived-normal")
-        (self.mesh_path := self.root / "build/geometry/wall.mesh").write_bytes(b"mesh-derived-from-map")
+        self.albedo_path = self.root / "build/assets/wall.png"
+        self.albedo_path.write_bytes(b"original-wall-art")
+        self.normal_path = self.root / "build/assets/wall-normal.png"
+        self.normal_path.write_bytes(b"derived-normal")
+        self.mesh_path = self.root / "build/geometry/wall.mesh"
+        self.mesh_path.write_bytes(b"mesh-derived-from-map")
         self.manifest_path = self.root / "build/scene-assets.json"
 
     def tearDown(self) -> None:
