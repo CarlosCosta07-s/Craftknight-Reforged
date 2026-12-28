@@ -26,8 +26,9 @@ python tools/render_gba_ui_capture.py build/ui-captures/remaster-town-player-idl
 The capture renderer can export regular OBJ textures in `SNOBJTX1` format.
 The remaster C++ bridge loads the catalog and preserves the original source
 texture, OAM screen position, dimensions, priority, palette depth and flip
-flags. Use the explicit `ScreenWorldMapping` to translate the captured
-screen-space foot anchor into the scene's world-space ground plane.
+flags. `instantiate_gba_sprites` converts it to world-space sprite textures
+using an explicit `ScreenWorldMapping` to translate the captured screen-space
+foot anchors into the scene's ground plane.
 
 Calibrate this mapping against the live original scene, its scroll/camera
 offset, and known tile-grid positions. Do not assume that OAM X/Y are map
