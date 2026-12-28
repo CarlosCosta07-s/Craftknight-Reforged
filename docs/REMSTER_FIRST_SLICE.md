@@ -15,7 +15,7 @@ This prototype belongs exclusively to Experimental Remaster Mode. Original Mode 
 
 ```sh
 python tools/capture_gba_ui_state.py --label remaster-town-player-idle --include-ewram
-python tools/render_gba_ui_capture.py build/ui-captures/remaster-town-player-idle.json --export-obj-catalog
+python tools/render_gba_ui_capture.py build/ui-captures/remaster-town-player-idle.json --export-obj-catalog --export-bg-tiles
 python tools/build_remaster_capture_manifest.py \
   --capture build/ui-captures/remaster-town-player-idle.json \
   --render build/ui-captures/remaster-town-player-idle-rendered/remaster-town-player-idle.render.json \
@@ -23,7 +23,8 @@ python tools/build_remaster_capture_manifest.py \
   --out build/remaster-scenes/remaster-town-player-idle/manifest.json
 python tools/pack_remaster_textures.py \
   build/remaster-scenes/remaster-town-player-idle/manifest.json \
-  --out build/remaster-scenes/remaster-town-player-idle/textures.snrtx
+  --out build/remaster-scenes/remaster-town-player-idle/textures.snrtx \
+  --tilemap-out build/remaster-scenes/remaster-town-player-idle/tilemaps.sntm
 ```
 
 5. Keep the screenshot, VRAM, palettes, OAM, IO registers, EWRAM capture, decoded candidates, `.objtex` catalog, and derived previews in ignored `build/` directories. Never commit the ROM or extracted copyrighted art.
@@ -47,6 +48,30 @@ require correct GBA blend settings; affine OBJ require their matrix transform.
 Both remain excluded instead of being approximated incorrectly. One capture is
 one animation instant: take successive captures of the player/NPC animation
 and associate the decoded textures with the matching OAM/tile/palette identity.
+
+## BG tilemap bridge and flat ground mesh
+
+With `--export-bg-tiles`, the capture renderer exports original 8x8 BG tile
+textures as unflipped RGBA PNGs and records each hardware tilemap cell in the
+render manifest: tile number, palette bank, horizontal/vertical flip and
+captured grid coordinate. Empty/fully transparent tiles remain empty cells.
+The manifest builder verifies each tile texture against its source BG/tile/
+palette tuple.
+
+The packer writes two local files: `textures.snrtx` contains the BG/OBJ pixels,
+and `tilemaps.sntm` contains the captured grid, scroll, VRAM map/character
+base offsets and per-cell texture indices. The C++ loader checks that the
+embedded USA ROM identity matches the texture catalog and rejects cells that
+point at the wrong BG, tile, palette or color depth.
+
+`build_remaster_tilemap_mesh` turns only the captured BG cells with visible
+source textures into a flat grid-aligned mesh. Its caller must provide a
+calibrated world origin, one-tile X/Y vectors and front normal. The sign of
+the row direction is explicit; OAM coordinates, scroll offsets and screen
+positions are never silently reinterpreted as world coordinates. This builds
+a floor/base layer only. It does not create elevations, walls, roofs or props,
+and it does not claim that the currently loaded VRAM tilemap is the complete
+world map.
 
 ## Evidence required before modeling
 
