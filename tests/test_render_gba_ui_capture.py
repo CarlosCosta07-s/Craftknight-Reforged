@@ -105,6 +105,56 @@ class GbaCaptureRendererTests(unittest.TestCase):
             self.assertEqual(raw[:4], bytes((0, 0, 255, 255)))  # Source top-left remains blue.
             self.assertEqual(raw[-4:], bytes((255, 0, 0, 255)))  # Source bottom-right remains red.
 
+
+    def test_export_4bpp_obj_keeps_palette_bank(self):
+        vram = bytearray(96 * 1024)
+        palette = bytearray(make_palette())
+        set16(palette, 512 + (3 * 16 + 1) * 2, 0x001F)
+        oam = bytearray(1024)
+        io = bytearray(0x400)
+        set16(io, 0, 1 << 6)
+        set16(oam, 0, 0)  # Regular 4bpp OBJ, 8x8.
+        set16(oam, 2, 4)
+        set16(oam, 4, 1 | (3 << 12))  # Tile 1, palette bank 3.
+        vram[0x10000 + 32:0x10000 + 64] = bytes([0x11] * 32)
+        with tempfile.TemporaryDirectory() as temp:
+            catalog_path = Path(temp) / "fourbpp.objtex"
+            _, sprites, _ = render_obj_layer(
+                bytes(vram), bytes(palette), bytes(oam), bytes(io),
+                catalog_path=catalog_path,
+            )
+            self.assertEqual(len(sprites), 1)
+            self.assertEqual(sprites[0]["color_depth"], "4bpp")
+            packed = catalog_path.read_bytes()
+            fields = struct.unpack_from("<HhhHHHBBBBBI", packed, 16)
+            self.assertEqual(fields[8], 4)  # 4bpp depth.
+            self.assertEqual(fields[9], 3)  # Palette bank is preserved.
+            self.assertEqual(fields[10], 0)  # No flips.
+
+    def test_semtransparent_obj_is_not_exported_as_opaque(self):
+        vram = bytearray(96 * 1024)
+        palette = make_palette()
+        oam = bytearray(1024)
+        io = bytearray(0x400)
+        set16(io, 0, 1 << 6)
+        set16(oam, 0, (1 << 10) | (1 << 13))  # Semi-transparent 8bpp OBJ.
+        set16(oam, 2, 0)
+        set16(oam, 4, 2)
+        vram[0x10000 + 2 * 32:0x10000 + 4 * 32] = bytes([1] * 64)
+        with tempfile.TemporaryDirectory() as temp:
+            catalog_path = Path(temp) / "semi.objtex"
+            _, sprites, _ = render_obj_layer(
+                bytes(vram), palette, bytes(oam), bytes(io),
+                catalog_path=catalog_path,
+            )
+            self.assertEqual(len(sprites), 1)
+            self.assertEqual(sprites[0]["object_mode"], 1)
+            self.assertFalse(sprites[0]["catalog_supported"])
+            packed = catalog_path.read_bytes()
+            self.assertEqual(struct.unpack_from("<8sHHHH", packed, 0),
+                             (b"SNOBJTX1", 1, 0, 240, 160))
+            self.assertEqual(len(packed), 16)
+
     def test_rejects_wrong_capture_sizes(self):
         with self.assertRaises(ValueError):
             render_text_bg(bytes(12), make_palette(), bytes(0x400), 0)
