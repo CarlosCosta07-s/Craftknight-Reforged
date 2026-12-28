@@ -169,6 +169,8 @@ class PackRemasterTexturesTests(unittest.TestCase):
             "width_tiles": 1,
             "height_tiles": 1,
             "scroll": [0, 0],
+            "char_base": "0x00000",
+            "screen_base": "0x00800",
             "color_depth": "4bpp",
             "cells": [{
                 "cell_x": 0, "cell_y": 0,
@@ -179,8 +181,9 @@ class PackRemasterTexturesTests(unittest.TestCase):
         }]
         self.manifest_path.write_text(json.dumps(self.manifest), encoding="utf-8")
 
+        tilemap_output_path = Path("build/scenes/town/tilemaps.sntm")
         result = pack_remaster_textures(
-            self.manifest_path, self.output_path, self.root
+            self.manifest_path, self.output_path, self.root, tilemap_output_path
         )
         packed = (self.root / result["path"]).read_bytes()
         magic, version, count = struct.unpack_from("<8sHH", packed, 0)
@@ -188,6 +191,19 @@ class PackRemasterTexturesTests(unittest.TestCase):
         self.assertEqual(result["environment_albedo_count"], 1)
         self.assertEqual(result["sprite_texture_count"], 1)
         self.assertEqual(result["background_tile_count"], 1)
+        self.assertEqual(result["tilemap_count"], 1)
+        self.assertEqual(result["tilemap_path"], "build/scenes/town/tilemaps.sntm")
+        tilemap_data = (self.root / result["tilemap_path"]).read_bytes()
+        map_magic, map_version, map_count = struct.unpack_from("<8sHH", tilemap_data, 0)
+        self.assertEqual((map_magic, map_version, map_count), (b"SNTMAP01", 1, 1))
+        self.assertEqual(tilemap_data[12:32], bytes.fromhex(ROM_SHA1))
+        map_header = struct.unpack_from("<BBHHHHIII", tilemap_data, 32)
+        self.assertEqual(map_header, (0, 4, 1, 1, 0, 0, 0, 0x800, 1))
+        tile_number, palette_bank, cell_flags, texture_index = struct.unpack_from(
+            "<HBBH", tilemap_data, 54
+        )
+        self.assertEqual((tile_number, palette_bank, cell_flags, texture_index),
+                         (4, 2, 1, 2))
 
         offset = 32
         record_format = "<HBBHHBBBBHI"
@@ -210,6 +226,38 @@ class PackRemasterTexturesTests(unittest.TestCase):
             found,
             (3, 0, 8, 8, 4, 2, 255, 0, [4], 8 * 8 * 4, bytes((0, 0, 255, 255))),
         )
+
+    def test_requires_tilemap_output_when_scene_contains_tilemaps(self) -> None:
+        tile_path = self.root / "build/assets/bg0-tile-0004-pal-02.png"
+        Image.new("RGBA", (8, 8), (0, 0, 255, 255)).save(tile_path)
+        self.manifest["assets"].append({
+            "id": "bg0_tile_0004_pal_02",
+            "kind": "tile_texture",
+            "path": "build/assets/bg0-tile-0004-pal-02.png",
+            "sha256": hashlib.sha256(tile_path.read_bytes()).hexdigest(),
+            "source": {
+                "kind": "gba_bg_capture",
+                "capture_id": "town_capture",
+                "background_index": 0,
+                "tile_numbers": [4],
+                "color_depth": "4bpp",
+                "palette_bank": 2,
+            },
+        })
+        self.manifest["tilemaps"] = [{
+            "id": "bg0_tilemap", "background_index": 0,
+            "width_tiles": 1, "height_tiles": 1, "scroll": [0, 0],
+            "char_base": "0x00000", "screen_base": "0x00800",
+            "color_depth": "4bpp",
+            "cells": [{
+                "cell_x": 0, "cell_y": 0, "tile_number": 4,
+                "palette_bank": 2, "hflip": False, "vflip": False,
+                "tile_asset_id": "bg0_tile_0004_pal_02",
+            }],
+        }]
+        self.manifest_path.write_text(json.dumps(self.manifest), encoding="utf-8")
+        with self.assertRaisesRegex(TexturePackError, "--tilemap-out"):
+            pack_remaster_textures(self.manifest_path, self.output_path, self.root)
 
     def test_rejects_bg_tile_texture_with_non_eight_by_eight_png(self) -> None:
         tile_path = self.root / "build/assets/bg0-tile-invalid.png"
