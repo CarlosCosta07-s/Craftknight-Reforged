@@ -123,10 +123,13 @@ bg0.normal=CALIBRATE_BG0_NORMAL_X,CALIBRATE_BG0_NORMAL_Y,CALIBRATE_BG0_NORMAL_Z
 
 Set `camera=battle` only for a captured side-scrolling combat scene. Repeat
 the `bgN.enabled/origin/tile_x/tile_y/normal` fields for each additional
-captured BG layer. The lengths of `sprite_pixel_x`, `sprite_pixel_y` and
-`sprite_texel_scale` must agree; they define a square texel in world space.
-Each BG axis defines the measured world vector of one 8x8 tile. No value is
-copied from a different room/camera profile.
+captured BG layer. `sprite_pixel_x` and `sprite_pixel_y` describe the ground-plane
+displacement per captured screen pixel. Their lengths may differ because an
+elevated camera foreshortens the map's vertical axis. The independent
+`sprite_texel_scale` keeps each source sprite texel square in world space.
+The two screen basis vectors must be finite and non-collinear. Each BG axis
+defines the measured world vector of one 8x8 tile. No value is copied from a
+different room/camera profile.
 
 Run the preview (the executable location varies by CMake generator/platform):
 
