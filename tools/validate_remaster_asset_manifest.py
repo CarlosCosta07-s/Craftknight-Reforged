@@ -295,6 +295,10 @@ def validate_manifest(manifest_path: Path, root: Path) -> list[str]:
                  all(isinstance(value, int) and not isinstance(value, bool) and
                      0 <= value <= 511 for value in scroll),
                  f"tilemap {tilemap_id} scroll is invalid")
+        priority = tilemap.get("priority")
+        _require(isinstance(priority, int) and not isinstance(priority, bool) and
+                 priority in range(4),
+                 f"tilemap {tilemap_id} GBA priority is invalid")
         depth = tilemap.get("color_depth")
         _require(depth in {"4bpp", "8bpp"}, f"tilemap {tilemap_id} color depth is invalid")
         cells = tilemap.get("cells")
