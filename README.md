@@ -60,6 +60,18 @@ até 64 luzes locais, emissão e neblina por distância; ainda é uma referênci
 CPU isolada e não está ligado ao rasterizador. Veja
 **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
 
+Cada cena remasterizada deverá passar pelo validador de procedência antes de
+ser carregada:
+
+```sh
+python tools/validate_remaster_asset_manifest.py build/remaster-scenes/town/manifest.json
+python -m unittest tests.test_validate_remaster_asset_manifest -v
+```
+
+O manifesto exige capturas originais, hashes, texturas derivadas com seus pais
+identificados e geometria reconstruída a partir dessas fontes. Veja o contrato
+em **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
+
 Para compilar a prova isolada, sem SDL ou dependência do motor:
 
 ```sh
