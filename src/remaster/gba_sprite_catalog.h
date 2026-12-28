@@ -28,21 +28,23 @@ struct GbaSpriteCatalog {
     std::vector<CapturedGbaSprite> sprites;
 };
 
-// Maps the top-left pixel coordinate of a captured GBA frame into the remaster
-// world's ground plane. Values must be calibrated per scene/camera; the loader
-// never guesses a world position from OAM screen coordinates.
+// Maps the top-left pixel coordinate of a captured GBA frame into the
+// remaster world's ground plane. The two screen basis vectors are allowed to
+// have different lengths and need not be orthogonal: camera elevation/yaw can
+// foreshorten or skew their world-space projection. Both vectors must be finite,
+// nonzero and non-collinear. Values are calibrated per scene/camera; this
+// mapping never guesses a world position from OAM screen coordinates.
 struct ScreenWorldMapping {
     Vec3 world_at_screen_origin{};
     Vec3 world_per_screen_x{1.0f,0.0f,0.0f};
     Vec3 world_per_screen_y{0.0f,-1.0f,0.0f};
-    // One scalar preserves the source sprite's pixel aspect ratio in world space.
+    // Independent scalar: keeps each camera-facing source sprite texel square
+    // in world units. It is not required to equal either ground basis length.
     float world_units_per_texture_texel=0.05f;
 };
 
- // Screen-to-ground pixel basis may be anisotropic because camera elevation
- // foreshortens the map's vertical axis. Sprite texel scale is independent.
- bool validate_screen_world_mapping(const ScreenWorldMapping& mapping,
-                                    std::string* error=nullptr) noexcept;
+bool validate_screen_world_mapping(const ScreenWorldMapping& mapping,
+                                   std::string* error=nullptr) noexcept;
 
 bool load_gba_sprite_catalog(const std::string& path,
                              GbaSpriteCatalog* output,
