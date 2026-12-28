@@ -165,6 +165,8 @@ int main() {
               "keeps the caller-supplied world-space foot anchor");
         check(sprite.world_width==1.0f&&sprite.world_height==0.5f&&sprite.flip_x,
               "preserves the OAM flip and one shared world scale per source texel");
+        check(sprite.oam_index==9&&sprite.priority==1,
+              "retains captured OAM index and priority for unified composition");
         check(sprite.texture.texels.size()==2&&sprite.texture.texels[0].r==10,
               "sprite texture remains unflipped source RGBA");
         check(!make_environment_surface_material(catalog.assets[2],&material,&error),
