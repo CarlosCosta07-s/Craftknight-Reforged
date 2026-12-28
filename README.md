@@ -81,11 +81,11 @@ O manifesto exige capturas originais, hashes, texturas derivadas com seus pais
 identificados e geometria reconstruída a partir dessas fontes. Veja o contrato
 em **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
 
-Para compilar a prova isolada, sem SDL ou dependência do motor:
+Para compilar e testar o núcleo isolado, sem SDL ou dependência do motor (o blockout sintético é somente depuração e não representa a arte final):
 
 ```sh
 cmake -S src/remaster -B build/remaster-prototype -DCMAKE_BUILD_TYPE=Release
-cmake --build build/remaster-prototype --target CraftknightRemasterPrototypeCheck CraftknightRemasterRenderBlockout
+cmake --build build/remaster-prototype --target CraftknightRemasterPrototypeCheck
 ```
 
 No CMake principal, o alvo também pode ser ativado com
