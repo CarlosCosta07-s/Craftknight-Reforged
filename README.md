@@ -64,9 +64,12 @@ a lógica visual de cada tipo de cena continuam seguindo Summon Night. Os
 personagens permanecem texturas RGBA em planos 3D, com UV, alpha, flips,
 âncora nos pés e amostragem nearest-neighbor.
 
-O novo módulo `surface_shading.*` já avalia albedo, bump maps, luz direcional,
-até 64 luzes locais, emissão e neblina por distância; ainda é uma referência
-CPU isolada e não está ligado ao rasterizador. Veja
+O módulo `surface_shading.*` agora está integrado ao rasterizador CPU das
+malhas: cada triângulo escolhe um material, e cada fragmento interpola UVs,
+sampleia albedo/normal maps em nearest-neighbor e aplica luz direcional/local,
+emissão e neblina. Sprites continuam em uma passagem de textura própria. O
+backend ainda não está integrado à janela do jogo nem possui a implementação
+GPU deferred. Veja
 **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
 
 Cada cena remasterizada deverá passar pelo validador de procedência antes de
