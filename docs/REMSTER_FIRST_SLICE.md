@@ -124,10 +124,11 @@ Any context or target failure must return to Original Mode.
 
 ## What the current code provides
 
-`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The dedicated remaster CI workflow passed on commit `8796b6c`: all five
-C++ CTest suites and 55 Python asset/capture/provenance/texture-packing tests
-were green. These results verify the isolated CPU renderer and resource
-pipeline, not an in-game scene or GPU/window integration.
+`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The dedicated remaster CI workflow passed on commit `573ab97`: all six
+C++ CTest suites and 65 Python asset/capture/provenance/texture-packing tests
+were green. The C++ suite includes the `SNTMAP01` reader and calibrated flat
+tilemap mesh builder. These results verify the isolated CPU renderer and
+resource pipeline, not an in-game scene or GPU/window integration.
 
 `src/remaster/software_renderer.*` is a separate CPU reference renderer. The capture renderer exports regular OBJ frames as a local `SNOBJTX1` catalog
 and as individual unflipped RGBA PNGs. The scene-manifest builder registers
