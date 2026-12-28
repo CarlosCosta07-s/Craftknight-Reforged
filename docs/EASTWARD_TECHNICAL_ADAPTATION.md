@@ -181,7 +181,7 @@ before loading the scene:
 
 ```sh
 python tools/validate_remaster_asset_manifest.py build/remaster-scenes/town/manifest.json
-python -m unittest tests.test_validate_remaster_asset_manifest -v
+python -m unittest discover -s tests -p 'test_validate_remaster_asset_manifest.py' -v
 ```
 
 The validator checks the game/ROM identity, capture SHA-256 digests, local
