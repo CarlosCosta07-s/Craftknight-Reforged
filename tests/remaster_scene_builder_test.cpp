@@ -175,11 +175,22 @@ int main() {
               textures,tilemaps,duplicate_layer,&scene,&stats,&error),
           "rejects duplicate BG layer placements");
 
-    RemasterSceneBuildRequest invalid_sprite_scale=request;
-    invalid_sprite_scale.sprite_mapping.world_units_per_texture_texel=0.5f;
+    RemasterSceneBuildRequest independent_sprite_scale=request;
+    independent_sprite_scale.sprite_mapping.world_units_per_texture_texel=0.5f;
+    check(build_remaster_scene_from_catalogs(
+              textures,tilemaps,independent_sprite_scale,&scene,&stats,&error),
+          "allows square sprite texel scale to differ from ground screen projection");
+    if(scene.sprites.size()==1) {
+        check(close(scene.sprites[0].world_width,4.0f)&&
+              close(scene.sprites[0].world_height,8.0f),
+              "changes sprite size uniformly without changing the calibrated ground basis");
+    }
+
+    RemasterSceneBuildRequest invalid_sprite_mapping=request;
+    invalid_sprite_mapping.sprite_mapping.world_per_screen_y={0.25f,0.0f,0.0f};
     check(!build_remaster_scene_from_catalogs(
-              textures,tilemaps,invalid_sprite_scale,&scene,&stats,&error),
-          "rejects sprite placement when screen pixel and texture texel scales disagree");
+              textures,tilemaps,invalid_sprite_mapping,&scene,&stats,&error),
+          "rejects collinear screen-to-ground basis vectors");
 
     RemasterSceneBuildRequest custom_camera=request;
     custom_camera.camera_profile=CameraProfile::Custom;
