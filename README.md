@@ -36,18 +36,16 @@ na arte original. A ROM, lógica, colisões e salvamentos permanecem inalterados
 Veja **[docs/HD_REMASTER.md](docs/HD_REMASTER.md)** para os critérios e limites
 da apresentação pixel-perfect.
 
-## Remaster gráfico 2.5D
+## Modos de jogo
 
-A direção visual agora é um remaster de PC: **cenários reconstruídos em 3D HD,
-personagens e elementos que funcionam melhor em pixel art preservados como
-sprites nítidos, câmera widescreen, iluminação e sombras em tempo real e menus
-integrados à identidade de Summon Night**.
+O port terá dois modos independentes:
 
-As referências enviadas orientam a tecnologia e a composição, não os assets ou
-a identidade de outro jogo. A reconstrução deve respeitar os mapas, colisões,
-posições de interação, eventos e salvamentos originais. Consulte
-**[docs/GRAPHICS_REMASTER.md](docs/GRAPHICS_REMASTER.md)** para a arquitetura,
-o fluxo de assets e a primeira fatia vertical.
+- **Original Mode:** o port atual, preservado como modo estável e padrão. Continua sendo a experiência disponível mesmo que o remaster experimental não esteja pronto.
+- **Experimental Remaster Mode:** experiência alternativa 2.5D com cenários 3D, personagens em pixel art nítida, câmera widescreen, iluminação e sombras dinâmicas e interface baseada na identidade de Summon Night.
+
+O modo experimental não substitui nem modifica o modo original. Inicialmente, os dois usam a mesma lógica, regras e progresso do jogo; somente a apresentação muda. Caso a reconstrução experimental falhe ou não reconheça uma cena, a apresentação original será usada como fallback.
+
+O seletor só será disponibilizado quando o remaster tiver um renderer funcional e testes de isolamento. Consulte **[docs/MODES_AND_ISOLATION.md](docs/MODES_AND_ISOLATION.md)** e **[docs/GRAPHICS_REMASTER.md](docs/GRAPHICS_REMASTER.md)** para as regras de separação e a direção gráfica.
 
 
 ### Modernização de menus
