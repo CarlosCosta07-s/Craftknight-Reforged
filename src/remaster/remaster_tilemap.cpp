@@ -283,14 +283,19 @@ bool build_remaster_tilemap_mesh(
     }
     const std::uint64_t material_total=
         static_cast<std::uint64_t>(output_materials->size())+required_assets.size();
-    if(material_total>std::numeric_limits<std::uint32_t>::max()) {
-        set_error(error,"tilemap would exceed renderer material index limits");
+    const std::uint64_t maximum_vertices=
+        static_cast<std::uint64_t>(output_mesh->vertices.size())+
+        static_cast<std::uint64_t>(required_assets.empty()?0:tilemap.cells.size())*4u;
+    if(material_total>std::numeric_limits<std::uint32_t>::max()||
+       maximum_vertices>std::numeric_limits<std::uint32_t>::max()) {
+        set_error(error,"tilemap would exceed renderer index limits");
         return false;
     }
     for(const std::uint16_t asset_index:required_assets) {
         const RemasterTextureAsset& asset=textures.assets[asset_index];
         if(asset.kind!=RemasterTextureKind::BackgroundTile||
-           asset.source_index!=tilemap.background_index) {
+           asset.source_index!=tilemap.background_index||
+           asset.color_depth!=tilemap.color_depth) {
             set_error(error,"tilemap material is not an original tile from its BG layer");
             return false;
         }
@@ -319,6 +324,15 @@ bool build_remaster_tilemap_mesh(
             const RemasterTileCell& cell=
                 tilemap.cells[static_cast<std::size_t>(y)*tilemap.width_tiles+x];
             if(cell.texture_asset_index==kNoRemasterTileTexture)continue;
+            const RemasterTextureAsset& source_asset=
+                textures.assets[cell.texture_asset_index];
+            if(source_asset.source_tile_numbers.size()!=1||
+               source_asset.source_tile_numbers[0]!=cell.tile_number||
+               source_asset.palette_bank!=cell.palette_bank||
+               source_asset.color_depth!=tilemap.color_depth) {
+                set_error(error,"tilemap cell does not match its referenced source tile");
+                return false;
+            }
             const auto material_it=material_indices.find(cell.texture_asset_index);
             if(material_it==material_indices.end()) {
                 set_error(error,"tilemap material index was not resolved");
@@ -336,7 +350,8 @@ bool build_remaster_tilemap_mesh(
             const float u1=cell.flip_x?0.0f:1.0f;
             const float v0=cell.flip_y?1.0f:0.0f;
             const float v1=cell.flip_y?0.0f:1.0f;
-            const std::uint32_t base=static_cast<std::uint32_t>(mesh.vertices.size());
+            const std::uint32_t base=static_cast<std::uint32_t>(
+                output_mesh->vertices.size()+mesh.vertices.size());
             const auto make_vertex=[&](Vec3 position,float u,float v) {
                 Vertex vertex;
                 vertex.position=position;
