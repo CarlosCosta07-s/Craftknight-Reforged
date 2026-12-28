@@ -81,6 +81,20 @@ O manifesto exige capturas originais, hashes, texturas derivadas com seus pais
 identificados e geometria reconstruída a partir dessas fontes. Veja o contrato
 em **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
 
+Mapas de altura e normais podem ser derivados de uma textura albedo original já
+registrada no manifesto. O processo não usa arte externa: calcula luminância e
+gradientes Sobel dos próprios pixels, preservando a resolução e a transparência.
+
+```sh
+python tools/derive_remaster_surface_maps.py build/remaster-scenes/town/manifest.json --source-asset house_wall_albedo --material-id house_wall --normal-strength 1.6
+python tools/validate_remaster_asset_manifest.py build/remaster-scenes/town/manifest.json
+```
+
+A ferramenta adiciona os mapas derivados e seus hashes ao manifesto, liga-os
+ao material indicado e mantém todos os arquivos em `build/`. O mapa é uma
+estimativa técnica baseada em luminância, não uma medição física de relevo;
+deve ser revisado por asset contra a arte original antes de ser aprovado.
+
 Para compilar e testar o núcleo isolado, sem SDL ou dependência do motor (o blockout sintético é somente depuração e não representa a arte final):
 
 ```sh
