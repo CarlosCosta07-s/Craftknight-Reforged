@@ -2,44 +2,52 @@
 
 ## Status
 
-A first CPU reference renderer exists under src/remaster/software_renderer.*.
+A standalone CPU reference renderer exists under `src/remaster/software_renderer.*`.
 It is compiled only by the dedicated experimental CMake subproject and is not
-linked into CraftknightReforged. Original Mode continues to use the existing
+linked into `CraftknightReforged`. Original Mode continues to use the existing
 GBA PPU and host renderer.
 
-## Capabilities demonstrated
+## Supported features
 
-- Perspective camera projection.
+- Orthographic elevated 3/4 camera by default; perspective remains an option.
 - Triangle mesh rasterization with a per-pixel depth buffer.
-- Basic ambient plus directional diffuse lighting.
-- Pixel sprites drawn in authored integer texel blocks with nearest-neighbor
+- Ambient plus directional diffuse lighting.
+- Native pixel sprites drawn in exact integer texel blocks with nearest-neighbor
   sampling and unchanged RGBA source colors.
-- Sprite depth testing against the environment so a nearer wall can cover a
-  character.
-- Validation of render-target limits, camera basis, sprite buffer sizes, and
-  mesh indices.
+- Sprite depth testing against environment geometry, so walls can cover
+  characters.
+- Validation of camera basis, projection parameters, render-target limits,
+  sprite buffers, and mesh indices.
 - PPM output for deterministic visual inspection.
+
+The orthographic camera keeps the world scale stable with distance, which is
+important for tile-based RPG navigation and the visual references supplied for
+this remaster. Sprites are still aligned by a world-space foot anchor and
+expanded into square pixel blocks.
 
 ## Build and run standalone
 
-    cmake -S src/remaster -B build/remaster-prototype -DCMAKE_BUILD_TYPE=Release
-    cmake --build build/remaster-prototype --target CraftknightRemasterPrototypeCheck CraftknightRemasterRenderBlockout
+```sh
+cmake -S src/remaster -B build/remaster-prototype -DCMAKE_BUILD_TYPE=Release
+cmake --build build/remaster-prototype --target CraftknightRemasterPrototypeCheck CraftknightRemasterRenderBlockout
+```
 
-The blockout output is build/remaster-prototype/remaster-blockout.ppm.
-When building it as part of the root project, set
-CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER=ON; this option defaults
-to OFF and does not add the prototype to the stable game executable.
+The blockout output is
+`build/remaster-prototype/remaster-blockout.ppm`. When building from the root
+project, set `CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER=ON`; the option
+defaults to OFF and does not add the prototype to the stable game executable.
 
 ## Current verification
 
 The standalone CMake project builds the core library, contract tests, software
-renderer tests, and blockout application. Both CTest suites passed in the
-development environment. The software-renderer test binary also passed an
-AddressSanitizer/UndefinedBehaviorSanitizer run.
+renderer tests, and blockout application. The renderer test suite checks exact
+sprite pixel blocks, environment occlusion, invalid geometry/cameras, fixed
+orthographic size across depth, and the optional perspective projection.
 
-The test scene currently contains 67 visible/submitted triangles and two
-temporary debug sprites. These are synthetic placeholders and are not extracted
-game assets or a reconstruction of an actual room.
+The synthetic town blockout contains a tile-aligned grass/stone ground, two
+buildings with roofs and doors, a low wall, trees, a water feature, and three
+temporary debug sprites. These are placeholders, not game assets or a
+reconstruction of an actual Summon Night room.
 
 ## Known limitations
 
@@ -47,13 +55,13 @@ game assets or a reconstruction of an actual room.
   accelerated in-game renderer.
 - It has no SDL/window/context integration, map/scene importer, texture
   materials, dynamic shadow maps, particles, weather, or final color pipeline.
-- Sprite size is an authored integer scale and screen position is derived from
-  the projected foot anchor. Sprite depth is sampled at that anchor; more
-  accurate per-pixel occlusion masks and world-to-screen projection from actual
-  game coordinates still need to be implemented.
-- Triangles crossing the near plane are skipped instead of clipped. The scene
-  authoring/validation layer must keep prototype geometry inside the valid view
+- Contact shadows are not yet implemented; environment lighting is currently
+  a simple per-triangle ambient/directional calculation.
+- Sprite size is an authored integer scale and screen position comes from the
+  projected foot anchor. Per-pixel occlusion masks and exact world-to-screen
+  mapping from live game coordinates still need implementation.
+- Triangles crossing the near plane are skipped rather than clipped. Scene
+  authoring/validation must keep prototype geometry in front of the near plane
   until clipping is added.
 - No Summon Night asset or scene data is included. A live capture from the
-  player's own game session is required before the actual town scene can be
-  reconstructed.
+  player's own session is required before the real town scene can be rebuilt.
