@@ -1,0 +1,53 @@
+# First vertical slice — outdoor town prototype
+
+## Scope
+
+The first target is one outdoor town scene from the player's own verified copy of **Summon Night: Swordcraft Story 2**. The exact room/map identifier must be recorded from a live session; do not guess it from a tile atlas or from a screenshot alone.
+
+This prototype belongs exclusively to Experimental Remaster Mode. Original Mode must remain buildable and playable without these files or targets.
+
+## Capture the source scene
+
+1. Build and launch the current original port with the local verified USA ROM.
+2. Enable the runtime's read-only TCP diagnostic server (the existing default endpoint is documented in the README).
+3. Enter a representative outdoor town scene. Capture a clean frame with the player visible, at least one NPC, building façades, ground/path boundaries, decorative props, and a light source if one exists in that scene.
+4. Capture the live graphics state with:
+
+```sh
+python tools/capture_gba_ui_state.py --label remaster-town-overworld --include-ewram
+python tools/render_gba_ui_capture.py build/ui-captures/remaster-town-overworld.json
+```
+
+5. Keep the screenshot, VRAM, palettes, OAM, IO registers, EWRAM capture, decoded candidates, and derived previews in ignored `build/` directories. Never commit the ROM or extracted copyrighted art.
+
+## Evidence required before modeling
+
+The scene is not ready for 3D reconstruction until these are recorded:
+
+- Exact room/map identity and how it was verified.
+- Map dimensions, tile size, origin, and world-to-screen coordinate convention.
+- Ground tilemap and layer ordering.
+- Building, wall, roof, prop, and vegetation asset IDs with their palettes.
+- Player and NPC sprite frame, palette, flip, foot-anchor, and screen position.
+- Foreground occlusion rules for buildings, trees, counters, and other objects.
+- Walkable bounds and collision/interaction positions for alignment only; these must remain owned by the original game.
+- Camera limits and all safe content beyond the native 4:3 viewport.
+- A direct original-frame PNG for visual comparison.
+
+A candidate compressed block is not an approved asset until it is correlated with the live screen and its palette/role has been identified.
+
+## Remaster blockout acceptance
+
+- The 3D ground aligns to the original tile grid.
+- Building footprints and door/entrance positions align to the original map.
+- Player/NPC feet land on the correct ground coordinates.
+- Sprites use nearest-neighbor sampling, retain their original silhouette, and do not shimmer while moving.
+- Depth/occlusion places sprites correctly behind and in front of reconstructed objects.
+- No 16:9 expansion is permitted until all exposed map bounds and spawned objects are verified.
+- Missing scene data makes the renderer return to the original framebuffer.
+
+## What the current code provides
+
+`src/remaster/remaster_contract.*` is a pure C++ presentation gate. It chooses between the existing original framebuffer and a future experimental scene renderer. The gate defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check.
+
+This is deliberately not yet a 3D renderer, asset extractor, scene parser, launcher switch, or runtime integration. Those are separate milestones after a real source-scene capture is available.
