@@ -88,3 +88,21 @@ The pinned engine's high-resolution path targets game-authorized affine backgrou
 ## Current limitation
 
 Integer upscaling makes existing pixels cleaner and more legible at HD output sizes; it does not invent new source detail. Increasing authored detail would require a separate, carefully verified asset-remaster pipeline and is outside this display-scaling phase.
+
+## Original Mode regression test
+
+Run the project-level presentation check with:
+
+```sh
+bash tools/test_original_presentation.sh
+```
+
+The script initializes only the pinned engine and its presentation-core submodule,
+applies the same local patches as `build.sh`, verifies the default pixel-perfect
+settings, and runs the shared SDL presentation tests. It also checks the game's
+native 240x160 layout at 720p, 1080p, 1440p, 4K, a non-standard window size, and
+a window smaller than the native image.
+
+This is an automated geometry and pixel-copy regression gate. It does not replace
+visual validation inside the game: title, dialogue, menus, exploration, battles,
+effects, and transitions still need direct PNG captures from real gameplay.
