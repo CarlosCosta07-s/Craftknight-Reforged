@@ -48,11 +48,12 @@ O modo experimental não substitui nem modifica o modo original. Inicialmente, o
 O seletor só será disponibilizado quando o remaster tiver um renderer funcional e testes de isolamento. Consulte **[docs/MODES_AND_ISOLATION.md](docs/MODES_AND_ISOLATION.md)** e **[docs/GRAPHICS_REMASTER.md](docs/GRAPHICS_REMASTER.md)** para as regras de separação e a direção gráfica.
 
 A base experimental agora inclui um rasterizador 3D de referência em C++:
-câmera ortográfica 3/4 (com perspectiva opcional), malhas trianguladas,
-z-buffer, iluminação direcional e sprites com nearest-neighbor em blocos
-inteiros. O blockout representa uma vila tile-based com construções, telhados,
-vegetação, água e personagens temporários. Ainda não está ligado ao jogo nem
-usa assets reais.
+câmera superior alinhada aos eixos originais para exploração e câmera lateral
+para batalhas, com projeção ortográfica/perspectiva disponível. Os personagens
+são texturas RGBA em quads 3D, com UV, alpha, flips, âncora nos pés e amostragem
+nearest-neighbor. A textura não é desenhada em coordenadas fixas da tela.
+O blockout ainda usa modelos e texturas temporários; não está ligado ao jogo
+nem usa assets reais.
 
 Para compilar a prova isolada, sem SDL ou dependência do motor:
 
