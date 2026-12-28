@@ -329,10 +329,10 @@ def write_obj_texture_catalog(
             palette_bank = info["palette_bank"] if info["palette_bank"] is not None else 255
             flags = (1 if info["hflip"] else 0) | (2 if info["vflip"] else 0)
             stream.write(struct.pack(
-                "<HhhHHHBBBBI",
+                "<HhhHHHBBBBBI",
                 info["oam_index"], info["x"], info["y"], width, height,
-                info["tile_number"], info["priority"], color_depth,
-                palette_bank, flags, len(raw),
+                info["tile_number"], info["object_mode"], info["priority"],
+                color_depth, palette_bank, flags, len(raw),
             ))
             stream.write(raw)
 
