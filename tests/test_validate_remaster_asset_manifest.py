@@ -23,6 +23,15 @@ class RemasterAssetManifestTests(unittest.TestCase):
         self.capture_path.write_text(
             '{"label":"town","format_version":1}', encoding="utf-8"
         )
+        self.evidence_paths = {
+            "screenshot": self.root / "build/captures/town.png",
+            "vram": self.root / "build/captures/town.vram.bin",
+            "palette": self.root / "build/captures/town.pal.bin",
+            "oam": self.root / "build/captures/town.oam.bin",
+            "io": self.root / "build/captures/town.io.bin",
+        }
+        for role, evidence_path in self.evidence_paths.items():
+            evidence_path.write_bytes(f"evidence-{role}".encode("ascii"))
         self.albedo_path = self.root / "build/assets/wall.png"
         self.albedo_path.write_bytes(b"original-wall-art")
         self.normal_path = self.root / "build/assets/wall-normal.png"
@@ -47,6 +56,11 @@ class RemasterAssetManifestTests(unittest.TestCase):
                 "id": "town_capture",
                 "path": "build/captures/town.json",
                 "sha256": self.digest(self.capture_path),
+                "evidence_files": [
+                    {"role": role, "path": path.relative_to(self.root).as_posix(),
+                     "sha256": self.digest(path)}
+                    for role, path in self.evidence_paths.items()
+                ],
             }],
             "assets": [
                 {
@@ -89,6 +103,23 @@ class RemasterAssetManifestTests(unittest.TestCase):
         self.write_manifest(self.base_manifest())
         report = validate_manifest(self.manifest_path, self.root)
         self.assertIn("assets: 2 (all original or derived from original)", report)
+
+    def test_rejects_missing_raw_capture_evidence(self) -> None:
+        data = self.base_manifest()
+        data["captures"][0]["evidence_files"] = [
+            item for item in data["captures"][0]["evidence_files"]
+            if item["role"] != "vram"
+        ]
+        self.write_manifest(data)
+        with self.assertRaisesRegex(ManifestError, "missing required screenshot/VRAM"):
+            validate_manifest(self.manifest_path, self.root)
+
+    def test_rejects_tampered_raw_capture_region(self) -> None:
+        data = self.base_manifest()
+        data["captures"][0]["evidence_files"][1]["sha256"] = "0" * 64
+        self.write_manifest(data)
+        with self.assertRaisesRegex(ManifestError, "SHA-256"):
+            validate_manifest(self.manifest_path, self.root)
 
     def test_rejects_external_source_kind(self) -> None:
         data = self.base_manifest()
