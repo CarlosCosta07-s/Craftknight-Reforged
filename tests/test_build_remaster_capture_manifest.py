@@ -107,6 +107,68 @@ class BuildRemasterCaptureManifestTests(unittest.TestCase):
         )
         self.assertIn("assets: 2 (all original or derived from original)", report)
 
+    def test_registers_original_bg_tiles_and_captured_tilemap_cells(self) -> None:
+        tile_dir = self.render_dir / "town.bg0-tiles"
+        tile_dir.mkdir()
+        tile_path = tile_dir / "bg0-tile-0004-palette-02.png"
+        Image.new("RGBA", (8, 8), (0, 0, 255, 255)).save(tile_path)
+        tile_asset_id = "bg0_tile_0004_pal_02"
+        cells = [{
+            "cell_x": x,
+            "cell_y": y,
+            "tile_number": 4 if (x, y) == (0, 0) else 0,
+            "palette_bank": 2 if (x, y) == (0, 0) else 0,
+            "hflip": (x, y) == (0, 0),
+            "vflip": False,
+            "asset_id": tile_asset_id if (x, y) == (0, 0) else None,
+            "texture_file": (
+                "town.bg0-tiles/bg0-tile-0004-palette-02.png"
+                if (x, y) == (0, 0) else None
+            ),
+        } for y in range(32) for x in range(32)]
+        rendered = json.loads(self.render_path.read_text(encoding="utf-8"))
+        rendered["backgrounds"][0].update({
+            "color_depth": "4bpp",
+            "scroll": [3, 5],
+            "tilemap": {
+                "width_tiles": 32,
+                "height_tiles": 32,
+                "scroll": [3, 5],
+                "char_base": "0x00000",
+                "screen_base": "0x00800",
+                "color_depth": "4bpp",
+                "cells": cells,
+            },
+            "tile_textures": [{
+                "asset_id": tile_asset_id,
+                "tile_number": 4,
+                "palette_bank": 2,
+                "color_depth": "4bpp",
+                "file": "town.bg0-tiles/bg0-tile-0004-palette-02.png",
+                "width": 8,
+                "height": 8,
+                "usage_count": 1,
+            }],
+        })
+        self.render_path.write_text(json.dumps(rendered), encoding="utf-8")
+
+        result = self.build()
+        tile_asset = next(
+            item for item in result["assets"] if item["kind"] == "tile_texture"
+        )
+        self.assertEqual(tile_asset["id"], tile_asset_id)
+        self.assertEqual(tile_asset["source"]["tile_numbers"], [4])
+        self.assertEqual(tile_asset["source"]["palette_bank"], 2)
+        self.assertEqual(len(result["tilemaps"]), 1)
+        tilemap = result["tilemaps"][0]
+        self.assertEqual(tilemap["width_tiles"], 32)
+        self.assertEqual(tilemap["height_tiles"], 32)
+        self.assertEqual(tilemap["cells"][0]["tile_asset_id"], tile_asset_id)
+        self.assertTrue(tilemap["cells"][0]["hflip"])
+        self.assertIsNone(tilemap["cells"][1]["tile_asset_id"])
+        report = validate_manifest(self.root / self.output_path, self.root)
+        self.assertIn("tilemaps: 1", report)
+
     def test_rejects_rendered_bg_with_wrong_dimensions(self) -> None:
         Image.new("RGBA", (239, 160), (20, 40, 60, 255)).save(
             self.render_dir / "town.bg0.png"
