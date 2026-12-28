@@ -1,20 +1,32 @@
 #pragma once
 
+#include "remaster_types.h"
+#include "surface_shading.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
 
 namespace craftknight::remaster {
 
-struct Vec3 { float x=0.0f,y=0.0f,z=0.0f; };
-struct Rgba8 { std::uint8_t r=0,g=0,b=0,a=255; };
-struct Vertex { Vec3 position; };
-struct Triangle { std::uint32_t a=0,b=0,c=0; Rgba8 albedo{}; };
+inline constexpr std::uint32_t kNoSurfaceMaterial=0xffffffffu;
+
+struct Vertex {
+    Vec3 position{};
+    Vec3 normal{};
+    Vec3 tangent{};
+    Vec3 bitangent{};
+    float u=0.0f;
+    float v=0.0f;
+};
+struct Triangle {
+    std::uint32_t a=0,b=0,c=0;
+    Rgba8 albedo{};
+    std::uint32_t material_index=kNoSurfaceMaterial;
+};
 struct Mesh { std::vector<Vertex> vertices; std::vector<Triangle> triangles; };
 
 enum class CameraProjection : std::uint8_t { Perspective, Orthographic };
-// The original game uses different compositions for exploration and combat.
-// Menus/dialogue remain a separate 2D composition and do not need a 3D camera.
 enum class CameraProfile : std::uint8_t {
     OriginalOverworldTopDown,
     OriginalBattleSideScroll,
@@ -24,8 +36,6 @@ enum class CameraProfile : std::uint8_t {
 struct Camera {
     Vec3 position{0.0f,-9.0f,32.0f};
     Vec3 target{0.0f,0.0f,0.0f};
-    // This is the camera's roll/orientation hint, not the map's vertical axis.
-    // Top-down exploration uses +Y as screen-up; side-view combat uses +Z.
     Vec3 world_up{0.0f,1.0f,0.0f};
     CameraProjection projection=CameraProjection::Orthographic;
     float vertical_fov_degrees=45.0f;
@@ -36,8 +46,8 @@ struct Camera {
 void configure_original_camera(Camera& camera,CameraProfile profile,
                                Vec3 target,float visible_world_height) noexcept;
 
-// Sprite images are actual textures on camera-facing world-space quads.
-// Sampling is deliberately nearest-neighbor only; no bilinear/xBR filtering.
+// Original GBA sprite pixels are textures on camera-facing world-space quads.
+// The mesh material pipeline below does not filter or relight these textures.
 struct SpriteTexture {
     std::uint16_t width=0,height=0;
     std::vector<Rgba8> texels;
@@ -52,15 +62,11 @@ struct PixelSprite {
     bool flip_y=false;
 };
 
-struct DirectionalLight {
-    Vec3 direction{-0.4f,-0.5f,1.0f};
-    float ambient=0.38f;
-    float diffuse=0.72f;
-};
 struct Scene {
     Camera camera{};
-    DirectionalLight light{};
+    SurfaceLighting lighting{};
     Rgba8 clear_color{23,31,43,255};
+    std::vector<SurfaceMaterial> materials;
     std::vector<Mesh> meshes;
     std::vector<PixelSprite> sprites;
 };
@@ -74,6 +80,7 @@ struct RenderStats {
     std::uint32_t triangles_submitted=0,triangles_drawn=0;
     std::uint32_t sprites_submitted=0,sprites_drawn=0;
     std::uint64_t sprite_fragments_drawn=0;
+    std::uint64_t material_fragments_shaded=0;
 };
 
 // Standalone experimental reference backend: no SDL, GBA bus, CPU,
