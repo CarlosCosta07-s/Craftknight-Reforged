@@ -146,15 +146,18 @@ int main() {
         ScreenWorldMapping screen_mapping;
         screen_mapping.world_at_screen_origin={0,0,0};
         screen_mapping.world_per_screen_x={0.5f,0,0};
-        screen_mapping.world_per_screen_y={0,-0.5f,0};
+        screen_mapping.world_per_screen_y={0,-0.75f,0};
         screen_mapping.world_units_per_texture_texel=0.5f;
         check(instantiate_remaster_sprite_from_capture(
                   catalog.assets[2],43,screen_mapping,&mapped_sprite,&error),
               "maps captured OAM coordinates through a calibrated screen-to-world basis");
         check(mapped_sprite.foot_position.x==5.5f&&
-              mapped_sprite.foot_position.y==-10.5f&&
+              mapped_sprite.foot_position.y==-15.75f&&
               mapped_sprite.foot_position.z==0.0f,
               "derives the original lower-center foot anchor from signed OAM coordinates");
+        check(mapped_sprite.world_width==1.0f&&
+              mapped_sprite.world_height==0.5f,
+              "keeps square sprite texel scale independent from screen ground projection");
 
         PixelSprite sprite;
         check(instantiate_remaster_sprite(catalog.assets[2],42,{1,2,3},0.5f,
