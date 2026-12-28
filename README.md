@@ -9,19 +9,26 @@ compilado junto com um runtime que implementa o hardware do GBA
 precisa do seu próprio dump (SHA-1 `cbc4382b1fff2e1b2d3112ae8fbf290aec662121`).
 Não é necessário BIOS.
 
-## Melhorias visuais
+## Apresentação HD e escala correta
 
-O port inclui uma opção de suavização de pixel art, instalada como recurso
-opcional no launcher em **Mods → Graphics → Pixel Smoothing**:
+O pacote **Craftknight HD Presentation 1.1.0** ativa o **xBR (4x)** por padrão
+em instalações novas, com **ScaleFX (3x)** como alternativa e a possibilidade
+de desligar o filtro em **Mods → Graphics → HD Pixel Upscaling**.
 
-- **xBR (4x):** suaviza contornos de sprites e elementos pixelados.
-- **ScaleFX (3x):** oferece uma segunda opção de suavização, com resultado visual diferente.
-- A opção vem desativada por padrão. A escolha é salva no estado de Mods.
-- Os filtros atuam somente na imagem apresentada pelo programa; não alteram a
-  ROM, os dados do jogo, colisões, lógica ou arquivos de origem.
+- **xBR (4x):** produz uma imagem de apresentação quatro vezes maior, suavizando
+  as bordas dos sprites e dos cenários.
+- **ScaleFX (3x):** alternativa com resultado visual diferente.
+- O filtro atua na imagem final apresentada pelo programa; não modifica a ROM,
+  os dados do jogo, colisões, lógica, salvamentos ou assets originais.
+- A janela mantém a proporção da imagem. Em telas com outra proporção, o jogo
+  usa barras laterais ou superiores/inferiores em vez de esticar personagens.
 
-Esses filtros são um tratamento de apresentação, não uma recriação de arte em
-alta definição. A resolução original dos recursos do GBA permanece a mesma.
+O filtro melhora a apresentação em monitores HD, mas não cria detalhes que não
+existem nos recursos originais do GBA. A imagem lógica continua em 240x160; a
+opção 16:9 amplia para 284x160 somente nas cenas de exploração validadas.
+
+Veja **[docs/HD_REMASTER.md](docs/HD_REMASTER.md)** para as regras de escala,
+adaptação por tipo de cena e critérios de validação.
 
 ### Modernização de menus
 
