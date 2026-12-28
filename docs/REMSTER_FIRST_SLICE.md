@@ -82,6 +82,65 @@ still requires a calibrated world transform for every selected BG layer and
 for the OAM screen grid. No screen coordinate is treated as a world coordinate
 by default.
 
+## Offline CPU scene preview
+
+The standalone `CraftknightRemasterScenePreview` target loads the validated
+`SNRTX001 v2` and `SNTMAP01 v2` files, builds one CPU `Scene`, and saves a
+local PPM. It does not initialize SDL, touch the game's runtime, or change
+Original Mode.
+
+Build it with:
+
+```sh
+cmake -S src/remaster -B build/remaster-preview -DCMAKE_BUILD_TYPE=Release
+cmake --build build/remaster-preview --target CraftknightRemasterScenePreview
+```
+
+Create `build/remaster-scenes/remaster-town-player-idle/preview.cfg` with
+the following keys. The values below are placeholders: replace every
+`CALIBRATE_...` token with measurements from the matching original capture.
+The preview parser intentionally rejects these placeholders until replaced.
+
+```ini
+width=960
+height=640
+camera=overworld
+camera_target=CALIBRATE_WORLD_X,CALIBRATE_WORLD_Y,CALIBRATE_WORLD_Z
+camera_height=CALIBRATE_ORTHOGRAPHIC_HEIGHT
+sprite_origin=CALIBRATE_SCREEN_ORIGIN_X,CALIBRATE_SCREEN_ORIGIN_Y,CALIBRATE_SCREEN_ORIGIN_Z
+sprite_pixel_x=CALIBRATE_SCREEN_PIXEL_X_X,CALIBRATE_SCREEN_PIXEL_X_Y,CALIBRATE_SCREEN_PIXEL_X_Z
+sprite_pixel_y=CALIBRATE_SCREEN_PIXEL_Y_X,CALIBRATE_SCREEN_PIXEL_Y_Y,CALIBRATE_SCREEN_PIXEL_Y_Z
+sprite_texel_scale=CALIBRATE_WORLD_UNITS_PER_TEXEL
+lighting_direction=CALIBRATE_LIGHT_X,CALIBRATE_LIGHT_Y,CALIBRATE_LIGHT_Z
+lighting_ambient=0.8
+lighting_diffuse=0.2
+bg0.enabled=true
+bg0.origin=CALIBRATE_BG0_ORIGIN_X,CALIBRATE_BG0_ORIGIN_Y,CALIBRATE_BG0_ORIGIN_Z
+bg0.tile_x=CALIBRATE_BG0_TILE_X_X,CALIBRATE_BG0_TILE_X_Y,CALIBRATE_BG0_TILE_X_Z
+bg0.tile_y=CALIBRATE_BG0_TILE_Y_X,CALIBRATE_BG0_TILE_Y_Y,CALIBRATE_BG0_TILE_Y_Z
+bg0.normal=CALIBRATE_BG0_NORMAL_X,CALIBRATE_BG0_NORMAL_Y,CALIBRATE_BG0_NORMAL_Z
+```
+
+Set `camera=battle` only for a captured side-scrolling combat scene. Repeat
+the `bgN.enabled/origin/tile_x/tile_y/normal` fields for each additional
+captured BG layer. The lengths of `sprite_pixel_x`, `sprite_pixel_y` and
+`sprite_texel_scale` must agree; they define a square texel in world space.
+Each BG axis defines the measured world vector of one 8x8 tile. No value is
+copied from a different room/camera profile.
+
+Run the preview (the executable location varies by CMake generator/platform):
+
+```sh
+CraftknightRemasterScenePreview \
+  --textures build/remaster-scenes/remaster-town-player-idle/textures.snrtx \
+  --tilemaps build/remaster-scenes/remaster-town-player-idle/tilemaps.sntm \
+  --config build/remaster-scenes/remaster-town-player-idle/preview.cfg \
+  --out build/remaster-scenes/remaster-town-player-idle/preview.ppm
+```
+
+All three inputs and the output must resolve beneath ignored `build/`; output
+files are not overwritten. The generated PPM is an offline CPU preview, not
+evidence that the game window or final GPU renderer is integrated.
 ## Evidence required before modeling
 
 The scene is not ready for 3D reconstruction until these are recorded:
