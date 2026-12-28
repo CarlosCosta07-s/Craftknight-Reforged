@@ -1,6 +1,6 @@
 #pragma once
 
-#include "software_renderer.h"
+#include "remaster_types.h"
 
 #include <vector>
 
