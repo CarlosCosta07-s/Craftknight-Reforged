@@ -21,7 +21,7 @@ from tools.validate_remaster_asset_manifest import ManifestError, validate_manif
 MAGIC = b"SNRTX001"
 VERSION = 2
 TILEMAP_MAGIC = b"SNTMAP01"
-TILEMAP_VERSION = 1
+TILEMAP_VERSION = 2
 MAX_TILEMAPS = 4
 MAX_TILEMAP_CELLS = 4096
 # Four BG albedo layers + 128 OBJ slots + one unique tile per cell in four
@@ -251,6 +251,9 @@ def _pack_tilemaps(
                 width < 1 or height < 1 or width > 64 or height > 64 or
                 width * height > MAX_TILEMAP_CELLS):
             raise TexturePackError(f"BG{bg_index} tilemap dimensions are invalid")
+        priority = tilemap.get("priority")
+        if not isinstance(priority, int) or isinstance(priority, bool) or priority not in range(4):
+            raise TexturePackError(f"BG{bg_index} tilemap GBA priority is invalid")
         depth = tilemap.get("color_depth")
         if depth not in {"4bpp", "8bpp"}:
             raise TexturePackError(f"BG{bg_index} tilemap color depth is invalid")
@@ -278,8 +281,9 @@ def _pack_tilemaps(
             by_position[(x, y)] = cell
 
         payload.extend(struct.pack(
-            "<BBHHHHIII",
-            bg_index, depth_value, width, height, scroll[0], scroll[1],
+            "<BBBBHHHHIII",
+            bg_index, depth_value, priority, 0,
+            width, height, scroll[0], scroll[1],
             char_base, screen_base, width * height,
         ))
         for y in range(height):
