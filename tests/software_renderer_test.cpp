@@ -251,6 +251,47 @@ int main(){
     check(isolated_white&&isolated_white->r==255&&isolated_white->g==255&&isolated_white->b==255,
           "environment light and fog do not alter the original white sprite texel");
 
+    Scene obj_priority;
+    configure_original_camera(obj_priority.camera,
+        CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
+    PixelSprite obj_back=four_color_sprite();
+    obj_back.id=2;
+    obj_back.priority=3;
+    for(Rgba8& texel:obj_back.texture.texels)texel={0,255,0,255};
+    PixelSprite obj_front=four_color_sprite();
+    obj_front.id=1;
+    obj_front.priority=0;
+    for(Rgba8& texel:obj_front.texture.texels)texel={255,0,0,255};
+    obj_priority.sprites.push_back(obj_back);
+    obj_priority.sprites.push_back(obj_front);
+    check(renderer.render(obj_priority,320,240,&image,&stats,&error),
+          "renders overlapping sprites using captured GBA OBJ priority");
+    const Rgba8* priority_sample=image.pixel(151,99);
+    check(priority_sample&&priority_sample->r==255&&priority_sample->g==0,
+          "lower GBA priority value remains in front regardless of input vector order");
+    check(stats.sprites_submitted==2&&stats.sprites_drawn==1,
+          "same-depth lower-priority sprite occludes the background-priority sprite");
+
+    Scene oam_tie_priority;
+    configure_original_camera(oam_tie_priority.camera,
+        CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
+    PixelSprite higher_oam=four_color_sprite();
+    higher_oam.id=8;
+    higher_oam.priority=1;
+    for(Rgba8& texel:higher_oam.texture.texels)texel={0,255,0,255};
+    PixelSprite lower_oam=four_color_sprite();
+    lower_oam.id=3;
+    lower_oam.priority=1;
+    for(Rgba8& texel:lower_oam.texture.texels)texel={0,0,255,255};
+    oam_tie_priority.sprites.push_back(higher_oam);
+    oam_tie_priority.sprites.push_back(lower_oam);
+    check(renderer.render(oam_tie_priority,320,240,&image,&stats,&error),
+          "renders overlapping same-priority sprites using OAM tie order");
+    const Rgba8* oam_tie_sample=image.pixel(151,99);
+    check(oam_tie_sample&&oam_tie_sample->r==0&&oam_tie_sample->g==0&&
+          oam_tie_sample->b==255,
+          "lower OAM index remains in front when OBJ priority is equal");
+
     if(failures){
         std::cerr<<failures<<" renderer tests failed\n";
         return EXIT_FAILURE;
