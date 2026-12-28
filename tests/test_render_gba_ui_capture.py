@@ -32,8 +32,8 @@ class GbaCaptureRendererTests(unittest.TestCase):
         palette = make_palette()
         io = bytearray(0x400)
         set16(io, 0, 1 << 8)     # Display mode 0, BG0 enabled.
-        set16(io, 0x08, 0)       # BG0: char base 0, screen base 0, 4bpp, 256x256.
-        set16(vram, 0, 1)        # First map entry selects tile 1.
+        set16(io, 0x08, 1 << 8)  # BG0: char base 0, screen base 1, 4bpp.
+        set16(vram, 0x800, 1)    # First map entry selects tile 1.
         vram[32:64] = bytes([0x21] * 32)
         image, info = render_text_bg(bytes(vram), palette, bytes(io), 0)
         self.assertEqual(info["color_depth"], "4bpp")
@@ -163,7 +163,7 @@ class GbaCaptureRendererTests(unittest.TestCase):
         io = bytearray(0x400)
         set16(io, 0, 1 << 6)
         set16(oam, 0, (1 << 13))  # Regular 8bpp square OBJ, 8x8.
-        set16(oam, 2, 7 | (9 << 12))  # x=7, H/V flip.
+        set16(oam, 2, 7 | (3 << 12))  # x=7, H/V flip.
         set16(oam, 4, 2)
         vram[0x10000 + 2 * 32:0x10000 + 4 * 32] = bytes([1] * 64)
 
