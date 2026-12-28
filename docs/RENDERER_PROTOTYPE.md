@@ -89,6 +89,10 @@ snapshot, not a complete animation. Capture multiple moments and correlate
 OAM/tile/palette identities to reconstruct animation frame sets locally.
 Keep all catalogs and extracted textures under `build/`, never in Git.
 
+## Eastward-inspired material reference module
+
+`surface_shading.*` defines and tests the first material-response stage: nearest-sampled albedo, tangent-space normal/bump maps, directional lighting, up to 64 local point lights, emissive contribution, and distance fog. It is a CPU reference evaluator only; it is not yet connected to the mesh rasterizer or game window. The planned GPU implementation uses a G-buffer/deferred-lighting pass. See [EASTWARD_TECHNICAL_ADAPTATION.md](EASTWARD_TECHNICAL_ADAPTATION.md).
+
 ## Supported renderer features
 
 - Orthographic and perspective projection.
