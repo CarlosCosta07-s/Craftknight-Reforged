@@ -1,5 +1,7 @@
 # HD remaster: pixel-perfect display contract
 
+> **Scope update:** this document defines the pixel-perfect fallback for the original GBA frame. The full PC remaster target is now specified in [GRAPHICS_REMASTER.md](GRAPHICS_REMASTER.md): a 2.5D high-resolution environment with crisp original-style pixel sprites, widescreen scene composition, real-time lighting, shadows, and an in-game interface based on Summon Night's own systems. Do not treat integer upscaling alone as the final remaster.
+ 
 ## Objective
 
 Present **Summon Night: Swordcraft Story 2** sharply on modern PC displays while retaining the original GBA pixel-art shapes. This phase improves display sampling and viewport use; it does not redraw the game's art, modify the ROM, or change gameplay.
