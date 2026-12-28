@@ -55,6 +55,12 @@ bool build_remaster_scene_from_catalogs(
         request.camera_target,request.camera_visible_world_height);
 
     RemasterSceneBuildStats local_stats;
+    struct OrderedBackground {
+        const RemasterTilemap* tilemap=nullptr;
+        const RemasterBackgroundPlacement* placement=nullptr;
+    };
+    std::vector<OrderedBackground> ordered_backgrounds;
+    ordered_backgrounds.reserve(request.background_layers.size());
     std::set<std::uint8_t> placed_backgrounds;
     for(const RemasterBackgroundPlacement& placement:request.background_layers) {
         if(placement.background_index>3||
@@ -71,10 +77,24 @@ bool build_remaster_scene_from_catalogs(
             set_error(error,"scene requests a BG tilemap that is not present in the captured catalog");
             return false;
         }
+        ordered_backgrounds.push_back({&*found,&placement});
+    }
 
+    // Equal-priority GBA backgrounds are ordered BG0, BG1, BG2, BG3.
+    // The CPU z-buffer keeps the first equal-depth fragment, so draw the
+    // front-most source BG before layers that are behind it.
+    std::sort(
+        ordered_backgrounds.begin(),ordered_backgrounds.end(),
+        [](const OrderedBackground& left,const OrderedBackground& right) noexcept {
+            if(left.tilemap->priority!=right.tilemap->priority)
+                return left.tilemap->priority<right.tilemap->priority;
+            return left.tilemap->background_index<right.tilemap->background_index;
+        });
+
+    for(const OrderedBackground& background:ordered_backgrounds) {
         Mesh layer_mesh;
         if(!build_remaster_tilemap_mesh(
-               *found,textures,placement.world_mapping,
+               *background.tilemap,textures,background.placement->world_mapping,
                &layer_mesh,&assembled.materials,error)) {
             if(error&&error->empty())
                 *error="failed to build captured BG tilemap mesh";
