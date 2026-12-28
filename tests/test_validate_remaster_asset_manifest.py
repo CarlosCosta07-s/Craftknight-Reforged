@@ -185,6 +185,56 @@ class RemasterAssetManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ManifestError, "every original BG tile texture"):
             validate_manifest(self.manifest_path, self.root)
 
+    def _append_sprite_source(self, data: dict, screen_x: int | None = 10,
+                              screen_y: int | None = 20) -> None:
+        sprite_path = self.root / "build/assets/source-sprite.png"
+        sprite_path.write_bytes(b"original captured sprite")
+        source = {
+            "kind": "gba_obj_capture",
+            "capture_id": "town_capture",
+            "oam_indices": [5],
+            "tile_numbers": [17],
+            "width": 16,
+            "height": 16,
+            "color_depth": "4bpp",
+            "palette_bank": 2,
+            "priority": 1,
+            "hflip": True,
+            "vflip": False,
+        }
+        if screen_x is not None:
+            source["screen_x"] = screen_x
+        if screen_y is not None:
+            source["screen_y"] = screen_y
+        data["assets"].append({
+            "id": "sprite_oam_005",
+            "kind": "sprite_texture",
+            "path": "build/assets/source-sprite.png",
+            "sha256": self.digest(sprite_path),
+            "source": source,
+        })
+
+    def test_accepts_sprite_with_signed_oam_screen_coordinates(self) -> None:
+        data = self.base_manifest()
+        self._append_sprite_source(data, -12, -9)
+        self.write_manifest(data)
+        report = validate_manifest(self.manifest_path, self.root)
+        self.assertIn("assets: 3 (all original or derived from original)", report)
+
+    def test_rejects_sprite_without_captured_oam_coordinates(self) -> None:
+        data = self.base_manifest()
+        self._append_sprite_source(data, None, 20)
+        self.write_manifest(data)
+        with self.assertRaisesRegex(ManifestError, "screen coordinates"):
+            validate_manifest(self.manifest_path, self.root)
+
+    def test_rejects_sprite_with_oam_coordinates_outside_signed_screen_range(self) -> None:
+        data = self.base_manifest()
+        self._append_sprite_source(data, 256, 20)
+        self.write_manifest(data)
+        with self.assertRaisesRegex(ManifestError, "screen coordinates"):
+            validate_manifest(self.manifest_path, self.root)
+
     def test_rejects_external_source_kind(self) -> None:
         data = self.base_manifest()
         data["assets"][0]["source"] = {"kind": "external_art", "url": "https://example.com/texture.png"}
