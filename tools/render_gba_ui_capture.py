@@ -501,6 +501,7 @@ def render_capture(
     out_dir: Path,
     scale: int = 3,
     export_obj_catalog: bool = False,
+    export_bg_tiles: bool = False,
 ) -> dict[str, Any]:
     manifest, regions = load_capture(manifest_path)
     for name in ("vram", "palette", "oam", "io"):
@@ -529,7 +530,10 @@ def render_capture(
         if not (dispcnt & (1 << (8 + bg))):
             continue
         try:
-            image, info = render_text_bg(vram, palette, io, bg)
+            bg_tile_dir = out_dir / f"{label}.bg{bg}-tiles" if export_bg_tiles else None
+            image, info = render_text_bg(
+                vram, palette, io, bg, tile_texture_dir=bg_tile_dir
+            )
             layer_images[bg] = image
             bg_info.append(info)
             image.resize((SCREEN_W * scale, SCREEN_H * scale), Image.Resampling.NEAREST).save(
@@ -576,6 +580,12 @@ def render_capture(
         "display_mode": mode,
         "dispcnt": f"0x{dispcnt:04X}",
         "backgrounds": bg_info,
+        "bg_tile_textures_exported": sum(
+            len(background.get("tile_textures", [])) for background in bg_info
+        ),
+        "bg_tilemaps_exported": sum(
+            1 for background in bg_info if "tilemap" in background
+        ),
         "sprites": sprites,
         "obj_texture_catalog": catalog_path.name if catalog_path else None,
         "obj_texture_catalog_format": "SNOBJTX1" if catalog_path else None,
@@ -625,6 +635,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Export decoded regular OBJ textures and OAM metadata to a local .objtex catalog",
     )
+    parser.add_argument(
+        "--export-bg-tiles",
+        action="store_true",
+        help="Export unflipped RGBA BG tile textures and the captured hardware tilemap",
+    )
     args = parser.parse_args(argv)
     if args.scale < 1 or args.scale > 8:
         parser.error("--scale must be between 1 and 8")
@@ -638,7 +653,9 @@ def main(argv: list[str] | None = None) -> int:
         label = str(manifest.get("label", args.capture.stem))
         out = args.out or (args.capture.parent / f"{label}-rendered")
         result = render_capture(
-            args.capture, out, args.scale, export_obj_catalog=args.export_obj_catalog
+            args.capture, out, args.scale,
+            export_obj_catalog=args.export_obj_catalog,
+            export_bg_tiles=args.export_bg_tiles,
         )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"capture render failed: {exc}", file=sys.stderr)
@@ -652,6 +669,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Local render manifest: {out / (result['label'] + '.render.json')}")
     if result["obj_texture_catalog"]:
         print(f"Local OBJ texture catalog: {out / result['obj_texture_catalog']}")
+    if result["bg_tile_textures_exported"]:
+        print(
+            f"Exported {result['bg_tile_textures_exported']} BG tile textures "
+            f"across {result['bg_tilemaps_exported']} captured tilemaps."
+        )
     print("Original screenshot remains the authoritative reference.")
     return 0
 
