@@ -16,7 +16,7 @@ constexpr std::array<std::uint8_t,20> kExpectedRomSha1{{
     0xCB,0xC4,0x38,0x2B,0x1F,0xF2,0xE1,0xB2,0xD3,0x11,
     0x2A,0xE8,0xFB,0xF2,0x90,0xAE,0xCA,0x66,0x21,0x21
 }};
-constexpr std::uint16_t kMaxCatalogAssets=132;
+constexpr std::uint16_t kMaxCatalogAssets=4u+128u+4u*4096u;
 constexpr std::uint16_t kMaxAssetIdBytes=64;
 constexpr std::uint16_t kMaxSourceTiles=1024;
 constexpr std::uint64_t kMaxCatalogBytes=64u*1024u*1024u;
