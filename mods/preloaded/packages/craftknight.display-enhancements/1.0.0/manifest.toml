@@ -37,3 +37,29 @@ label = "xBR (4x)"
 [[option.choice]]
 value = "scalefx"
 label = "ScaleFX (3x)"
+
+[[feature]]
+id = "hard-mode"
+name = "Hard Mode"
+description = "You take more damage and enemies take less. Off by default; the cartridge is not modified."
+group = "Gameplay"
+default_enabled = false
+
+[[plugin]]
+feature = "hard-mode"
+id = "craftknight.hard-mode"
+
+[[option]]
+feature = "hard-mode"
+id = "level"
+label = "Level"
+type = "choice"
+default = "hard"
+
+[[option.choice]]
+value = "hard"
+label = "Hard (take 150%, deal 75%)"
+
+[[option.choice]]
+value = "very-hard"
+label = "Very hard (take 200%, deal 60%)"

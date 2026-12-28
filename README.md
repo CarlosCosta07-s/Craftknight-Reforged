@@ -78,6 +78,22 @@ repositório.
 - Recursos que não combinam com o jogo — como Nuzlocke, estádios de batalha
   Pokémon ou modos de dificuldade próprios de Pokémon — não fazem parte deste port.
 
+## Modo difícil
+
+Opção em **Mods → Gameplay → Hard Mode**, desligada por padrão. A ROM não é alterada.
+
+| Nível | Dano que você recebe | Dano que os inimigos recebem |
+|---|---|---|
+| Hard | 150% | 75% |
+| Very hard | 200% | 60% |
+
+Testado no primeiro combate. Chefes e golpes especiais ainda não foram testados.
+Os números de dano mostrados pelo jogo podem não refletir o ajuste.
+
+Notas de engenharia reversa: `0x08036C30` aplica dano (`r0` = combatente,
+`r1` = dano); vida atual em `+0xB0`, máxima em `+0xB4`; o jogador é o
+combatente em `*(0x03006808) + 0x55C`, e os demais seguem a cada `0x32C` bytes.
+
 ## Compilar no Windows
 
 1. Baixe o projeto com `git clone` (o "Download ZIP" do GitHub não serve,
@@ -153,6 +169,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `build.sh`, `BUILD-WINDOWS.bat` | Compilação |
 | `patches/` | Correção no motor (CpuSet com ponteiro desalinhado) |
 | `src/main.cpp` | Identificação do jogo e configuração do runtime |
+| `src/hard_mode.cpp` | Modo difícil |
 | `mods/preloaded/` | Pacote declarativo de melhorias visuais opcionais |
 
 ## Licenças
