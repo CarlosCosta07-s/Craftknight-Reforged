@@ -211,4 +211,26 @@ bool instantiate_gba_sprite(const CapturedGbaSprite& captured,
     return true;
 }
 
+
+bool instantiate_gba_sprites(const GbaSpriteCatalog& catalog,
+                             const ScreenWorldMapping& mapping,
+                             std::vector<PixelSprite>* output,
+                             std::string* error) {
+    if(output==nullptr) {
+        set_error(error,"output sprite vector pointer is null");
+        return false;
+    }
+    std::vector<PixelSprite> placed;
+    placed.reserve(catalog.sprites.size());
+    for(const CapturedGbaSprite& captured:catalog.sprites) {
+        PixelSprite sprite;
+        if(!instantiate_gba_sprite(captured,mapping,&sprite,error))
+            return false;
+        placed.push_back(std::move(sprite));
+    }
+    *output=std::move(placed);
+    if(error)error->clear();
+    return true;
+}
+
 }  // namespace craftknight::remaster
