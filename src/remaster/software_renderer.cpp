@@ -324,11 +324,6 @@ bool SoftwareRenderer::render(const Scene& scene,std::uint32_t width,std::uint32
     }
     CameraBasis basis;
     if(!make_basis(scene.camera,width,height,&basis,error))return false;
-    Image frame;
-    frame.width=width;frame.height=height;
-    frame.pixels.assign(static_cast<std::size_t>(width)*height,scene.clear_color);
-    std::vector<float> depth_buffer(frame.pixels.size(),std::numeric_limits<float>::infinity());
-    RenderStats local;
     if(!validate_surface_lighting(scene.lighting,error))return false;
     for(const SurfaceMaterial& material:scene.materials){
         if(!validate_surface_material(material,error))return false;
