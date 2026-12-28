@@ -137,3 +137,24 @@ changed by these fixes.
 The automated workflow currently checks geometry and presentation-copy
 behavior; it does not replace direct captures of title, dialogue, menus,
 exploration, battles, effects, and transitions.
+
+### Follow-up audit: native OBJ sprites at expanded edges — 2026-12-28
+
+The widescreen feature was also missing the engine's opt-in
+`g_ws_obj_native_clip` policy. Without it, a game sprite deliberately parked
+just beyond native X=0..239 can be rasterized into the newly exposed columns.
+The engine already has a focused PPU regression test proving that this flag
+hides only those margin pixels and leaves an OBJ inside the native viewport
+unchanged.
+
+Craftknight now enables native-object clipping while its widescreen feature is
+requested, including invalid/non-field scenes, and clears the flag during
+feature reset. In invalid scenes the map provider is no longer published;
+margins remain pillarboxed. The project-level policy test covers the enabled,
+disabled, and invalid-scene states. The pinned engine's existing PPU test
+covers the pixel-level clipping behavior.
+
+BG3 is still intentionally kept on its native wrapped tilemap in the widened
+columns. Whether this produces visible repetition depends on the actual BG3
+content in each field scene; that requires captured gameplay frames and has not
+been changed speculatively.
