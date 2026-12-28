@@ -213,9 +213,12 @@ Para gerar uma prévia CPU, crie `build/remaster-scenes/town-player-idle/preview
 com as calibrações medidas para a cena e execute o alvo
 `CraftknightRemasterScenePreview`. O arquivo deve declarar câmera, resolução,
 origem/eixos do plano de tela dos sprites e, para cada `bgN.enabled=true`,
-origem, eixo X/Y por tile e normal frontal. Os vetores de pixel e a escala
-`sprite_texel_scale` devem representar o mesmo tamanho de texel nos dois
-eixos. A ferramenta rejeita calibração incompleta e só lê/grava arquivos em
+origem, eixo X/Y por tile e normal frontal. `sprite_pixel_x` e
+`sprite_pixel_y` descrevem o deslocamento no chão por pixel da tela e podem
+ter comprimentos diferentes devido à inclinação da câmera. Já
+`sprite_texel_scale` define separadamente o tamanho quadrado de cada texel
+do personagem no mundo. A ferramenta rejeita vetores colineares ou
+calibração incompleta e só lê/grava arquivos em
 `build/`; a saída é um `.ppm` local. Consulte
 `docs/REMSTER_FIRST_SLICE.md` para o formato completo. Esse preview é
 isolado do jogo e não ativa o modo remaster na janela.
