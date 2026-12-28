@@ -296,23 +296,8 @@ bool instantiate_remaster_sprite_from_capture(
         set_error(error,"pixel sprite output pointer is null");
         return false;
     }
-    const Vec3 x=mapping.world_per_screen_x;
-    const Vec3 y=mapping.world_per_screen_y;
-    const Vec3 cross_xy{
-        x.y*y.z-x.z*y.y,
-        x.z*y.x-x.x*y.z,
-        x.x*y.y-x.y*y.x
-    };
-    const float cross_magnitude=length(cross_xy);
-    const float scale=mapping.world_units_per_texture_texel;
-    const float tolerance=std::max(1.0e-5f,scale*1.0e-3f);
-    const bool calibrated=finite(mapping.world_at_screen_origin)&&
-        finite(x)&&finite(y)&&std::isfinite(scale)&&scale>0.0f&&scale<=2.0f&&
-        std::abs(length(x)-scale)<=tolerance&&
-        std::abs(length(y)-scale)<=tolerance&&
-        std::abs(dot(x,y))<=scale*scale*1.0e-3f&&
-        cross_magnitude>=scale*scale*0.999f;
-    if(!calibrated||asset.kind!=RemasterTextureKind::Sprite||
+    if(!validate_screen_world_mapping(mapping,error)||
+       asset.kind!=RemasterTextureKind::Sprite||
        !valid_asset_metadata(asset)) {
         set_error(error,"sprite capture mapping or source metadata is invalid");
         return false;
