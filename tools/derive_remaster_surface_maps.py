@@ -13,6 +13,8 @@ from typing import Any
 
 from PIL import Image
 
+from tools.validate_remaster_asset_manifest import ManifestError, validate_manifest
+
 GAME_TITLE = "Summon Night: Swordcraft Story 2"
 ROM_SHA1 = "cbc4382b1fff2e1b2d3112ae8fbf290aec662121"
 DIRECT_SOURCES = {"gba_obj_capture", "gba_bg_capture"}
@@ -45,13 +47,25 @@ def _safe_build_path(root: Path, relative: Any, label: str) -> Path:
     return resolved
 
 
+def _safe_manifest_path(path: Path, root: Path) -> Path:
+    resolved_root = root.resolve()
+    resolved = path.resolve()
+    build_root = (resolved_root / "build").resolve()
+    if resolved != build_root and build_root not in resolved.parents:
+        raise DerivationError("scene manifest must be stored under ignored build/")
+    if not resolved.is_file():
+        raise DerivationError("scene manifest does not exist")
+    return resolved
+
+
 def _srgb_luminance(pixel: tuple[int, int, int, int]) -> int:
     red, green, blue, alpha = pixel
     luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
     return max(0, min(255, round(luminance * alpha / 255.0)))
 
 
-def _sobel(height: list[int], width: int, image_height: int, x: int, y: int) -> tuple[float, float]:
+def _sobel(height: list[int], width: int, image_height: int,
+           x: int, y: int) -> tuple[float, float]:
     def at(px: int, py: int) -> int:
         px = min(width - 1, max(0, px))
         py = min(image_height - 1, max(0, py))
@@ -60,7 +74,6 @@ def _sobel(height: list[int], width: int, image_height: int, x: int, y: int) -> 
     top_left, top, top_right = at(x - 1, y - 1), at(x, y - 1), at(x + 1, y - 1)
     middle_left, middle_right = at(x - 1, y), at(x + 1, y)
     bottom_left, bottom, bottom_right = at(x - 1, y + 1), at(x, y + 1), at(x + 1, y + 1)
-    del top, bottom  # The Sobel kernel gives these center samples zero weight.
     grad_x = (-top_left + top_right - 2 * middle_left + 2 * middle_right
               - bottom_left + bottom_right) / 8.0
     grad_y = (-top_left - 2 * top - top_right + bottom_left + 2 * bottom + bottom_right) / 8.0
@@ -92,17 +105,18 @@ def derive_maps(source: Image.Image, normal_strength: float) -> tuple[Image.Imag
                 normal_pixels.append((128, 128, 255, 0))
                 continue
             grad_x, grad_y = _sobel(heights, width, height, x, y)
+            # Tangent-space convention: red points toward decreasing U and
+            # green points toward increasing V. The source albedo is untouched.
             nx = -(grad_x / 255.0) * normal_strength
             ny = (grad_y / 255.0) * normal_strength
-            length = math.sqrt(nx * nx + ny * ny + 1.0)
-            nx, ny, nz = nx / length, ny / length, 1.0 / length
-            encoded = (
+            magnitude = math.sqrt(nx * nx + ny * ny + 1.0)
+            nx, ny, nz = nx / magnitude, ny / magnitude, 1.0 / magnitude
+            normal_pixels.append((
                 max(0, min(255, round((nx * 0.5 + 0.5) * 255))),
                 max(0, min(255, round((ny * 0.5 + 0.5) * 255))),
                 max(0, min(255, round((nz * 0.5 + 0.5) * 255))),
                 alpha,
-            )
-            normal_pixels.append(encoded)
+            ))
 
     height_image.putdata(height_pixels)
     normal_image.putdata(normal_pixels)
@@ -121,6 +135,8 @@ def generate_surface_maps(
         raise DerivationError("parent asset id contains unsupported characters")
     if material_id is not None and not ASSET_ID_RE.fullmatch(material_id):
         raise DerivationError("material id contains unsupported characters")
+    repository_root = repository_root.resolve()
+    manifest_path = _safe_manifest_path(manifest_path, repository_root)
 
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -134,20 +150,15 @@ def generate_surface_maps(
     if not isinstance(rom, dict) or rom.get("sha1") != ROM_SHA1 or rom.get("region") != "USA":
         raise DerivationError("scene manifest ROM identity does not match the configured USA game")
 
-    captures = manifest.get("captures")
-    if not isinstance(captures, list):
-        raise DerivationError("scene manifest has no capture list")
-    capture_by_id = {
-        item.get("id"): item for item in captures
-        if isinstance(item, dict) and isinstance(item.get("id"), str)
-    }
-    assets = manifest.get("assets")
-    if not isinstance(assets, list):
-        raise DerivationError("scene manifest has no assets list")
-    asset_by_id = {
-        item.get("id"): item for item in assets
-        if isinstance(item, dict) and isinstance(item.get("id"), str)
-    }
+    try:
+        validate_manifest(manifest_path, repository_root)
+    except ManifestError as exc:
+        raise DerivationError(f"scene asset provenance validation failed: {exc}") from exc
+
+    captures = manifest["captures"]
+    capture_by_id = {item["id"]: item for item in captures}
+    assets = manifest["assets"]
+    asset_by_id = {item["id"]: item for item in assets}
     parent = asset_by_id.get(parent_asset_id)
     if parent is None:
         raise DerivationError(f"original albedo asset {parent_asset_id!r} was not found")
@@ -171,74 +182,13 @@ def generate_surface_maps(
     if source_path.suffix.lower() != ".png":
         raise DerivationError("source albedo must be a PNG texture")
 
-    try:
-        with Image.open(source_path) as opened:
-            opened.load()
-            height_map, normal_map = derive_maps(opened, normal_strength)
-    except OSError as exc:
-        raise DerivationError(f"cannot decode original albedo PNG: {exc}") from exc
-
-    output_relative = output_dir or f"build/remaster-derived/{parent_asset_id}"
-    output_root = _safe_build_path(repository_root, output_relative, "derived output directory")
-    output_root.mkdir(parents=True, exist_ok=True)
-    root_resolved = repository_root.resolve()
-    relative_output = output_root.relative_to(root_resolved).as_posix()
-    height_name = f"{parent_asset_id}.height.png"
-    normal_name = f"{parent_asset_id}.normal.png"
-    height_path = output_root / height_name
-    normal_path = output_root / normal_name
-    if height_path.resolve() == source_path.resolve() or normal_path.resolve() == source_path.resolve():
-        raise DerivationError("derived output cannot overwrite the original albedo")
-
-    height_map.save(height_path, format="PNG", optimize=False)
-    normal_map.save(normal_path, format="PNG", optimize=False)
-    height_hash = sha256_file(height_path)
-    normal_hash = sha256_file(normal_path)
-    base = Path(relative_output)
-    height_relative = (base / height_name).as_posix()
-    normal_relative = (base / normal_name).as_posix()
-
     height_id = f"{parent_asset_id}_height_v1"
     normal_id = f"{parent_asset_id}_normal_v1"
     existing_ids = set(asset_by_id)
     if height_id in existing_ids or normal_id in existing_ids:
         raise DerivationError("derived asset ids already exist; use a new parent asset id or clean build output")
 
-    method = (
-        "original_albedo_luminance_sobel_v1; "
-        f"normal_strength={normal_strength:.6g}; "
-        "normal_encoding=tangent_rgb_0_255; "
-        f"source_sha256={source_hash}"
-    )
-    additions = [
-        {
-            "id": height_id,
-            "kind": "height_map",
-            "path": height_relative,
-            "sha256": height_hash,
-            "source": {
-                "kind": "derived_from_original",
-                "capture_id": capture_id,
-                "parent_asset_ids": [parent_asset_id],
-                "method": method,
-            },
-        },
-        {
-            "id": normal_id,
-            "kind": "normal_map",
-            "path": normal_relative,
-            "sha256": normal_hash,
-            "source": {
-                "kind": "derived_from_original",
-                "capture_id": capture_id,
-                "parent_asset_ids": [parent_asset_id],
-                "method": method,
-            },
-        },
-    ]
-    manifest["assets"].extend(additions)
-
-    materials = manifest.setdefault("materials", [])
+    materials = manifest.get("materials", [])
     if not isinstance(materials, list):
         raise DerivationError("scene manifest materials must be a list")
     matching = [
@@ -248,12 +198,80 @@ def generate_surface_maps(
     ]
     if material_id is not None and len(matching) != 1:
         raise DerivationError(f"expected exactly one material {material_id!r} using {parent_asset_id!r}")
-    for material in matching:
-        material["height_map_asset_id"] = height_id
-        material["normal_map_asset_id"] = normal_id
 
-    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
-                             encoding="utf-8")
+    output_relative = output_dir or f"build/remaster-derived/{parent_asset_id}"
+    output_root = _safe_build_path(repository_root, output_relative, "derived output directory")
+    output_root.mkdir(parents=True, exist_ok=True)
+    relative_output = output_root.relative_to(repository_root).as_posix()
+    height_name = f"{parent_asset_id}.height.png"
+    normal_name = f"{parent_asset_id}.normal.png"
+    height_path = output_root / height_name
+    normal_path = output_root / normal_name
+    if height_path.resolve() == source_path.resolve() or normal_path.resolve() == source_path.resolve():
+        raise DerivationError("derived output cannot overwrite the original albedo")
+    if height_path.exists() or normal_path.exists():
+        raise DerivationError("derived output already exists; remove the stale build output before regenerating")
+
+    try:
+        with Image.open(source_path) as opened:
+            opened.load()
+            height_map, normal_map = derive_maps(opened, normal_strength)
+    except OSError as exc:
+        raise DerivationError(f"cannot decode original albedo PNG: {exc}") from exc
+
+    height_temp = output_root / f".{height_name}.tmp"
+    normal_temp = output_root / f".{normal_name}.tmp"
+    manifest_temp = manifest_path.with_name(f".{manifest_path.name}.tmp")
+    try:
+        height_map.save(height_temp, format="PNG", optimize=False)
+        normal_map.save(normal_temp, format="PNG", optimize=False)
+        height_hash = sha256_file(height_temp)
+        normal_hash = sha256_file(normal_temp)
+        base = Path(relative_output)
+        height_relative = (base / height_name).as_posix()
+        normal_relative = (base / normal_name).as_posix()
+
+        method = (
+            "original_albedo_luminance_sobel_v1; "
+            f"normal_strength={normal_strength:.6g}; "
+            "normal_encoding=tangent_rgb_0_255; "
+            f"source_sha256={source_hash}"
+        )
+        additions = [
+            {
+                "id": height_id, "kind": "height_map",
+                "path": height_relative, "sha256": height_hash,
+                "source": {
+                    "kind": "derived_from_original", "capture_id": capture_id,
+                    "parent_asset_ids": [parent_asset_id], "method": method,
+                },
+            },
+            {
+                "id": normal_id, "kind": "normal_map",
+                "path": normal_relative, "sha256": normal_hash,
+                "source": {
+                    "kind": "derived_from_original", "capture_id": capture_id,
+                    "parent_asset_ids": [parent_asset_id], "method": method,
+                },
+            },
+        ]
+        manifest["assets"].extend(additions)
+        for material in matching:
+            material["height_map_asset_id"] = height_id
+            material["normal_map_asset_id"] = normal_id
+
+        manifest_temp.write_text(
+            json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        height_temp.replace(height_path)
+        normal_temp.replace(normal_path)
+        manifest_temp.replace(manifest_path)
+    finally:
+        for temporary in (height_temp, normal_temp, manifest_temp):
+            if temporary.exists():
+                temporary.unlink()
+
     return {
         "source_asset_id": parent_asset_id,
         "source_sha256": source_hash,
