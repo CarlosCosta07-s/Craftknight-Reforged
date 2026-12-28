@@ -26,7 +26,7 @@ add_executable(CraftknightRemasterSceneBuilderTests
 target_link_libraries(CraftknightRemasterSceneBuilderTests PRIVATE CraftknightRemasterPrototype)
 add_executable(CraftknightRemasterBlockout "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/remaster_blockout_demo.cpp")
 target_link_libraries(CraftknightRemasterBlockout PRIVATE CraftknightRemasterPrototype)
-foreach(target IN ITEMS CraftknightRemasterPrototype CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightGbaSpriteCatalogTests CraftknightSurfaceShadingTests CraftknightRemasterTextureCatalogTests CraftknightRemasterTilemapTests CraftknightRemasterSceneBuilderTests CraftknightRemasterSceneBuilderTests CraftknightRemasterBlockout)
+foreach(target IN ITEMS CraftknightRemasterPrototype CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightGbaSpriteCatalogTests CraftknightSurfaceShadingTests CraftknightRemasterTextureCatalogTests CraftknightRemasterTilemapTests CraftknightRemasterSceneBuilderTests CraftknightRemasterBlockout)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
     else()
@@ -43,7 +43,7 @@ add_test(NAME CraftknightRemasterTilemapTests COMMAND CraftknightRemasterTilemap
 add_test(NAME CraftknightRemasterSceneBuilderTests COMMAND CraftknightRemasterSceneBuilderTests)
 add_custom_target(CraftknightRemasterPrototypeCheck
     COMMAND "${CMAKE_CTEST_COMMAND}" --output-on-failure
-    DEPENDS CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightGbaSpriteCatalogTests CraftknightSurfaceShadingTests CraftknightRemasterTextureCatalogTests CraftknightRemasterTilemapTests
+    DEPENDS CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightGbaSpriteCatalogTests CraftknightSurfaceShadingTests CraftknightRemasterTextureCatalogTests CraftknightRemasterTilemapTests CraftknightRemasterSceneBuilderTests
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     COMMENT "Running isolated remaster safety and software-renderer tests" VERBATIM)
 add_custom_target(CraftknightRemasterRenderBlockout
