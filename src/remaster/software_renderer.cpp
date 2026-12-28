@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <utility>
 namespace craftknight::remaster {
 namespace {
@@ -18,21 +19,38 @@ Vec3 normalize(Vec3 v) noexcept{const float n=length(v);return n>kEpsilon?mul(v,
 struct CameraBasis{Vec3 right,up,forward;float focal=0;};
 struct Projected{float x=0,y=0,depth=0,inverse_depth=0;};
 bool make_basis(const Camera& c,std::uint32_t width,std::uint32_t height,CameraBasis* b,std::string* e){
-    if(!finite(c.position)||!finite(c.target)||!finite(c.world_up)||!std::isfinite(c.vertical_fov_degrees)||
-       c.vertical_fov_degrees<=1||c.vertical_fov_degrees>=175||!std::isfinite(c.near_plane)||c.near_plane<=0){
-        if(e)*e="camera contains invalid values";return false;}
+    if(!finite(c.position)||!finite(c.target)||!finite(c.world_up)||!std::isfinite(c.near_plane)||c.near_plane<=0.0f){
+        if(e)*e="camera contains invalid values";
+        return false;
+    }
     const Vec3 f=normalize(sub(c.target,c.position)),r=normalize(cross(f,c.world_up)),u=normalize(cross(r,f));
     if(length(f)<0.99f||length(r)<0.99f||length(u)<0.99f){if(e)*e="camera basis is degenerate";return false;}
     b->right=r;b->up=u;b->forward=f;
-    b->focal=0.5f*static_cast<float>(height)/std::tan(c.vertical_fov_degrees*kPi/360.0f);
+    if(c.projection==CameraProjection::Perspective){
+        if(!std::isfinite(c.vertical_fov_degrees)||c.vertical_fov_degrees<=1.0f||c.vertical_fov_degrees>=175.0f){
+            if(e)*e="perspective camera field of view is invalid";return false;
+        }
+        b->focal=0.5f*static_cast<float>(height)/std::tan(c.vertical_fov_degrees*kPi/360.0f);
+    }else{
+        if(!std::isfinite(c.orthographic_height)||c.orthographic_height<=0.001f){
+            if(e)*e="orthographic camera height must be positive";return false;
+        }
+        b->pixels_per_unit=static_cast<float>(height)/c.orthographic_height;
+    }
     (void)width;return true;
 }
 bool project(const Camera& c,const CameraBasis& b,std::uint32_t w,std::uint32_t h,Vec3 p,Projected* out) noexcept{
     if(!finite(p))return false;
     const Vec3 d=sub(p,c.position);const float z=dot(d,b.forward);
     if(!std::isfinite(z)||z<=c.near_plane)return false;
-    out->x=static_cast<float>(w)*0.5f+dot(d,b.right)*b.focal/z;
-    out->y=static_cast<float>(h)*0.5f-dot(d,b.up)*b.focal/z;
+    const float vx=dot(d,b.right),vy=dot(d,b.up);
+    if(c.projection==CameraProjection::Perspective){
+        out->x=static_cast<float>(w)*0.5f+vx*b.focal/z;
+        out->y=static_cast<float>(h)*0.5f-vy*b.focal/z;
+    }else{
+        out->x=static_cast<float>(w)*0.5f+vx*b.pixels_per_unit;
+        out->y=static_cast<float>(h)*0.5f-vy*b.pixels_per_unit;
+    }
     out->depth=z;out->inverse_depth=1.0f/z;
     return std::isfinite(out->x)&&std::isfinite(out->y);
 }
@@ -72,10 +90,15 @@ bool draw_triangle(const Camera& c,const CameraBasis& basis,std::uint32_t w,std:
         const float wb=edge(d.x,d.y,a.x,a.y,px,py)*sign;
         const float wc=edge(a.x,a.y,b.x,b.y,px,py)*sign;
         if(wa<-kEpsilon||wb<-kEpsilon||wc<-kEpsilon)continue;
-        const float iz=(wa*a.inverse_depth+wb*b.inverse_depth+wc*d.inverse_depth)/absarea;
+        float z=0.0f;
+        if(c.projection==CameraProjection::Perspective){
+            const float iz=(wa*a.inverse_depth+wb*b.inverse_depth+wc*d.inverse_depth)/absarea;
+            if(iz<=kEpsilon)continue;
+            z=1.0f/iz;
+        }else z=(wa*a.depth+wb*b.depth+wc*d.depth)/absarea;
         const std::size_t i=static_cast<std::size_t>(y)*w+static_cast<std::size_t>(x);
-        if(iz<=(*zbuf)[i]+1.0e-7f)continue;
-        (*zbuf)[i]=iz;im->pixels[i]=color;drawn=true;
+        if(z>=(*zbuf)[i]-1.0e-7f)continue;
+        (*zbuf)[i]=z;im->pixels[i]=color;drawn=true;
     }return drawn;
 }
 }
@@ -95,7 +118,7 @@ bool SoftwareRenderer::render(const Scene& s,std::uint32_t w,std::uint32_t h,Ima
     if(!finite(s.light.direction)||!std::isfinite(s.light.ambient)||!std::isfinite(s.light.diffuse)||s.light.ambient<0||s.light.diffuse<0){
         if(error)*error="directional light contains invalid values";return false;}
     Image frame;frame.width=w;frame.height=h;frame.pixels.assign(static_cast<std::size_t>(w)*h,s.clear_color);
-    std::vector<float> zbuf(frame.pixels.size(),0);RenderStats local;
+    std::vector<float> zbuf(frame.pixels.size(),std::numeric_limits<float>::infinity());RenderStats local;
     for(const Mesh& mesh:s.meshes)for(const Triangle& t:mesh.triangles){
         ++local.triangles_submitted;
         if(t.a>=mesh.vertices.size()||t.b>=mesh.vertices.size()||t.c>=mesh.vertices.size()){
@@ -117,8 +140,8 @@ bool SoftwareRenderer::render(const Scene& s,std::uint32_t w,std::uint32_t h,Ima
             for(int x=xl;x<xr;++x){const int sx=(x-left)/scale;
                 const Rgba8 src=sp.pixels[static_cast<std::size_t>(sy)*sp.width+static_cast<std::size_t>(sx)];
                 if(!src.a)continue;const std::size_t i=static_cast<std::size_t>(y)*w+static_cast<std::size_t>(x);
-                if(foot.inverse_depth<=zbuf[i]+1.0e-7f)continue;
-                blend_pixel(&frame.pixels[i],src);zbuf[i]=foot.inverse_depth;visible=true;++local.sprite_texels_drawn;
+                if(foot.depth>=zbuf[i]-1.0e-7f)continue;
+                blend_pixel(&frame.pixels[i],src);zbuf[i]=foot.depth;visible=true;++local.sprite_texels_drawn;
             }}
         if(visible)++local.sprites_drawn;
     }
