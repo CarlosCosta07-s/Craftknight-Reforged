@@ -78,9 +78,9 @@ int main(int argc,char** argv){
     // Original exploration is top-down with the map axes kept cardinal.
     configure_original_camera(scene.camera,CameraProfile::OriginalOverworldTopDown,
                               {0.0f,0.0f,0.0f},15.5f);
-    scene.light.direction={-0.45f,-0.55f,1.0f};
-    scene.light.ambient=0.48f;
-    scene.light.diffuse=0.62f;
+    scene.lighting.directional.direction={-0.45f,-0.55f,1.0f};
+    scene.lighting.directional.ambient=0.48f;
+    scene.lighting.directional.diffuse=0.62f;
     scene.clear_color={117,169,191,255};
     Mesh town;
     for(int y=-5;y<8;++y)for(int x=-9;x<9;++x){
