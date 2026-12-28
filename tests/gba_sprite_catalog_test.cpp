@@ -76,9 +76,10 @@ int main(){
         check(std::abs(placed.world_width-0.1f)<0.0001f&&
               std::abs(placed.world_height-0.1f)<0.0001f,
               "converts source texel dimensions with one non-stretching world scale");
-        check(mapping.world_per_screen_y.y!=-
-              mapping.world_units_per_texture_texel,
-              "allows camera foreshortening without changing square source sprite texels");
+        check(std::abs(mapping.world_per_screen_y.y)>
+                  mapping.world_units_per_texture_texel*1.5f&&
+              std::abs(placed.world_width-placed.world_height)<0.0001f,
+              "allows camera foreshortening while keeping source sprite pixels square");
         check(placed.flip_x&&placed.flip_y,"transfers OAM flips to the billboard UV mapping");
         check(placed.oam_index==5&&placed.priority==1,
               "transfers OAM identity and GBA priority to the render compositor");
