@@ -9,7 +9,10 @@ on:
       - "docs/HD_REMASTER.md"
       - "mods/preloaded/packages/craftknight.display-enhancements/**"
       - "patches/**"
+      - "src/widescreen.cpp"
+      - "src/widescreen_validation.h"
       - "tests/original_presentation_contract.cpp"
+      - "tests/widescreen_validation_test.cpp"
       - "tools/test_original_presentation.sh"
   pull_request:
     branches: [main]
