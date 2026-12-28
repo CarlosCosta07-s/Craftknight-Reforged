@@ -83,6 +83,10 @@ class PackRemasterTexturesTests(unittest.TestCase):
                         "capture_id": "town_capture",
                         "oam_indices": [3],
                         "tile_numbers": [12],
+                        "screen_x": 7,
+                        "screen_y": -3,
+                        "width": 8,
+                        "height": 8,
                         "color_depth": "8bpp",
                         "palette_bank": None,
                         "priority": 1,
@@ -120,15 +124,16 @@ class PackRemasterTexturesTests(unittest.TestCase):
         packed_path = self.root / result["path"]
         packed = packed_path.read_bytes()
         magic, version, count = struct.unpack_from("<8sHH", packed, 0)
-        self.assertEqual((magic, version, count), (b"SNRTX001", 1, 2))
+        self.assertEqual((magic, version, count), (b"SNRTX001", 2, 2))
         self.assertEqual(packed[12:32], bytes.fromhex(ROM_SHA1))
         self.assertEqual(result["environment_albedo_count"], 1)
         self.assertEqual(result["sprite_texture_count"], 1)
 
-        record_format = "<HBBHHBBBBHI"
+        record_format = "<HBBhhHHBBBBHI"
         fields = struct.unpack_from(record_format, packed, 32)
-        id_length, kind, source_index, width, height = fields[:5]
-        color_depth, palette_bank, priority, flags, tile_count, pixel_bytes = fields[5:]
+        id_length, kind, source_index, screen_x, screen_y, width, height = fields[:7]
+        color_depth, palette_bank, priority, flags, tile_count, pixel_bytes = fields[7:]
+        self.assertEqual((screen_x, screen_y), (0, 0))
         self.assertEqual(
             (kind, source_index, width, height, color_depth, palette_bank,
              priority, flags, tile_count, pixel_bytes),
@@ -187,7 +192,7 @@ class PackRemasterTexturesTests(unittest.TestCase):
         )
         packed = (self.root / result["path"]).read_bytes()
         magic, version, count = struct.unpack_from("<8sHH", packed, 0)
-        self.assertEqual((magic, version, count), (b"SNRTX001", 1, 3))
+        self.assertEqual((magic, version, count), (b"SNRTX001", 2, 3))
         self.assertEqual(result["environment_albedo_count"], 1)
         self.assertEqual(result["sprite_texture_count"], 1)
         self.assertEqual(result["background_tile_count"], 1)
@@ -206,12 +211,12 @@ class PackRemasterTexturesTests(unittest.TestCase):
                          (4, 2, 1, 2))
 
         offset = 32
-        record_format = "<HBBHHBBBBHI"
+        record_format = "<HBBhhHHBBBBHI"
         found = None
         for _ in range(count):
             fields = struct.unpack_from(record_format, packed, offset)
-            id_length, kind, source_index, width, height = fields[:5]
-            depth, bank, priority, flags, tile_count, pixel_bytes = fields[5:]
+            id_length, kind, source_index, screen_x, screen_y, width, height = fields[:7]
+            depth, bank, priority, flags, tile_count, pixel_bytes = fields[7:]
             offset += struct.calcsize(record_format)
             asset_id = packed[offset:offset + id_length].decode("ascii")
             offset += id_length
