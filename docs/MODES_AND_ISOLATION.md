@@ -93,9 +93,12 @@ The existing `src/` game hooks and GBA runtime path remain the stable foundation
 ## Current implementation status
 
 Original Mode remains the stable implemented mode and is not linked to the
-experimental renderer. The C++ safety contract and a standalone CPU reference
-renderer now exist, with separate test suites and a synthetic blockout demo.
-The renderer is not yet connected to the game window, does not reconstruct a
-real game area, and is not yet accelerated by the host GPU. There is no player
+experimental renderer. The C++ safety contract and standalone CPU reference renderer now exist, with
+separate test suites and a synthetic blockout demo. A local-capture bridge can
+export/import regular GBA OBJ textures as world-space billboard instances when
+a scene-specific screen-to-world calibration is supplied. It does not infer
+that calibration, assemble animation sets, or reconstruct the real map. The
+renderer is not yet connected to the game window and is not yet accelerated by
+the host GPU. There is no player
 mode selector yet. Keep the selector hidden until a real scene can be rendered
 and the runtime fallback can be validated end-to-end.
