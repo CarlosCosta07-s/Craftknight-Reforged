@@ -41,6 +41,70 @@ class GbaCaptureRendererTests(unittest.TestCase):
         self.assertEqual(image.getpixel((0, 0)), (255, 0, 0, 255))
         self.assertEqual(image.getpixel((1, 0)), (0, 255, 0, 255))
 
+    def test_export_bg_tile_textures_and_full_hardware_tilemap(self):
+        vram = bytearray(96 * 1024)
+        palette = bytearray(make_palette())
+        set16(palette, 2 * (2 * 16 + 1), 0x7C00)  # BG palette bank 2, index 1: blue.
+        io = bytearray(0x400)
+        set16(io, 0, 1 << 8)  # Display mode 0, BG0 enabled.
+        set16(io, 0x08, 1 << 8)  # BG0 screen base 1, char base 0, 4bpp.
+        set16(vram, 0x800, 1 | (1 << 10) | (2 << 12))  # Tile 1, H-flip, palette 2.
+        vram[32:64] = bytes([0x11] * 32)
+
+        with tempfile.TemporaryDirectory() as temp:
+            tile_dir = Path(temp) / "bg0-tiles"
+            image, info = render_text_bg(
+                bytes(vram), bytes(palette), bytes(io), 0,
+                tile_texture_dir=tile_dir,
+            )
+            self.assertEqual(image.getpixel((0, 0)), (0, 0, 255, 255))
+            self.assertEqual(info["tile_numbers"], [1])
+            self.assertEqual(info["tilemap"]["width_tiles"], 32)
+            self.assertEqual(info["tilemap"]["height_tiles"], 32)
+            self.assertEqual(len(info["tilemap"]["cells"]), 32 * 32)
+            first_cell = info["tilemap"]["cells"][0]
+            self.assertEqual(first_cell["tile_number"], 1)
+            self.assertEqual(first_cell["palette_bank"], 2)
+            self.assertTrue(first_cell["hflip"])
+            self.assertFalse(first_cell["vflip"])
+            self.assertEqual(first_cell["asset_id"], "bg0_tile_0001_pal_02")
+            self.assertIsNone(info["tilemap"]["cells"][1]["asset_id"])
+
+            self.assertEqual(len(info["tile_textures"]), 1)
+            texture_record = info["tile_textures"][0]
+            self.assertEqual(texture_record["tile_number"], 1)
+            self.assertEqual(texture_record["palette_bank"], 2)
+            texture_path = tile_dir / "bg0-tile-0001-palette-02.png"
+            self.assertTrue(texture_path.is_file())
+            with Image.open(texture_path) as tile:
+                self.assertEqual(tile.mode, "RGBA")
+                self.assertEqual(tile.size, (8, 8))
+                self.assertEqual(tile.getpixel((0, 0)), (0, 0, 255, 255))
+
+    def test_export_8bpp_bg_tile_uses_global_palette_marker(self):
+        vram = bytearray(96 * 1024)
+        palette = bytearray(make_palette())
+        set16(palette, 2 * 3, 0x03E0)  # BG palette index 3: green.
+        io = bytearray(0x400)
+        set16(io, 0, 1 << 8)
+        set16(io, 0x08, (1 << 8) | (1 << 7))  # Screen base 1, 8bpp.
+        set16(vram, 0x800, 1)
+        vram[64:128] = bytes([3] * 64)
+
+        with tempfile.TemporaryDirectory() as temp:
+            tile_dir = Path(temp) / "bg0-tiles"
+            _, info = render_text_bg(
+                bytes(vram), bytes(palette), bytes(io), 0,
+                tile_texture_dir=tile_dir,
+            )
+            self.assertEqual(len(info["tile_textures"]), 1)
+            record = info["tile_textures"][0]
+            self.assertEqual(record["color_depth"], "8bpp")
+            self.assertEqual(record["palette_bank"], 255)
+            path = tile_dir / "bg0-tile-0001-palette-255.png"
+            with Image.open(path) as tile:
+                self.assertEqual(tile.getpixel((0, 0)), (0, 255, 0, 255))
+
     def test_render_disabled_bg_is_transparent(self):
         vram = bytes(96 * 1024)
         io = bytes(0x400)
