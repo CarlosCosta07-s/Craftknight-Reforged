@@ -200,9 +200,9 @@ cannot be verified, omit it or leave the scene in Original Mode.
 - A source-provenance manifest validator now rejects external source kinds,
   remote URLs, assets outside build/, untraceable derived maps, and geometry
   that is not declared as reconstructed from original captures.
-- Not yet implemented: the surface shader is not connected to mesh rasterization;
-  no asset-layer importer, normal-map authoring tool, G-buffer, GPU deferred
-  renderer, volumetric light, or live game-window integration exists yet.
+- Not yet implemented: the G-buffer/GPU deferred renderer, scene/asset-layer
+  importer, geometry reconstruction from a live map, normal-map authoring UI,
+  volumetric lighting, dynamic shadows and live game-window integration.
 - Original Mode remains isolated and must not depend on any of these modules.
 
 ## Mandatory asset provenance gate
