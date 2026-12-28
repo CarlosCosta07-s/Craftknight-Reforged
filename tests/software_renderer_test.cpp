@@ -29,7 +29,7 @@ std::size_t count_color(const Image& image,Rgba8 color){
 }
 Mesh wall(){
     Mesh mesh;
-    mesh.vertices={{{-5,-1,0}},{{5,-1,0}},{{5,-1,4}},{{-5,-1,4}}};
+    mesh.vertices={{{-5,-1,0}},{{5,-1,0}},{{5,-1,20}},{{-5,-1,20}}};
     mesh.triangles={{0,1,2,{160,160,160,255}},{0,2,3,{160,160,160,255}}};
     return mesh;
 }
@@ -46,10 +46,15 @@ int main(){
     scene.sprites.push_back(four_color_sprite());
     check(renderer.render(scene,320,240,&image,&stats,&error),"renders textured sprite scene");
     check(stats.sprites_submitted==1&&stats.sprites_drawn==1,"world-space sprite is visible");
-    check(count_color(image,{255,0,0,255})>0,"nearest sampler keeps the red texture texel exact");
-    check(count_color(image,{0,255,0,255})>0,"nearest sampler keeps the green texture texel exact");
-    check(count_color(image,{0,0,255,255})>0&&count_color(image,{255,255,255,255})>0,
-          "all four source texture colors are preserved");
+    check(image.pixel(151,99)!=nullptr&&image.pixel(151,99)->r==255&&image.pixel(151,99)->g==0,
+          "top-left screen sample uses the exact top-left texture texel");
+    check(image.pixel(165,99)!=nullptr&&image.pixel(165,99)->g==255&&image.pixel(165,99)->r==0,
+          "top-right screen sample uses the exact top-right texture texel");
+    check(image.pixel(151,115)!=nullptr&&image.pixel(151,115)->b==255,
+          "bottom-left screen sample uses the exact bottom-left texture texel");
+    check(image.pixel(165,115)!=nullptr&&image.pixel(165,115)->r==255&&
+          image.pixel(165,115)->g==255&&image.pixel(165,115)->b==255,
+          "bottom-right screen sample uses the exact bottom-right texture texel");
     check(stats.sprite_fragments_drawn>0,"textured sprite rasterizes fragments");
 
     Scene flipped;
@@ -58,8 +63,10 @@ int main(){
     flip_sprite.flip_x=true;
     flipped.sprites.push_back(flip_sprite);
     check(renderer.render(flipped,320,240,&image,&stats,&error),"renders horizontally flipped texture");
-    check(count_color(image,{0,255,0,255})>0&&count_color(image,{255,0,0,255})>0,
-          "horizontal flip preserves original texel colors");
+    check(image.pixel(151,99)!=nullptr&&image.pixel(151,99)->g==255,
+          "horizontal flip maps the top-right texel to the top-left screen side");
+    check(image.pixel(165,99)!=nullptr&&image.pixel(165,99)->r==255,
+          "horizontal flip maps the top-left texel to the top-right screen side");
 
     Scene occlusion;
     configure_original_camera(occlusion.camera,CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
