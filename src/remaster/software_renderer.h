@@ -58,6 +58,7 @@ struct PixelSprite {
     Vec3 foot_position{};
     float world_width=0.75f;
     float world_height=1.25f;
+    std::uint8_t priority=0;  // GBA OBJ priority: lower values render in front.
     bool flip_x=false;
     bool flip_y=false;
 };
