@@ -53,7 +53,7 @@ class CompareRemasterPreviewTests(unittest.TestCase):
             self.assertEqual(image.getpixel((1, 33)), (255, 0, 0))
             self.assertEqual(image.getpixel((2, 32)), (0, 255, 0))
             self.assertEqual(image.getpixel((0, 34)), (0, 0, 255))
-            self.assertEqual(image.getpixel((6, 32)), (12, 34, 56))
+            self.assertEqual(image.getpixel((8, 32)), (12, 34, 56))
 
     def test_rejects_aspect_ratio_mismatch_instead_of_stretching(self) -> None:
         Image.new("RGB", (3, 2), (1, 2, 3)).save(self.reference, format="PNG")
