@@ -14,11 +14,30 @@ This prototype belongs exclusively to Experimental Remaster Mode. Original Mode 
 4. Capture the live graphics state with:
 
 ```sh
-python tools/capture_gba_ui_state.py --label remaster-town-overworld --include-ewram
-python tools/render_gba_ui_capture.py build/ui-captures/remaster-town-overworld.json
+python tools/capture_gba_ui_state.py --label remaster-town-player-idle --include-ewram
+python tools/render_gba_ui_capture.py build/ui-captures/remaster-town-player-idle.json --export-obj-catalog
 ```
 
-5. Keep the screenshot, VRAM, palettes, OAM, IO registers, EWRAM capture, decoded candidates, and derived previews in ignored `build/` directories. Never commit the ROM or extracted copyrighted art.
+5. Keep the screenshot, VRAM, palettes, OAM, IO registers, EWRAM capture, decoded candidates, `.objtex` catalog, and derived previews in ignored `build/` directories. Never commit the ROM or extracted copyrighted art.
+
+
+## Sprite texture bridge
+
+The capture renderer can export regular OBJ textures in `SNOBJTX1` format.
+The remaster C++ bridge loads the catalog and preserves the original source
+texture, OAM screen position, dimensions, priority, palette depth and flip
+flags. Use the explicit `ScreenWorldMapping` to translate the captured
+screen-space foot anchor into the scene's world-space ground plane.
+
+Calibrate this mapping against the live original scene, its scroll/camera
+offset, and known tile-grid positions. Do not assume that OAM X/Y are map
+coordinates. The mapping is a per-scene/per-camera calibration.
+
+The initial catalog exports only normal regular OBJ. Semi-transparent OBJ
+require correct GBA blend settings; affine OBJ require their matrix transform.
+Both remain excluded instead of being approximated incorrectly. One capture is
+one animation instant: take successive captures of the player/NPC animation
+and associate the decoded textures with the matching OAM/tile/palette identity.
 
 ## Evidence required before modeling
 
@@ -28,7 +47,7 @@ The scene is not ready for 3D reconstruction until these are recorded:
 - Map dimensions, tile size, origin, and world-to-screen coordinate convention.
 - Ground tilemap and layer ordering.
 - Building, wall, roof, prop, and vegetation asset IDs with their palettes.
-- Player and NPC sprite frame, palette, flip, foot-anchor, and screen position.
+- Player and NPC sprite frame, palette, OAM index, tile number, color depth, flip flags, foot-anchor, and screen position.
 - Foreground occlusion rules for buildings, trees, counters, and other objects.
 - Walkable bounds and collision/interaction positions for alignment only; these must remain owned by the original game.
 - Camera limits and all safe content beyond the native 4:3 viewport.
