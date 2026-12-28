@@ -50,3 +50,40 @@ add_custom_target(CraftknightAssetToolTests
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     COMMENT "Running Craftknight asset audit and capture unit tests"
     VERBATIM)
+
+
+# Isolated presentation contract for the experimental 2.5D remaster.
+# OFF by default: the stable game target never compiles or links this module.
+option(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_CONTRACT
+    "Build the isolated experimental remaster presentation contract and tests"
+    OFF)
+
+if(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_CONTRACT)
+    add_library(CraftknightRemasterContract STATIC
+        src/remaster/remaster_contract.cpp)
+    target_include_directories(CraftknightRemasterContract
+        PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/remaster")
+    target_compile_features(CraftknightRemasterContract PUBLIC cxx_std_20)
+
+    add_executable(CraftknightRemasterContractTests
+        tests/remaster_contract_test.cpp)
+    target_link_libraries(CraftknightRemasterContractTests
+        PRIVATE CraftknightRemasterContract)
+    target_compile_features(CraftknightRemasterContractTests PRIVATE cxx_std_20)
+
+    if(MSVC)
+        target_compile_options(CraftknightRemasterContract PRIVATE /W4)
+        target_compile_options(CraftknightRemasterContractTests PRIVATE /W4)
+    else()
+        target_compile_options(CraftknightRemasterContract PRIVATE
+            -Wall -Wextra -Wpedantic)
+        target_compile_options(CraftknightRemasterContractTests PRIVATE
+            -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_custom_target(CraftknightRemasterContractCheck
+        COMMAND $<TARGET_FILE:CraftknightRemasterContractTests>
+        DEPENDS CraftknightRemasterContractTests
+        COMMENT "Checking experimental remaster fallback and scene-validation rules"
+        VERBATIM)
+endif()
