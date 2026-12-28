@@ -34,7 +34,21 @@ O pacote não redesenha os recursos do GBA nem inventa detalhes que não existem
 na arte original. A ROM, lógica, colisões e salvamentos permanecem inalterados.
 
 Veja **[docs/HD_REMASTER.md](docs/HD_REMASTER.md)** para os critérios e limites
-da remasterização.
+da apresentação pixel-perfect.
+
+## Remaster gráfico 2.5D
+
+A direção visual agora é um remaster de PC: **cenários reconstruídos em 3D HD,
+personagens e elementos que funcionam melhor em pixel art preservados como
+sprites nítidos, câmera widescreen, iluminação e sombras em tempo real e menus
+integrados à identidade de Summon Night**.
+
+As referências enviadas orientam a tecnologia e a composição, não os assets ou
+a identidade de outro jogo. A reconstrução deve respeitar os mapas, colisões,
+posições de interação, eventos e salvamentos originais. Consulte
+**[docs/GRAPHICS_REMASTER.md](docs/GRAPHICS_REMASTER.md)** para a arquitetura,
+o fluxo de assets e a primeira fatia vertical.
+
 
 ### Modernização de menus
 
