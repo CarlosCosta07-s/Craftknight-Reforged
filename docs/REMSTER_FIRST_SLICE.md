@@ -46,6 +46,10 @@ A candidate compressed block is not an approved asset until it is correlated wit
 - No 16:9 expansion is permitted until all exposed map bounds and spawned objects are verified.
 - Missing scene data makes the renderer return to the original framebuffer.
 
+## GPU backend prerequisite
+
+Before building the town scene, validate an experimental-only GPU probe: context creation, isolated color/depth targets, one depth-tested mesh, one nearest-neighbor sprite quad, composition back to the host, and full teardown. Existing engine GPU code is an SDL/OpenGL compositor for GBA draw jobs, not a complete 3D scene renderer. Consult [RENDER_BACKEND_RESEARCH.md](RENDER_BACKEND_RESEARCH.md). The probe must fail safely to Original Mode if the needed context or render targets are unavailable.
+
 ## What the current code provides
 
 `src/remaster/remaster_contract.*` is a pure C++ presentation gate. It chooses between the existing original framebuffer and a future experimental scene renderer. The gate defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check.
