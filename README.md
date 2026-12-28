@@ -47,6 +47,15 @@ O modo experimental não substitui nem modifica o modo original. Inicialmente, o
 
 O seletor só será disponibilizado quando o remaster tiver um renderer funcional e testes de isolamento. Consulte **[docs/MODES_AND_ISOLATION.md](docs/MODES_AND_ISOLATION.md)** e **[docs/GRAPHICS_REMASTER.md](docs/GRAPHICS_REMASTER.md)** para as regras de separação e a direção gráfica.
 
+**Regra obrigatória de arte:** todo elemento visual do remaster — sprites,
+cenários, texturas, fontes, ícones, interface, padrões e decoração — deve vir
+exclusivamente de Summon Night: Swordcraft Story 2. Não serão usados assets de
+Eastward, de outros jogos, de bancos externos, modelos baixados, pacotes de
+textura ou arte substituta gerada por IA. Eastward é referência apenas para
+técnicas. Geometria nova reconstrói formas confirmadas nas capturas/mapas do
+jogo; bump maps e máscaras são derivados de texturas originais identificadas.
+O validador de procedência abaixo é obrigatório para cada cena.
+
 A base experimental evolui para um pipeline 3D com perspectiva 2D,
 inspirado nas técnicas de produção descritas pela equipe de Eastward:
 assets de cenário separados em camadas naturais, geometria própria, albedo em
@@ -65,7 +74,7 @@ ser carregada:
 
 ```sh
 python tools/validate_remaster_asset_manifest.py build/remaster-scenes/town/manifest.json
-python -m unittest tests.test_validate_remaster_asset_manifest -v
+python -m unittest discover -s tests -p 'test_validate_remaster_asset_manifest.py' -v
 ```
 
 O manifesto exige capturas originais, hashes, texturas derivadas com seus pais
