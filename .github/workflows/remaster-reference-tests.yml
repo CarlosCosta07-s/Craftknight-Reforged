@@ -1,0 +1,48 @@
+name: Experimental Remaster Reference Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/remaster/**"
+      - "tests/**"
+      - "tools/**"
+      - "requirements-asset-audit.txt"
+      - "CMakeLists.txt"
+      - ".github/workflows/remaster-reference-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/remaster/**"
+      - "tests/**"
+      - "tools/**"
+      - "requirements-asset-audit.txt"
+      - "CMakeLists.txt"
+      - ".github/workflows/remaster-reference-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  python-asset-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install local asset-tool test dependency
+        run: python -m pip install -r requirements-asset-audit.txt
+      - name: Run Python asset and provenance tests
+        run: python -m unittest discover -s tests -v
+
+  cpp-remaster-reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure isolated C++ reference renderer
+        run: cmake -S src/remaster -B build/remaster-ci -DCMAKE_BUILD_TYPE=Release
+      - name: Build renderer and test executables
+        run: cmake --build build/remaster-ci --parallel 2
+      - name: Run C++ reference tests
+        run: ctest --test-dir build/remaster-ci --output-on-failure
