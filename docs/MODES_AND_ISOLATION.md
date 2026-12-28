@@ -93,15 +93,18 @@ The existing `src/` game hooks and GBA runtime path remain the stable foundation
 ## Current implementation status
 
 Original Mode remains the stable implemented mode and is not linked to the
-experimental renderer. The C++ safety contract and standalone CPU reference renderer now exist, with
-separate test suites and a synthetic blockout demo. The surface-shading module
-is integrated into the CPU mesh rasterizer: mesh UVs and tangent frames drive
-per-fragment albedo/normal sampling, directional and local lights, emission
-and distance fog. This is still not the GPU renderer or a game-window integration. A local-capture bridge can
-export/import regular GBA OBJ textures as world-space billboard instances when
-a scene-specific screen-to-world calibration is supplied. It does not infer
-that calibration, assemble animation sets, or reconstruct the real map. The
-renderer is not yet connected to the game window and is not yet accelerated by
-the host GPU. There is no player
-mode selector yet. Keep the selector hidden until a real scene can be rendered
-and the runtime fallback can be validated end-to-end.
+experimental renderer. The separate C++ CPU reference now includes the
+presentation contract, mesh/sprite renderer, surface shading, validated BG/
+OBJ texture and tilemap catalogs, flat tilemap mesh generation, and calibrated
+scene assembly. A unified depth/composition buffer keeps true 3D camera depth
+primary and applies GBA BG/OBJ priorities only at equal depth. All remaster
+transforms are explicit inputs; the tools do not guess screen-to-world scale
+or terrain height.
+
+The isolated pipeline passed seven CTest suites and 68 Python tests on commit
+`44900f2`. This does not make the remaster a running in-game mode: there is
+still no GPU/deferred backend, game-window/runtime integration, live scene
+snapshot bridge, complete 3D room reconstruction, or fallback validation
+inside the actual game. The player mode selector must remain hidden until those
+integration gates pass. Original Mode remains the default and must not depend
+on generated remaster assets.
