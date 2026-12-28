@@ -1,0 +1,38 @@
+name: Original Mode Graphics Stability
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".gitmodules"
+      - ".github/workflows/original-presentation-tests.yml"
+      - "docs/HD_REMASTER.md"
+      - "mods/preloaded/packages/craftknight.display-enhancements/**"
+      - "patches/**"
+      - "tests/original_presentation_contract.cpp"
+      - "tools/test_original_presentation.sh"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".gitmodules"
+      - ".github/workflows/original-presentation-tests.yml"
+      - "docs/HD_REMASTER.md"
+      - "mods/preloaded/packages/craftknight.display-enhancements/**"
+      - "patches/**"
+      - "tests/original_presentation_contract.cpp"
+      - "tools/test_original_presentation.sh"
+
+permissions:
+  contents: read
+
+jobs:
+  original-mode-presentation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL2 development files
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libsdl2-dev
+      - name: Check Original Mode presentation defaults and pixels
+        run: bash tools/test_original_presentation.sh
