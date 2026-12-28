@@ -24,7 +24,9 @@ TILEMAP_MAGIC = b"SNTMAP01"
 TILEMAP_VERSION = 1
 MAX_TILEMAPS = 4
 MAX_TILEMAP_CELLS = 4096
-MAX_ASSETS = 132  # Four BG layers plus up to 128 regular OBJ entries.
+# Four BG albedo layers + 128 OBJ slots + one unique tile per cell in four
+# 64x64 hardware BG maps. The binary field is uint16, with 0xffff reserved.
+MAX_ASSETS = 4 + 128 + 4 * MAX_TILEMAP_CELLS
 MAX_ID_BYTES = 64
 MAX_SOURCE_TILES = 1024
 MAX_TEXTURE_PIXELS = 512 * 512
