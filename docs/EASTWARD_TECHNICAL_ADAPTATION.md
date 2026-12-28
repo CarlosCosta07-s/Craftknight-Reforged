@@ -208,12 +208,15 @@ cannot be verified, omit it or leave the scene in Original Mode.
 - Added: a C++ tilemap reader and flat grid-mesh builder, plus a scene builder
   that assembles calibrated BG meshes and captured OAM sprites into one CPU
   `Scene`. World transforms remain explicit scene inputs.
+- Added: an offline `CraftknightRemasterScenePreview` executable and strict
+  key/value calibration parser. It loads the two source-pinned catalogs and
+  writes a local PPM without SDL or game-runtime integration.
 - Added: unified depth/composition testing. Camera-space 3D depth wins first;
   at equal depth the compositor follows GBA BG/OBJ priority, OBJ-over-BG tie,
   and OAM/BG index ordering.
-- The isolated implementation passed seven CTest suites and 68 Python tests
-  on commit `44900f2`. This does not prove in-game integration or full-area
-  reconstruction.
+- The isolated implementation passed eight CTest suites and 68 Python
+  tests on commit `30d6ed3`. This validates the preview-config parser and
+  executable build, not an actual captured-area render or game integration.
 - Synthetic blockout colors and debug sprites are test scaffolding only; they
   are not approved remaster art and must never appear in a representative
   remaster screenshot or release.
