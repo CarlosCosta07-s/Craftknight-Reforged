@@ -94,23 +94,29 @@ python tools/render_gba_tile_atlas.py --index build/asset-audit/index.json --blo
 
 O CMake oferece os alvos opcionais `CraftknightAssetAudit`,
 `CraftknightAssetPreview` e `CraftknightAssetToolTests`; nenhum roda na
-compilação normal.
+compilação normal. O subprojeto experimental também tem o teste
+`CraftknightGbaSpriteCatalogTests`, executado junto do alvo
+`CraftknightRemasterPrototypeCheck`.
 
 Para mapear uma tela real, inicie o jogo com o servidor TCP de diagnóstico
 habilitado (`debug.ini`, padrão `127.0.0.1:19842`), abra o menu que deseja
 documentar e capture seu estado:
 
 ```sh
-python tools/capture_gba_ui_state.py --label inventory
-python tools/capture_gba_ui_state.py --label forge --include-ewram
-python tools/render_gba_ui_capture.py build/ui-captures/inventory.json
+python tools/capture_gba_ui_state.py --label town-player-idle
+python tools/render_gba_ui_capture.py build/ui-captures/town-player-idle.json --export-obj-catalog
 ```
 
 A ferramenta salva screenshot, VRAM, paletas, OAM e registradores de vídeo em
-`build/ui-captures/`. O renderer produz imagens separadas dos fundos de texto
-e dos sprites não afins, usando a paleta original capturada. A composição
-completa ainda requer os casos afins, janelas, mistura e prioridade exata.
-Capture cada tela e seus estados de seleção; não envie esses arquivos ao
+`build/ui-captures/`. Com `--export-obj-catalog`, também grava um catálogo
+`.objtex` com texturas RGBA individuais de sprites OBJ regulares e os metadados
+OAM (posição de tela, dimensões, prioridade, tile, profundidade de cor e flips).
+O importador C++ em `src/remaster/gba_sprite_catalog.*` lê esse catálogo e
+converte a âncora de tela em posição 3D somente quando recebe uma transformação
+tela→mundo calibrada para a cena. O catálogo contém um instante de animação;
+capture vários estados para reconstruir os frames. OBJ semitransparentes e
+afins ficam de fora até termos seus pipelines de mistura/transformação.
+Todos os arquivos derivados da ROM permanecem em `build/`; não os envie ao
 repositório.
 
 ### O que ainda não foi ativado
