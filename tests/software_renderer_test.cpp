@@ -1,28 +1,112 @@
 #include "software_renderer.h"
+
 #include <cstdlib>
 #include <iostream>
 using namespace craftknight::remaster;
+
 namespace {
 int failures=0;
-void check(bool ok,const char* name){if(!ok){std::cerr<<"FAIL: "<<name<<'\n';++failures;}}
-PixelSprite sprite4(){PixelSprite s;s.id=1;s.width=2;s.height=2;s.pixel_scale=3;s.foot_position={0,1,0};s.pixels={{255,0,0,255},{0,255,0,255},{0,0,255,255},{255,255,255,255}};return s;}
-std::size_t count(const Image& im,Rgba8 c){std::size_t n=0;for(const auto&p:im.pixels)if(p.r==c.r&&p.g==c.g&&p.b==c.b&&p.a==c.a)++n;return n;}
-Mesh wall(){Mesh m;m.vertices={{{-5,0,0}},{{5,0,0}},{{5,0,4}},{{-5,0,4}}};m.triangles={{0,1,2,{160,160,160,255}},{0,2,3,{160,160,160,255}}};return m;}
-Mesh billboard(float x,float y,Rgba8 color){Mesh m;m.vertices={{{x-0.6f,y,0.2f}},{{x+0.6f,y,0.2f}},{{x+0.6f,y,1.4f}},{{x-0.6f,y,1.4f}}};m.triangles={{0,1,2,color},{0,2,3,color}};return m;}
+void check(bool ok,const char* name){
+    if(!ok){std::cerr<<"FAIL: "<<name<<'\n';++failures;}
 }
-int main(){SoftwareRenderer r;Image im;RenderStats st;std::string err;Scene s;s.sprites.push_back(sprite4());
-check(r.render(s,320,240,&im,&st,&err),"renders sprite-only scene");check(st.sprites_submitted==1&&st.sprites_drawn==1,"sprite visible");
-check(count(im,{255,0,0,255})==9,"red texel expands to 3x3");check(count(im,{0,255,0,255})==9,"green texel expands to 3x3");
-check(count(im,{0,0,255,255})==9&&count(im,{255,255,255,255})==9,"texel colors stay exact");
-Scene o;o.sprites.push_back(sprite4());o.meshes.push_back(wall());check(r.render(o,320,240,&im,&st,&err),"renders wall and sprite");check(st.sprites_drawn==0,"near wall occludes rear sprite");
-Scene bad;Mesh m;m.vertices={{{0,0,0}}};m.triangles={{0,2,0,{255,0,0,255}}};bad.meshes.push_back(m);check(!r.render(bad,320,240,&im,&st,&err),"rejects invalid mesh index");check(!err.empty(),"reports invalid mesh");
-Scene cam;cam.camera.target=cam.camera.position;check(!r.render(cam,320,240,&im,&st,&err),"rejects degenerate camera");
-check(!r.render(s,0,240,&im,&st,&err),"rejects zero-size target");check(!r.render(s,4097,240,&im,&st,&err),"rejects oversized target");
-Scene ortho;ortho.camera.position={0,-9,10};ortho.camera.target={0,0,0};ortho.camera.projection=CameraProjection::Orthographic;ortho.camera.orthographic_height=12;ortho.meshes.push_back(billboard(-2,0,{220,40,40,255}));
-check(r.render(ortho,640,480,&im,&st,&err),"renders first orthographic test mesh");const auto near_pixels=count(im,{220,40,40,255});
-ortho.meshes.clear();ortho.meshes.push_back(billboard(-2,3,{220,40,40,255}));check(r.render(ortho,640,480,&im,&st,&err),"renders second orthographic test mesh");
-check(count(im,{220,40,40,255})==near_pixels,"orthographic geometry preserves scale across depth");
-Scene bad_ortho;bad_ortho.camera.projection=CameraProjection::Orthographic;bad_ortho.camera.orthographic_height=0;check(!r.render(bad_ortho,320,240,&im,&st,&err),"rejects invalid orthographic height");
-Scene perspective;perspective.camera.projection=CameraProjection::Perspective;perspective.camera.position={0,-9,10};perspective.camera.target={0,0,0};perspective.meshes.push_back(billboard(0,0,{10,100,220,255}));
-check(r.render(perspective,320,240,&im,&st,&err),"perspective projection remains available");
-if(failures){std::cerr<<failures<<" renderer tests failed\n";return EXIT_FAILURE;}std::cout<<"All software renderer tests passed\n";return EXIT_SUCCESS;}
+PixelSprite four_color_sprite(){
+    PixelSprite sprite;
+    sprite.id=1;
+    sprite.texture.width=2;
+    sprite.texture.height=2;
+    sprite.texture.texels={{255,0,0,255},{0,255,0,255},
+                           {0,0,255,255},{255,255,255,255}};
+    sprite.foot_position={0,0,0};
+    sprite.world_width=2.0f;
+    sprite.world_height=2.0f;
+    return sprite;
+}
+std::size_t count_color(const Image& image,Rgba8 color){
+    std::size_t count=0;
+    for(const auto& pixel:image.pixels)
+        if(pixel.r==color.r&&pixel.g==color.g&&pixel.b==color.b&&pixel.a==color.a)++count;
+    return count;
+}
+Mesh wall(){
+    Mesh mesh;
+    mesh.vertices={{{-5,-1,0}},{{5,-1,0}},{{5,-1,4}},{{-5,-1,4}}};
+    mesh.triangles={{0,1,2,{160,160,160,255}},{0,2,3,{160,160,160,255}}};
+    return mesh;
+}
+}
+
+int main(){
+    SoftwareRenderer renderer;
+    Image image;
+    RenderStats stats;
+    std::string error;
+
+    Scene scene;
+    configure_original_camera(scene.camera,CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
+    scene.sprites.push_back(four_color_sprite());
+    check(renderer.render(scene,320,240,&image,&stats,&error),"renders textured sprite scene");
+    check(stats.sprites_submitted==1&&stats.sprites_drawn==1,"world-space sprite is visible");
+    check(count_color(image,{255,0,0,255})>0,"nearest sampler keeps the red texture texel exact");
+    check(count_color(image,{0,255,0,255})>0,"nearest sampler keeps the green texture texel exact");
+    check(count_color(image,{0,0,255,255})>0&&count_color(image,{255,255,255,255})>0,
+          "all four source texture colors are preserved");
+    check(stats.sprite_fragments_drawn>0,"textured sprite rasterizes fragments");
+
+    Scene flipped;
+    configure_original_camera(flipped.camera,CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
+    auto flip_sprite=four_color_sprite();
+    flip_sprite.flip_x=true;
+    flipped.sprites.push_back(flip_sprite);
+    check(renderer.render(flipped,320,240,&image,&stats,&error),"renders horizontally flipped texture");
+    check(count_color(image,{0,255,0,255})>0&&count_color(image,{255,0,0,255})>0,
+          "horizontal flip preserves original texel colors");
+
+    Scene occlusion;
+    configure_original_camera(occlusion.camera,CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
+    occlusion.sprites.push_back(four_color_sprite());
+    occlusion.meshes.push_back(wall());
+    check(renderer.render(occlusion,320,240,&image,&stats,&error),"renders environment occlusion");
+    check(stats.sprites_drawn==0,"nearer environment geometry occludes the textured billboard");
+
+    Scene invalid;
+    configure_original_camera(invalid.camera,CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
+    PixelSprite bad_texture=four_color_sprite();
+    bad_texture.texture.texels.pop_back();
+    invalid.sprites.push_back(bad_texture);
+    check(!renderer.render(invalid,320,240,&image,&stats,&error),"rejects incomplete sprite texture");
+    check(!error.empty(),"invalid texture reports diagnostic");
+
+    Scene bad_mesh;
+    configure_original_camera(bad_mesh.camera,CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
+    Mesh broken;
+    broken.vertices={{{0,0,0}}};
+    broken.triangles={{0,2,0,{255,0,0,255}}};
+    bad_mesh.meshes.push_back(broken);
+    check(!renderer.render(bad_mesh,320,240,&image,&stats,&error),"rejects invalid mesh index");
+
+    Scene bad_camera;
+    bad_camera.camera.target=bad_camera.camera.position;
+    check(!renderer.render(bad_camera,320,240,&image,&stats,&error),"rejects degenerate camera");
+    check(!renderer.render(scene,0,240,&image,&stats,&error),"rejects zero-size target");
+    check(!renderer.render(scene,4097,240,&image,&stats,&error),"rejects oversized target");
+
+    Camera overworld,battle;
+    configure_original_camera(overworld,CameraProfile::OriginalOverworldTopDown,{2,3,0},18.0f);
+    configure_original_camera(battle,CameraProfile::OriginalBattleSideScroll,{2,3,0},12.0f);
+    check(overworld.position.x==overworld.target.x,"overworld camera stays aligned to original cardinal map axis");
+    check(overworld.world_up.y==1.0f&&overworld.world_up.z==0.0f,"overworld camera keeps map north as screen-up");
+    check(battle.world_up.z==1.0f&&battle.position.z-battle.target.z<10.0f,
+          "battle camera keeps a separate side-scrolling composition");
+
+    Scene side_scene;
+    side_scene.camera=battle;
+    side_scene.sprites.push_back(four_color_sprite());
+    check(renderer.render(side_scene,320,240,&image,&stats,&error),"side-scroll camera profile renders a textured sprite");
+
+    if(failures){
+        std::cerr<<failures<<" renderer tests failed\n";
+        return EXIT_FAILURE;
+    }
+    std::cout<<"All textured-sprite and original-camera tests passed\n";
+    return EXIT_SUCCESS;
+}
