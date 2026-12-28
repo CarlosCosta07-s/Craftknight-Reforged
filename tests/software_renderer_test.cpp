@@ -21,12 +21,6 @@ PixelSprite four_color_sprite(){
     sprite.world_height=2.0f;
     return sprite;
 }
-std::size_t count_color(const Image& image,Rgba8 color){
-    std::size_t count=0;
-    for(const auto& pixel:image.pixels)
-        if(pixel.r==color.r&&pixel.g==color.g&&pixel.b==color.b&&pixel.a==color.a)++count;
-    return count;
-}
 Mesh wall(){
     Mesh mesh;
     mesh.vertices={{{-5,-1,0}},{{5,-1,0}},{{5,-1,20}},{{-5,-1,20}}};
@@ -55,6 +49,17 @@ int main(){
     check(image.pixel(165,115)!=nullptr&&image.pixel(165,115)->r==255&&
           image.pixel(165,115)->g==255&&image.pixel(165,115)->b==255,
           "bottom-right screen sample uses the exact bottom-right texture texel");
+
+    Scene alpha_scene;
+    configure_original_camera(alpha_scene.camera,CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
+    alpha_scene.clear_color={12,34,56,255};
+    auto alpha_sprite=four_color_sprite();
+    alpha_sprite.texture.texels[0].a=0;
+    alpha_scene.sprites.push_back(alpha_sprite);
+    check(renderer.render(alpha_scene,320,240,&image,&stats,&error),"renders transparent sprite texture");
+    check(image.pixel(151,99)!=nullptr&&image.pixel(151,99)->r==12&&
+          image.pixel(151,99)->g==34&&image.pixel(151,99)->b==56,
+          "transparent texel leaves the 3D scene visible");
     check(stats.sprite_fragments_drawn>0,"textured sprite rasterizes fragments");
 
     Scene flipped;
