@@ -37,6 +37,7 @@ class GbaCaptureRendererTests(unittest.TestCase):
         vram[32:64] = bytes([0x21] * 32)
         image, info = render_text_bg(bytes(vram), palette, bytes(io), 0)
         self.assertEqual(info["color_depth"], "4bpp")
+        self.assertEqual(info["tile_numbers"], [1])
         self.assertEqual(image.getpixel((0, 0)), (255, 0, 0, 255))
         self.assertEqual(image.getpixel((1, 0)), (0, 255, 0, 255))
 
@@ -154,6 +155,34 @@ class GbaCaptureRendererTests(unittest.TestCase):
             self.assertEqual(struct.unpack_from("<8sHHHH", packed, 0),
                              (b"SNOBJTX1", 1, 0, 240, 160))
             self.assertEqual(len(packed), 16)
+
+    def test_export_individual_obj_textures_for_scene_manifest(self):
+        vram = bytearray(96 * 1024)
+        palette = make_palette()
+        oam = bytearray(1024)
+        io = bytearray(0x400)
+        set16(io, 0, 1 << 6)
+        set16(oam, 0, (1 << 13))  # Regular 8bpp square OBJ, 8x8.
+        set16(oam, 2, 7 | (9 << 12))  # x=7, H/V flip.
+        set16(oam, 4, 2)
+        vram[0x10000 + 2 * 32:0x10000 + 4 * 32] = bytes([1] * 64)
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            catalog_path = root / "scene.objtex"
+            texture_dir = root / "scene.obj-textures"
+            _, sprites, _ = render_obj_layer(
+                bytes(vram), palette, bytes(oam), bytes(io),
+                catalog_path=catalog_path, sprite_texture_dir=texture_dir,
+            )
+            self.assertEqual(len(sprites), 1)
+            self.assertEqual(sprites[0]["texture_file"], "scene.obj-textures/obj-oam-000.png")
+            texture_path = texture_dir / "obj-oam-000.png"
+            self.assertTrue(texture_path.is_file())
+            with Image.open(texture_path) as texture:
+                self.assertEqual(texture.size, (8, 8))
+                self.assertEqual(texture.getpixel((0, 0)), (0, 0, 255, 255))
+            self.assertTrue(catalog_path.is_file())
 
     def test_rejects_wrong_capture_sizes(self):
         with self.assertRaises(ValueError):
