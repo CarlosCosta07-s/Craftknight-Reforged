@@ -73,7 +73,7 @@ RemasterTilemapCatalog make_tilemaps() {
     RemasterTilemap second_map=map;
     second_map.background_index=1;
     second_map.priority=0;
-    second_map.cells[0].texture_asset_index=2;
+    second_map.cells[0].texture_asset_index=1;
     catalog.tilemaps.push_back(second_map);
     return catalog;
 }
