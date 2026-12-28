@@ -112,6 +112,7 @@ The final remaster must use only art extracted from the user's verified Summon N
 - `SNTMAP01 v2` tilemap reader that resolves captured cells to exact BG tile/palette assets and retains BG priority.
 - Flat BG tilemap mesh generation with caller-supplied world origin, tile X/Y basis and front normal.
 - Calibrated scene builder that assembles BG meshes and captured OBJ sprites into one CPU `Scene`.
+- Standalone `CraftknightRemasterScenePreview` executable: loads validated `.snrtx`/`.sntm` catalogs plus a strict calibration file, assembles the scene and writes a local PPM preview.
 - Unified depth/composition buffer: real camera depth wins first; equal-depth fragments use GBA priority, OBJ-over-BG tie, and OAM/BG index order.
 - Transparent cells omitted; horizontal/vertical tile flips preserved through UV coordinates.
 - Perspective-correct UV interpolation, alpha testing and depth-tested sprite/environment composition.
@@ -131,12 +132,11 @@ project option CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER defaults to OFF.
 ## Integrated validation
 
 The dedicated GitHub Actions reference-test workflow passed on commit
-`44900f20b5a6bb32be10fabb19a9b906a271ea48`:
+`30d6ed3dce601cc3ad6de74091f8af5a6a390ab8`:
 
 - The isolated C++20 CMake project configured and built successfully.
-- All seven CTest suites passed: presentation contract, mesh/sprite renderer,
-  GBA sprite catalog importer, surface shading, texture catalog, tilemap and
-  scene builder.
+- All eight CTest suites passed, including the calibrated preview-config
+  parser and scene builder.
 - All 68 Python asset/capture/provenance/texture-packing tests passed.
 - Renderer regressions verify OBJ-over-BG on equal numeric priority, OAM/BG
   index tie order, and true 3D camera depth taking precedence over the 2D key.
@@ -149,7 +149,10 @@ reconstructed, or a GPU/deferred backend is available.
 ## Known limitations
 
 - CPU reference backend only; not the final accelerated in-game renderer.
-- Not connected to SDL/window/context or the game's runtime.
+- Not connected to SDL/window/context or the game's runtime. The preview
+  executable is an offline CPU tool, not a live presentation path.
+- No calibration is inferred: camera target/height, each BG plane basis, sprite
+  screen origin/axes and world-units-per-texel must come from measured captures.
 - The sprite catalog bridge parses captured regular OBJ textures/OAM metadata, but does not yet parse the live GBA map or animation state automatically. A local scene-manifest builder registers capture-derived BG/OBJ images and hashes the screenshot, raw VRAM, palette, OAM, IO and render metadata. The `SNRTX001` packer/loader bridges those verified RGBA files into C++ materials and sprites; calibrated world placement is still supplied by the scene builder.
 - The `SNTMAP01 v2` companion file preserves the captured BG tilemap,
   source-tile indices and hardware BG priority. `remaster_tilemap.*` builds
