@@ -48,4 +48,9 @@ bool instantiate_gba_sprite(const CapturedGbaSprite& captured,
                             PixelSprite* output,
                             std::string* error=nullptr);
 
+bool instantiate_gba_sprites(const GbaSpriteCatalog& catalog,
+                             const ScreenWorldMapping& mapping,
+                             std::vector<PixelSprite>* output,
+                             std::string* error=nullptr);
+
 }  // namespace craftknight::remaster
