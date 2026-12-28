@@ -47,6 +47,13 @@ O modo experimental não substitui nem modifica o modo original. Inicialmente, o
 
 O seletor só será disponibilizado quando o remaster tiver um renderer funcional e testes de isolamento. Consulte **[docs/MODES_AND_ISOLATION.md](docs/MODES_AND_ISOLATION.md)** e **[docs/GRAPHICS_REMASTER.md](docs/GRAPHICS_REMASTER.md)** para as regras de separação e a direção gráfica.
 
+A primeira etapa de código também já existe como contrato C++ isolado em
+`src/remaster/`. Ela não é compilada nem vinculada ao modo original por padrão.
+Para executar suas verificações, configure
+`-DCRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_CONTRACT=ON` e compile o alvo
+`CraftknightRemasterContractCheck`. O roteiro de captura da primeira área está
+em **[docs/REMSTER_FIRST_SLICE.md](docs/REMSTER_FIRST_SLICE.md)**.
+
 
 ### Modernização de menus
 
