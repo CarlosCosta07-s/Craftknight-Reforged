@@ -8,7 +8,7 @@ Turn **Summon Night: Swordcraft Story 2** into a genuine PC remaster, not just a
 
 - The environment is rebuilt as a high-resolution 3D scene: ground, streets, buildings, walls, trees, plants, furniture, lamps, and other static or animated props.
 - Player characters, NPCs, enemies, and effects that are strongest as pixel art remain 2D sprites. They retain the original game's silhouettes, palette, animation timing, and hard pixel boundaries.
-- The camera presents a readable, gently elevated 3/4 view with widescreen composition. It must still feel like Summon Night, not a copy of another RPG.
+- The camera follows the original composition by scene: top-down and cardinally aligned during exploration, side-scrolling during battles, and 2D during menus/dialogue. Do not impose a diagonal isometric camera across the whole game.
 - Lighting, shadows, weather, and interior light become scene-aware effects rather than a blur or glow filter over the entire screen.
 - Menus and HUD are reorganized for modern aspect ratios using the game's own visual language and actual game systems.
 
@@ -23,7 +23,7 @@ Rebuild the world around the original walkable map:
 - Give buildings real volume: roofs, walls, trims, doors, windows, signs, stairs, and visible side faces.
 - Rebuild floors, paths, borders, steps, plants, fences, furniture, and props with clear material separation.
 - Keep the original map grid and object placement as the alignment source. Do not move an entrance, trigger, interaction point, or walkable tile to make a screenshot look better.
-- Render character sprites as camera-facing 2D billboards or an equivalent pixel-preserving layer. Use nearest-neighbor sampling, preserve alpha edges, and snap their projected size/position to the pixel grid to prevent shimmer.
+- Render character sprites as RGBA textures on camera-facing quads in 3D world space. Preserve source frames, alpha, palette, facing direction and OAM flips; use nearest-neighbor sampling and depth testing. Sprites have world-space foot anchors and dimensions, rather than being painted directly at fixed screen coordinates.
 - Use explicit depth/occlusion data so a character can walk behind a building edge, tree, counter, or foreground object without being incorrectly drawn on top.
 
 ### 2. Widescreen camera and composition
@@ -61,21 +61,14 @@ Rebuild the host presentation of menus around the game's real systems:
 
 ## Visual target from the supplied references
 
-The target is an elevated **orthographic 3/4 RPG camera**, close to an
-isometric view but not a steep cinematic angle. The world should read like a
-modernized handheld RPG: the original walkable map remains the coordinate
-foundation, while buildings, roofs, walls, roads, grass, water, cliffs, props,
-trees and furniture gain real 3D volume and material detail.
+The camera must reproduce the original game's composition, not the reference game's camera. **Exploration uses a top-down view with the original cardinal map alignment**; only a restrained elevation is added to reveal 3D wall/building height. **Combat keeps its separate side-scrolling camera**, while menus and dialogue remain 2D compositions. The original game is described as top-down during exploration and side-scrolling during battles【turn432122view0】. Exact pitch, zoom and bounds must be calibrated from a live capture of the actual GBA game. The world remains aligned to the original walkable map, while buildings, roofs, walls, paths, grass, water, cliffs and props gain 3D volume.
 
 - Keep the camera high enough to read map routes while showing façades, roof
-  thickness, ledges and vertical surfaces. Prefer orthographic or very low
-  perspective; avoid dramatic distortion.
+  thickness, ledges and vertical surfaces. Use orthographic projection for the original exploration map unless a live capture demonstrates a need for perspective; avoid map rotation, diagonal isometric yaw and dramatic distortion.
 - Use colorful, clean low-poly geometry with authored surface detail: roof
   tiles, stone seams, grass variation, water ripples, signs, window frames,
   flower beds and layered foliage.
-- Keep characters, NPCs and suitable effects as crisp 2D pixel sprites.
-  Preserve silhouettes, palettes, native frames and animation timing; do not
-  blur, round or invent sprite pixels.
+- Keep characters and NPCs as crisp RGBA sprite textures on 3D camera-facing quads. Preserve silhouettes, palettes, native frames and animation timing; do not blur, round or invent sprite pixels.
 - Anchor sprites to ground/foot positions and apply correct foreground
   occlusion. Character shadows are separate ground effects, not sprite blur.
 - Water and weather may animate in the 3D environment while character pixels
@@ -85,9 +78,10 @@ trees and furniture gain real 3D volume and material detail.
   by the references, but labels, icons, fonts, colors and functions must be
   from Summon Night itself. Do not copy Pokémon-specific features or branding.
 
-The references show the desired relationship between a 3D map and 2D
-characters. They do not require the whole screen to become 3D or justify
-changing original gameplay logic, map collision, events or saves.
+The references show the desired relationship between a 3D map and textured 2D
+characters. Their camera is not copied: the remaster follows each original
+scene's camera family. They do not justify changing gameplay logic, map
+collision, events or saves.
 
 ## Render backend constraints
 
