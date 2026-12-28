@@ -94,10 +94,10 @@ The existing `src/` game hooks and GBA runtime path remain the stable foundation
 
 Original Mode remains the stable implemented mode and is not linked to the
 experimental renderer. The C++ safety contract and standalone CPU reference renderer now exist, with
-separate test suites and a synthetic blockout demo. The Eastward-inspired
-surface-shading reference module also provides albedo/normal-map sampling,
-directional and local lights, emissive response and distance fog; it remains
-an isolated CPU evaluator rather than an integrated mesh/GPU pipeline. A local-capture bridge can
+separate test suites and a synthetic blockout demo. The surface-shading module
+is integrated into the CPU mesh rasterizer: mesh UVs and tangent frames drive
+per-fragment albedo/normal sampling, directional and local lights, emission
+and distance fog. This is still not the GPU renderer or a game-window integration. A local-capture bridge can
 export/import regular GBA OBJ textures as world-space billboard instances when
 a scene-specific screen-to-world calibration is supplied. It does not infer
 that calibration, assemble animation sets, or reconstruct the real map. The
