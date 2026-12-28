@@ -1,6 +1,6 @@
 #pragma once
 
-#include "software_renderer.h"
+#include "gba_sprite_catalog.h"
 
 #include <cstdint>
 #include <string>
@@ -21,6 +21,8 @@ struct RemasterTextureAsset {
     std::string id;
     RemasterTextureKind kind=RemasterTextureKind::EnvironmentAlbedo;
     std::uint8_t source_index=0;  // GBA BG index or OAM index.
+    std::int16_t screen_x=0;      // Captured signed OAM X; zero for non-sprites.
+    std::int16_t screen_y=0;      // Captured signed OAM Y; zero for non-sprites.
     std::uint8_t color_depth=0;   // 0 for full BG captures, otherwise 4 or 8 bpp.
     std::uint8_t palette_bank=255;
     std::uint8_t priority=255;
@@ -36,7 +38,7 @@ struct RemasterTextureCatalog {
 };
 
 inline constexpr const char* kRemasterTextureCatalogMagic="SNRTX001";
-inline constexpr std::uint16_t kRemasterTextureCatalogVersion=1;
+inline constexpr std::uint16_t kRemasterTextureCatalogVersion=2;
 
 // Loads only the bounded, local texture-pack format. The embedded ROM identity
 // must match the configured Summon Night: Swordcraft Story 2 USA source dump.
@@ -57,5 +59,12 @@ bool instantiate_remaster_sprite(const RemasterTextureAsset& asset,
                                  float world_units_per_texel,
                                  PixelSprite* output,
                                  std::string* error=nullptr);
+
+bool instantiate_remaster_sprite_from_capture(
+    const RemasterTextureAsset& asset,
+    std::uint32_t sprite_id,
+    const ScreenWorldMapping& mapping,
+    PixelSprite* output,
+    std::string* error=nullptr);
 
 }  // namespace craftknight::remaster
