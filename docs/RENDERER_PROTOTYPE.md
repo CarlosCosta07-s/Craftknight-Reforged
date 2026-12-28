@@ -107,17 +107,14 @@ The final remaster must use only art extracted from the user's verified Summon N
 - Per-triangle surface-material selection.
 - Nearest-sampled albedo and tangent-normal maps evaluated per fragment.
 - Directional and point lighting, emissive contribution and distance fog on mesh surfaces.
-- Bounded `SNRTX001` texture catalog reader for original BG albedo and regular OBJ RGBA pixels.
-- BG records convert to `SurfaceMaterial`; OBJ records convert to `PixelSprite` only with an explicit calibrated foot position and shared texel scale.
-- RGBA sprite textures mapped to camera-facing world-space quads with foot anchors and world dimensions.
-- Bounded `SNRTX001` catalog reader for original BG albedo and regular OBJ pixels.
-- BG catalog records convert to `SurfaceMaterial`; OBJ records convert to `PixelSprite` only with calibrated world-space placement.
-- Import of local SNOBJTX1 catalogs exported from live GBA OAM/VRAM/palette captures.
-- Perspective-correct UV interpolation for perspective scenes.
-- Nearest-neighbor texture sampling and transparent texels.
-- Depth-tested sprite/environment composition.
-- Horizontal and vertical texture flips.
+- Original RGBA sprite textures on camera-facing world-space quads with foot anchors and nearest sampling.
+- `SNRTX001` texture catalog reader for original BG albedo, palette-specific BG tiles and regular OBJ pixels.
+- `SNTMAP01` tilemap reader that resolves captured cells to exact BG tile/palette assets.
+- Flat BG tilemap mesh generation with caller-supplied world origin, tile X/Y basis and front normal.
+- Transparent cells omitted; horizontal/vertical tile flips preserved through UV coordinates.
+- Perspective-correct UV interpolation, alpha testing and depth-tested sprite/environment composition.
 - PPM output for deterministic visual inspection.
+
 
 ## Build and run standalone
 
