@@ -196,19 +196,27 @@ cannot be verified, omit it or leave the scene in Original Mode.
 - Implemented earlier: standalone CPU mesh/sprite renderer, nearest-sampled
   world-space sprite quads, original camera profiles, GBA OBJ texture catalog
   export/import, and screen-to-world mapping contract.
-- Added in this stage: \`SurfaceMaterial\`, albedo/normal texture sampling,
-  tangent-space bump evaluation, directional light, local point-light
-  attenuation, emissive contribution, distance fog, validation, and tests.
-- Synthetic blockout colors and debug sprites used by the renderer test demo
-  are test scaffolding only; they are not approved remaster art and must never
-  appear in a release or a representative remaster screenshot.
-- A source-provenance manifest validator now rejects external source kinds,
-  remote URLs, assets outside build/, untraceable derived maps, and geometry
-  that is not declared as reconstructed from original captures.
-- Not yet implemented: the G-buffer/GPU deferred renderer, scene/asset-layer
-  importer, geometry reconstruction from a live map, normal-map authoring UI,
-  volumetric lighting, dynamic shadows and live game-window integration.
-- Original Mode remains isolated and must not depend on any of these modules.
+- Added: `SurfaceMaterial`, albedo/normal texture sampling, tangent-space bump
+  evaluation, directional and local point lighting, emissive contribution,
+  distance fog, validation, and tests.
+- Added: `SNRTX001` texture packer/reader for provenance-checked original BG
+  albedo, palette-specific BG tiles and regular OBJ RGBA pixels.
+- Added: BG tilemap export from captured VRAM, a manifest binding each cell to
+  its original tile/palette texture, and the `SNTMAP01` companion catalog.
+- Added: a C++ tilemap reader and flat grid-mesh builder. It requires explicit
+  calibrated world origin, one-tile X/Y vectors and front normal. It does not
+  assume screen coordinates are world coordinates or invent terrain height.
+- The isolated implementation passed six CTest suites and 65 Python tests on
+  commit `573ab97`. This does not prove in-game integration or reconstruction
+  of a complete area.
+- Synthetic blockout colors and debug sprites are test scaffolding only; they
+  are not approved remaster art and must never appear in a representative
+  remaster screenshot or release.
+- Not yet implemented: GPU/deferred renderer, game-window integration, live
+  scene-state bridge, geometry reconstruction for walls/roofs/props, dynamic
+  shadows, and complete animation handling for affine/semitransparent OBJ.
+- Original Mode remains isolated and must not depend on these modules.
+
 
 ## Mandatory asset provenance gate
 
