@@ -4,6 +4,7 @@
 #include <cstring>
 #include <fstream>
 #include <limits>
+#include <utility>
 
 namespace craftknight::remaster {
 namespace {
@@ -12,7 +13,7 @@ constexpr char kMagic[8]={'S','N','O','B','J','T','X','1'};
 constexpr std::uint16_t kVersion=1;
 constexpr std::uint16_t kMaxSprites=128;
 constexpr std::uint32_t kMaxSpriteBytes=64u*64u*4u;
-constexpr std::uint64_t kMaxCatalogBytes=2u*1024u*1024u;
+constexpr std::uint64_t kMaxCatalogBytes=3u*1024u*1024u;
 
 bool read_exact(std::istream& input,char* data,std::size_t size) {
     return size==0||static_cast<bool>(input.read(data,static_cast<std::streamsize>(size)));
@@ -32,7 +33,10 @@ bool read_u16(std::istream& input,std::uint16_t* value) {
 bool read_i16(std::istream& input,std::int16_t* value) {
     std::uint16_t raw=0;
     if(!read_u16(input,&raw))return false;
-    std::memcpy(value,&raw,sizeof(raw));
+    const std::int32_t signed_value=(raw&0x8000u)!=0
+        ? static_cast<std::int32_t>(raw)-65536
+        : static_cast<std::int32_t>(raw);
+    *value=static_cast<std::int16_t>(signed_value);
     return true;
 }
 bool read_u32(std::istream& input,std::uint32_t* value) {
