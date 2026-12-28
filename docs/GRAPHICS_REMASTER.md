@@ -59,7 +59,15 @@ Rebuild the host presentation of menus around the game's real systems:
 - The interface must remain inside the game presentation. No external developer-looking window or unrelated overlay.
 - Do not import Pokémon-specific party, Pokédex, PC, bag, or other feature names. Map the reference's information hierarchy to Summon Night's actual systems.
 
-## Technical architecture
+## Render backend constraints
+
+The pinned engine has an existing SDL/OpenGL GPU compositor for GBA PPU draw
+jobs, but it is not a general-purpose 3D world renderer. Desktop Windows can
+use Direct3D 11 in the ordinary host path, while the engine's optional GPU
+experiment selects OpenGL; Android's GPU path uses OpenGL ES. The remaster must
+not enable that experiment globally or change Original Mode's renderer
+selection. See **[RENDER_BACKEND_RESEARCH.md](RENDER_BACKEND_RESEARCH.md)** for
+the verified engine details and the proposed isolated GPU probe.
 
 The entire remaster described here belongs to **Experimental Remaster Mode**. It is not the new default and does not replace the original game presentation. It must follow the renderer boundary, selection rules, failure containment, and test gates in [MODES_AND_ISOLATION.md](MODES_AND_ISOLATION.md). Keep the implementation under a dedicated `src/remaster/` module and leave the stable Original Mode independent of those resources.
 
