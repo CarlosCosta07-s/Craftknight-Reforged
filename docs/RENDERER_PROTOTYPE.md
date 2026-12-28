@@ -110,6 +110,8 @@ The final remaster must use only art extracted from the user's verified Summon N
 - Bounded `SNRTX001` texture catalog reader for original BG albedo and regular OBJ RGBA pixels.
 - BG records convert to `SurfaceMaterial`; OBJ records convert to `PixelSprite` only with an explicit calibrated foot position and shared texel scale.
 - RGBA sprite textures mapped to camera-facing world-space quads with foot anchors and world dimensions.
+- Bounded `SNRTX001` catalog reader for original BG albedo and regular OBJ pixels.
+- BG catalog records convert to `SurfaceMaterial`; OBJ records convert to `PixelSprite` only with calibrated world-space placement.
 - Import of local SNOBJTX1 catalogs exported from live GBA OAM/VRAM/palette captures.
 - Perspective-correct UV interpolation for perspective scenes.
 - Nearest-neighbor texture sampling and transparent texels.
@@ -133,12 +135,11 @@ The GitHub Actions reference-test workflow completed successfully on commit
 `5e6d947d2ea382f2a55f34826cde3dafb09d` (run #4):
 
 - Isolated C++20 CMake project configured and built successfully.
-- All four CTest suites passed: contract, mesh/sprite renderer, GBA sprite
-  catalog importer, and surface shading.
-- The Python asset/capture/provenance suite had 37 tests at the last
-  recorded successful run. Subsequent capture-manifest and sprite-isolation
-  tests were added and need a fresh green run before the expanded suite is
-  considered verified.
+- All five CTest suites passed: contract, mesh/sprite renderer, GBA
+  sprite catalog importer, surface shading, and remaster texture catalog.
+- All 55 Python asset/capture/provenance/texture-packing tests passed.
+- The verified CI run is commit `8796b6c`. This covers the isolated CPU
+  reference and resource pipeline, not game-window or GPU integration.
 
 This validates the reference renderer and toolchain only. It does not mean the
 experimental renderer is connected to the game window, that a real room has
