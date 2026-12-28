@@ -283,6 +283,7 @@ def pack_remaster_textures(
         "texture_count": len(records),
         "environment_albedo_count": sum(record["kind"] == 1 for record, _ in records),
         "sprite_texture_count": sum(record["kind"] == 2 for record, _ in records),
+        "background_tile_count": sum(record["kind"] == 3 for record, _ in records),
         "bytes": output_file.stat().st_size,
     }
 
