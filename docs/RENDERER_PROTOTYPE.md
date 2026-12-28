@@ -128,19 +128,17 @@ project option CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER defaults to OFF.
 
 ## Integrated validation
 
-The GitHub Actions reference-test workflow completed successfully on commit
-`5e6d947d2ea382f2a55f34826cde3dafb09d` (run #4):
+The dedicated GitHub Actions reference-test workflow passed on commit
+`573ab977589b8bd631a596b706331b0b0738c475` (run #52):
 
-- Isolated C++20 CMake project configured and built successfully.
-- All five CTest suites passed: contract, mesh/sprite renderer, GBA
-  sprite catalog importer, surface shading, and remaster texture catalog.
-- All 55 Python asset/capture/provenance/texture-packing tests passed.
-- The verified CI run is commit `8796b6c`. This covers the isolated CPU
-  reference and resource pipeline, not game-window or GPU integration.
+- The isolated C++20 CMake project configured and built successfully.
+- All six CTest suites passed: presentation contract, mesh/sprite renderer,
+  GBA sprite catalog importer, surface shading, texture catalog and tilemap.
+- All 65 Python asset/capture/provenance/texture-packing tests passed.
 
-This validates the reference renderer and toolchain only. It does not mean the
-experimental renderer is connected to the game window, that a real room has
-been reconstructed, or that the GPU/deferred renderer is implemented.
+This validates the isolated CPU renderer and resource pipeline only. It does
+not mean the renderer is connected to the game window, a complete room has been
+reconstructed, or a GPU/deferred backend is available.
 
 
 ## Known limitations
