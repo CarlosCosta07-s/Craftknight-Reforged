@@ -98,15 +98,16 @@ presentation contract, mesh/sprite renderer, surface shading, validated BG/
 OBJ texture and tilemap catalogs, flat tilemap mesh generation, and calibrated
 scene assembly. A unified depth/composition buffer keeps true 3D camera depth
 primary and applies GBA BG/OBJ priorities only at equal depth. All remaster
-transforms are explicit inputs; the tools do not guess screen-to-world scale
-or terrain height.
+transforms are explicit inputs; screen-to-ground axes may be anisotropic or
+oblique, while sprite texel size remains an independent uniform scale. The
+tools do not guess screen-to-world scale or terrain height.
 
 An offline CPU preview executable now accepts validated texture/tilemap
 catalogs plus a strict calibration file and writes a PPM under ignored
 `build/`. This is a development tool only; it is not connected to SDL, the
 game runtime, or a player-visible mode selector.
 The isolated pipeline passed eight CTest suites and 68 Python tests on commit
-`30d6ed3`. This does not make the remaster a running in-game mode: there is
+`2f59582`. This does not make the remaster a running in-game mode: there is
 still no GPU/deferred backend, game-window/runtime integration, live scene
 snapshot bridge, complete 3D room reconstruction, or fallback validation
 inside the actual game. The player mode selector must remain hidden until those
