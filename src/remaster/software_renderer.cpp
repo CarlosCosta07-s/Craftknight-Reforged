@@ -284,7 +284,11 @@ bool raster_textured_triangle(const Camera& camera,const CameraBasis& basis,
             depth=w0*a.depth+w1*b.depth+w2*c.depth;
         }
         const std::size_t index=static_cast<std::size_t>(y)*width+static_cast<std::size_t>(x);
-        if(depth>=(*depth_buffer)[index]-1.0e-7f)continue;
+        const float previous_depth=(*depth_buffer)[index];
+        const bool nearer=depth<previous_depth-1.0e-7f;
+        const bool equal_depth=std::abs(depth-previous_depth)<=1.0e-7f;
+        if(!nearer&&!(equal_depth&&
+             composition_order<(*composition_buffer)[index]))continue;
         const Rgba8 texel=sample_nearest(texture,u,v);
         if(texel.a==0)continue;
         blend_pixel(&image->pixels[index],texel);
