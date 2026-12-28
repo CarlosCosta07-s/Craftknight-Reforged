@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     project(CraftknightExperimentalRemaster LANGUAGES CXX)
 endif()
-add_library(CraftknightRemasterPrototype STATIC remaster_contract.cpp software_renderer.cpp gba_sprite_catalog.cpp surface_shading.cpp remaster_texture_catalog.cpp remaster_tilemap.cpp remaster_scene_builder.cpp)
+add_library(CraftknightRemasterPrototype STATIC remaster_contract.cpp software_renderer.cpp gba_sprite_catalog.cpp surface_shading.cpp remaster_texture_catalog.cpp remaster_tilemap.cpp remaster_scene_builder.cpp remaster_scene_preview_config.cpp)
 target_include_directories(CraftknightRemasterPrototype PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(CraftknightRemasterPrototype PUBLIC cxx_std_20)
 add_executable(CraftknightRemasterContractTests "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/remaster_contract_test.cpp")
@@ -24,9 +24,15 @@ target_link_libraries(CraftknightRemasterTilemapTests PRIVATE CraftknightRemaste
 add_executable(CraftknightRemasterSceneBuilderTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/remaster_scene_builder_test.cpp")
 target_link_libraries(CraftknightRemasterSceneBuilderTests PRIVATE CraftknightRemasterPrototype)
+add_executable(CraftknightRemasterScenePreviewConfigTests
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/remaster_scene_preview_config_test.cpp")
+target_link_libraries(CraftknightRemasterScenePreviewConfigTests PRIVATE CraftknightRemasterPrototype)
+add_executable(CraftknightRemasterScenePreview
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/remaster_scene_preview.cpp")
+target_link_libraries(CraftknightRemasterScenePreview PRIVATE CraftknightRemasterPrototype)
 add_executable(CraftknightRemasterBlockout "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/remaster_blockout_demo.cpp")
 target_link_libraries(CraftknightRemasterBlockout PRIVATE CraftknightRemasterPrototype)
-foreach(target IN ITEMS CraftknightRemasterPrototype CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightGbaSpriteCatalogTests CraftknightSurfaceShadingTests CraftknightRemasterTextureCatalogTests CraftknightRemasterTilemapTests CraftknightRemasterSceneBuilderTests CraftknightRemasterBlockout)
+foreach(target IN ITEMS CraftknightRemasterPrototype CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightGbaSpriteCatalogTests CraftknightSurfaceShadingTests CraftknightRemasterTextureCatalogTests CraftknightRemasterTilemapTests CraftknightRemasterSceneBuilderTests CraftknightRemasterScenePreviewConfigTests CraftknightRemasterScenePreview CraftknightRemasterBlockout)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
     else()
@@ -41,9 +47,10 @@ add_test(NAME CraftknightSurfaceShadingTests COMMAND CraftknightSurfaceShadingTe
 add_test(NAME CraftknightRemasterTextureCatalogTests COMMAND CraftknightRemasterTextureCatalogTests)
 add_test(NAME CraftknightRemasterTilemapTests COMMAND CraftknightRemasterTilemapTests)
 add_test(NAME CraftknightRemasterSceneBuilderTests COMMAND CraftknightRemasterSceneBuilderTests)
+add_test(NAME CraftknightRemasterScenePreviewConfigTests COMMAND CraftknightRemasterScenePreviewConfigTests)
 add_custom_target(CraftknightRemasterPrototypeCheck
     COMMAND "${CMAKE_CTEST_COMMAND}" --output-on-failure
-    DEPENDS CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightGbaSpriteCatalogTests CraftknightSurfaceShadingTests CraftknightRemasterTextureCatalogTests CraftknightRemasterTilemapTests CraftknightRemasterSceneBuilderTests
+    DEPENDS CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightGbaSpriteCatalogTests CraftknightSurfaceShadingTests CraftknightRemasterTextureCatalogTests CraftknightRemasterTilemapTests CraftknightRemasterSceneBuilderTests CraftknightRemasterScenePreviewConfigTests
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     COMMENT "Running isolated remaster safety and software-renderer tests" VERBATIM)
 add_custom_target(CraftknightRemasterRenderBlockout
