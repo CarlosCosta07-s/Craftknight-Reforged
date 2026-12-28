@@ -164,7 +164,7 @@ int main() {
           "rejects texture/tilemap catalogs with an unpinned ROM identity");
 
     RemasterSceneBuildRequest missing_layer=request;
-    missing_layer.background_layers[0].background_index=1;
+    missing_layer.background_layers[0].background_index=2;
     check(!build_remaster_scene_from_catalogs(
               textures,tilemaps,missing_layer,&scene,&stats,&error),
           "fails closed when a requested BG tilemap is absent");
