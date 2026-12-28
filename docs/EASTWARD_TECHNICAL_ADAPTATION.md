@@ -10,12 +10,14 @@ Pixpil described Eastward as a 3D game presented with a 2D perspective. Its
 artists split pixel-art objects into natural pieces (for example, roof and
 wall), rebuilt those pieces as 3D assets, and hand-painted bump maps so the
 surfaces respond correctly to lighting. The team also described shader-based
-atmosphere, weather, time-of-day, fog, and sunlight effects.
+atmosphere, weather, time-of-day, fog, and sunlight effects. We borrow only
+these production and rendering techniques—not any visual assets.
 
 The adaptation for this project is not "put the GBA image on a 3D floor". It is
-a layered asset reconstruction pipeline: preserve original pixel-art albedo,
-create purpose-built geometry behind it, and add authored surface-normal
-information for lighting.
+a layered reconstruction of the actual game: preserve Summon Night's original
+pixel-art albedo, rebuild geometry from its captured maps and source artwork,
+and derive surface-normal information from those same original pixels. No
+external artwork or substitute art is permitted.
 
 ## Non-negotiable compatibility rules
 
@@ -30,8 +32,18 @@ information for lighting.
 - Character and NPC artwork remains the original pixel art. It is applied as
   RGBA texture on a world-space plane, uses nearest sampling, and retains its
   source texels, OAM flips, foot anchor and animation frames.
-- Derived textures from the user's ROM remain in local ignored build folders.
-  Commit tools, code, schemas, and original newly authored assets only.
+- Every visible art asset must come from the verified Summon Night ROM/captures,
+  or be a technical derivative whose parent assets are traceable to those
+  originals. This includes sprites, environment textures, UI, fonts, icons,
+  decals, albedo, normal/bump maps, emissive masks and surface masks.
+- Do not use Eastward assets, other games' art, stock textures, downloaded
+  models, external image libraries, AI-generated substitute art, or generic
+  texture packs. Eastward is technique-only reference.
+- New meshes may be constructed only by reconstructing actual forms and
+  placement visible in original game captures/map data. Do not add invented
+  buildings, props, patterns or decorations absent from the game.
+- Derived textures and extracted game art stay in ignored local build folders.
+  Commit tools, schemas, code and provenance metadata, not copyrighted art.
 
 ## Asset reconstruction: from flat image to layered 3D object
 
@@ -58,8 +70,9 @@ occlusion/depth group.
 ### Material channels
 
 - **Albedo:** original pixel-art color texture. Always nearest-neighbor sampled.
-- **Tangent normal / bump:** hand-authored or derived per-asset normal map. It
-  changes the lighting response, not the source albedo or silhouette.
+- **Tangent normal / bump:** a per-asset technical map manually authored from,
+  or derived from, the original Summon Night albedo. It changes lighting
+  response only; no generic or external normal-map texture is allowed.
 - **Emissive:** mask/intensity for windows, lamps, furnace openings and magical
   surfaces. Do not make the full texture glow.
 - **Occlusion/depth:** identifies which geometry covers a sprite or another
@@ -67,9 +80,12 @@ occlusion/depth group.
 - **Optional surface masks:** wetness, wind response, or material-specific
   effects, only where a scene needs them.
 
-Normal maps are authoring data, not a smoothing filter. They must never replace
-the original pixel-art color texture. Do not run bilinear, xBR, ScaleFX, or blur
-on character or albedo textures.
+Normal maps are technical metadata derived from the corresponding original
+Summon Night art, not replacement artwork or smoothing filters. They must never
+replace the original color texture. Do not run bilinear, xBR, ScaleFX, or blur
+on character or albedo textures. Procedural water/foliage motion may transform
+only the original game's identified surface textures; it must not introduce
+new external patterns.
 
 ## Lighting and atmosphere
 
@@ -134,8 +150,10 @@ one complete asset family rather than a generic showcase:
 7. Verified depth/occlusion and original-camera framing.
 8. Direct original-vs-remaster screenshots at native, 1080p and 1440p output.
 
-Do not add invented buildings, lights or props just to make the demo look more
-impressive. The first scene must be recognizable as the original location.
+Do not add invented buildings, lights, props, decals, foliage varieties or
+patterns just to make the demo look more impressive. Reconstruct only objects
+and visual details confirmed by the original game capture/map. If a detail
+cannot be verified, omit it or leave the scene in Original Mode.
 
 ## Current implementation status
 
@@ -145,10 +163,34 @@ impressive. The first scene must be recognizable as the original location.
 - Added in this stage: \`SurfaceMaterial\`, albedo/normal texture sampling,
   tangent-space bump evaluation, directional light, local point-light
   attenuation, emissive contribution, distance fog, validation, and tests.
+- Synthetic blockout colors and debug sprites used by the renderer test demo
+  are test scaffolding only; they are not approved remaster art and must never
+  appear in a release or a representative remaster screenshot.
+- A source-provenance manifest validator now rejects external source kinds,
+  remote URLs, assets outside build/, untraceable derived maps, and geometry
+  that is not declared as reconstructed from original captures.
 - Not yet implemented: the surface shader is not connected to mesh rasterization;
   no asset-layer importer, normal-map authoring tool, G-buffer, GPU deferred
   renderer, volumetric light, or live game-window integration exists yet.
 - Original Mode remains isolated and must not depend on any of these modules.
+
+## Mandatory asset provenance gate
+
+Every remastered scene must provide a local JSON asset manifest. Validate it
+before loading the scene:
+
+```sh
+python tools/validate_remaster_asset_manifest.py build/remaster-scenes/town/manifest.json
+python -m unittest tests.test_validate_remaster_asset_manifest -v
+```
+
+The validator checks the game/ROM identity, capture SHA-256 digests, local
+build-only asset paths, original GBA BG/OBJ source references, derived-texture
+parent chains, reconstructed geometry source references, and material channel
+links. It intentionally rejects external URLs and unknown source types. This
+is a declared-provenance and integrity gate, not forensic proof that pixels
+were not tampered with: a human review against the captured original game is
+still required. The initial synthetic renderer blockout remains test-only.
 
 ## References
 
