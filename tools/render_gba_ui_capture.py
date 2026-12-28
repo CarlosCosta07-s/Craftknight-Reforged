@@ -566,12 +566,8 @@ def render_capture(
         out_dir / f"{label}.obj-layer.png"
     )
 
-    try:
-        ppu = manifest.get("runtime_state", {}).get("ppu")
-        if ppu is None:
-            raise ValueError("no ppu_state was recorded")
-    except AttributeError:
-        ppu = None
+    runtime_state = manifest.get("runtime_state")
+    ppu = runtime_state.get("ppu") if isinstance(runtime_state, dict) else None
 
     result = {
         "format_version": 1,
