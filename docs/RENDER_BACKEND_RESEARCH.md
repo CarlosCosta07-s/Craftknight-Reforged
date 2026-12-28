@@ -59,16 +59,17 @@ startup.
 
 ## Next renderer milestone
 
-Before importing real scene assets, build a minimal experimental GPU probe that
-can:
+A CPU reference renderer now validates perspective projection, triangle
+rasterization, depth testing, basic directional lighting, and integer-block
+sprite output. It remains outside the stable game executable. See
+[RENDERER_PROTOTYPE.md](RENDERER_PROTOTYPE.md) for the exact supported features
+and known limitations.
 
-1. Initialize only after Experimental Remaster Mode is selected.
-2. Allocate and clear an isolated color/depth target.
-3. Draw a simple depth-tested test mesh and a pixel-perfect sprite quad.
-4. Return the composed output through the host presentation boundary.
-5. Release all GPU resources and return to Original Mode cleanly.
+The next technical milestone is an accelerated experimental host renderer that
+can initialize only after Experimental Remaster Mode is selected, allocate
+isolated color/depth targets, draw a test mesh and a pixel-perfect sprite,
+compose through the host presentation boundary, and release all GPU resources.
+It must not change the host backend used by Original Mode.
 
-The probe must not be counted as a remastered game scene. It only validates the
-graphics backend and the separation/fallback contract. The first actual town
-scene still requires the live ROM capture and verified scene manifest described
-in [REMSTER_FIRST_SLICE.md](REMSTER_FIRST_SLICE.md).
+The first real remastered area still requires a live ROM capture and verified
+scene manifest as described in [REMSTER_FIRST_SLICE.md](REMSTER_FIRST_SLICE.md).
