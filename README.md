@@ -151,7 +151,7 @@ documentar e capture seu estado:
 
 ```sh
 python tools/capture_gba_ui_state.py --label town-player-idle --include-ewram
-python tools/render_gba_ui_capture.py build/ui-captures/town-player-idle.json --export-obj-catalog
+python tools/render_gba_ui_capture.py build/ui-captures/town-player-idle.json --export-obj-catalog --export-bg-tiles
 python tools/build_remaster_capture_manifest.py \
   --capture build/ui-captures/town-player-idle.json \
   --render build/ui-captures/town-player-idle-rendered/town-player-idle.render.json \
@@ -159,7 +159,8 @@ python tools/build_remaster_capture_manifest.py \
   --out build/remaster-scenes/town-player-idle/manifest.json
 python tools/pack_remaster_textures.py \
   build/remaster-scenes/town-player-idle/manifest.json \
-  --out build/remaster-scenes/town-player-idle/textures.snrtx
+  --out build/remaster-scenes/town-player-idle/textures.snrtx \
+  --tilemap-out build/remaster-scenes/town-player-idle/tilemaps.sntm
 ```
 
 A ferramenta salva screenshot, VRAM, paletas, OAM e registradores de vídeo em
@@ -171,12 +172,27 @@ e cada textura OBJ com sua referência de tiles/OAM. Ele também exige hashes
 dos arquivos brutos capturados, não apenas do JSON que os descreve. O argumento
 `--rom` aponta para sua cópia local: a ferramenta lê apenas o arquivo para
 confirmar o SHA-1 USA, nunca o copia para o projeto.
-O importador C++ em `src/remaster/gba_sprite_catalog.*` lê esse catálogo e
-converte a âncora inferior central do sprite em posição 3D somente quando
-recebe uma transformação tela→mundo calibrada para a cena. Uma escala única
-por texel preserva a proporção original da textura. O catálogo contém um instante de animação;
+Com `--export-bg-tiles`, a ferramenta também grava cada tile BG visível
+como PNG RGBA 8×8 não espelhado e registra no `.render.json` a grade da
+tilemap carregada na VRAM, incluindo scroll, dimensões, banco de paleta e flips
+de cada célula. Esse é o mapa de hardware presente na captura, não uma
+afirmação de que todo o mapa do mundo/área foi recuperado.
+
+O importador C++ em `src/remaster/gba_sprite_catalog.*` lê o catálogo OBJ e
+converte a âncora inferior central em posição 3D somente com uma transformação
+tela→mundo calibrada para a cena. Uma escala única por texel preserva a
+proporção original da textura. O catálogo contém um instante de animação;
 capture vários estados para reconstruir os frames. OBJ semitransparentes e
 afins ficam de fora até termos seus pipelines de mistura/transformação.
+
+O pacote `.snrtx` contém pixels RGBA originais de BG/OBJ e metadados de fonte.
+O arquivo companheiro `.sntm` contém a grade capturada e referências por
+índice às texturas BG empacotadas. `src/remaster/remaster_tilemap.*` valida
+a identidade da ROM e cada referência; também pode gerar um mesh plano alinhado
+à grade quando recebe origem e vetores mundo-por-tile explicitamente
+calibrados. Isso não cria altura de paredes, telhados ou objetos: a geometria
+3D desses elementos ainda depende de reconstrução confirmada em capturas
+originais. A orientação dos eixos não é adivinhada.
 Todos os arquivos derivados da ROM permanecem em `build/`; não os envie ao
 repositório.
 
@@ -186,12 +202,14 @@ A geometria e a profundidade de cada objeto precisam ser reconstruídas e
 comparadas manualmente com a captura original antes de a cena poder passar
 pelo contrato de carregamento do remaster.
 
-O pacote `.snrtx` contém apenas pixels RGBA originais de BG/OBJ e seus
-metadados de origem. O leitor C++ em `src/remaster/remaster_texture_catalog.*`
-converte albedos BG em materiais e sprites OBJ em planos com âncora/escala
-fornecidas pelo chamador. Ele exige a identidade SHA-1 da ROM USA e não
-adivinha posições no mundo: a transformação tela→mundo continua calibrada por
-cena. O formato binário é local e também permanece em `build/`.
+O pacote `.snrtx` contém pixels RGBA originais de BG/OBJ e seus
+metadados de origem. O arquivo `.sntm` mantém a tilemap BG capturada, com
+cada célula referenciando um tile/paleta do pacote. Os leitores C++ em
+`src/remaster/remaster_texture_catalog.*` e
+`src/remaster/remaster_tilemap.*` exigem a identidade SHA-1 da ROM USA e
+validam essas referências. O mesh do chão só é criado quando a cena fornece
+origem e vetores mundo-por-tile calibrados; o formato não inventa coordenadas
+ou volumes 3D. Ambos os arquivos são locais e permanecem em `build/`.
 
 ### O que ainda não foi ativado
 
@@ -309,9 +327,10 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `tools/scan_gba_graphics.py` | Indexa recursos LZ77 da ROM local |
 | `tools/render_gba_tile_atlas.py` | Gera folhas locais de tiles 4bpp/8bpp |
 | `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
-| `tools/render_gba_ui_capture.py` | Reconstrói BGs de texto e exporta texturas OBJ originais |
+| `tools/render_gba_ui_capture.py` | Exporta tiles BG, tilemap capturada e texturas OBJ originais |
 | `tools/build_remaster_capture_manifest.py` | Registra assets e hashes de evidência para uma cena remaster |
-| `tools/pack_remaster_textures.py` | Empacota BG/OBJ originais validados para o leitor C++ `.snrtx` |
+| `tools/pack_remaster_textures.py` | Empacota texturas `.snrtx` e tilemaps `.sntm` validadas |
+| `src/remaster/remaster_tilemap.*` | Valida tilemaps capturadas e constrói mesh plano com mapeamento calibrado |
 | `docs/MENU_ASSET_MAP.csv` | Inventário dos menus e campos para mapear cada asset |
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
 | `tests/` | Testes do scanner, captura TCP e renderização de BG/OBJ |
