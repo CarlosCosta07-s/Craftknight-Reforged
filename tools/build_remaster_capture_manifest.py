@@ -401,9 +401,15 @@ def build_scene_manifest(
             root, render_path.parent, sprite.get("file"), f"OBJ OAM{oam_index} texture"
         )
         width, height = sprite.get("width"), sprite.get("height")
-        if (not isinstance(width, int) or not isinstance(height, int) or
+        if (not isinstance(width, int) or isinstance(width, bool) or
+                not isinstance(height, int) or isinstance(height, bool) or
                 width < 1 or height < 1 or width > 64 or height > 64):
             raise CaptureManifestError(f"OBJ OAM{oam_index} dimensions are invalid")
+        screen_x, screen_y = sprite.get("x"), sprite.get("y")
+        if (not isinstance(screen_x, int) or isinstance(screen_x, bool) or
+                not isinstance(screen_y, int) or isinstance(screen_y, bool) or
+                screen_x < -256 or screen_x > 255 or screen_y < -96 or screen_y > 159):
+            raise CaptureManifestError(f"OBJ OAM{oam_index} screen position is invalid")
         if sprite.get("color_depth") not in {"4bpp", "8bpp"}:
             raise CaptureManifestError(f"OBJ OAM{oam_index} color depth is invalid")
         _verify_png(texture_path, f"OBJ OAM{oam_index} texture", (width, height), "RGBA")
@@ -418,6 +424,10 @@ def build_scene_manifest(
                 "capture_id": capture_id,
                 "oam_indices": [oam_index],
                 "tile_numbers": [tile_number],
+                "screen_x": screen_x,
+                "screen_y": screen_y,
+                "width": width,
+                "height": height,
                 "color_depth": sprite.get("color_depth"),
                 "palette_bank": sprite.get("palette_bank"),
                 "priority": sprite.get("priority"),
