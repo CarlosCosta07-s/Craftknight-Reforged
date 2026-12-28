@@ -7,7 +7,7 @@
 Turn **Summon Night: Swordcraft Story 2** into a genuine PC remaster, not just a larger GBA framebuffer. The visual direction is a carefully integrated 2.5D presentation:
 
 - The environment is rebuilt as a high-resolution 3D scene: ground, streets, buildings, walls, trees, plants, furniture, lamps, and other static or animated props.
-- Player characters, NPCs, enemies, and effects that are strongest as pixel art remain 2D sprites. They retain the original game's silhouettes, palette, animation timing, and hard pixel boundaries.
+- Player characters, NPCs and enemies that are strongest as pixel art remain RGBA textures on camera-facing 2D quads inside the 3D world. They retain the original game's silhouettes, palettes, animation timing, facing frames and hard pixel boundaries.
 - The camera follows the original composition by scene: top-down and cardinally aligned during exploration, side-scrolling during battles, and 2D during menus/dialogue. Do not impose a diagonal isometric camera across the whole game.
 - Lighting, shadows, weather, and interior light become scene-aware effects rather than a blur or glow filter over the entire screen.
 - Menus and HUD are reorganized for modern aspect ratios using the game's own visual language and actual game systems.
