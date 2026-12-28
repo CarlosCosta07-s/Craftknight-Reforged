@@ -71,10 +71,10 @@ neblina. Sprites ficam em uma passagem separada, sem receber essas alterações
 de cor. O fluxo de captura também registra BGs e sprites OBJ originais em um
 manifesto com hashes do screenshot, VRAM, paleta, OAM, IO e metadados de
 renderização. O backend ainda não está integrado à janela do jogo e não possui
-renderer GPU deferred. A última validação completa passou com 6 suítes CTest e
-65 testes Python (commit `573ab97`); isso valida o protótipo isolado, o
-empacotamento de tilemaps e a construção de mesh plano, não uma cena
-executando dentro do jogo.
+renderer GPU deferred. A última validação completa passou com 7 suítes CTest e
+68 testes Python (commit `44900f2`). Isso valida o renderer CPU, os pacotes
+de textura/tilemap e a montagem de cenas com calibração explícita; ainda não
+valida uma cena executando na janela do jogo.
 Veja **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
 
 Cada cena remasterizada deverá passar pelo validador de procedência antes de
@@ -186,12 +186,17 @@ proporção original da textura. O catálogo contém um instante de animação;
 capture vários estados para reconstruir os frames. OBJ semitransparentes e
 afins ficam de fora até termos seus pipelines de mistura/transformação.
 
-O pacote `.snrtx` contém pixels RGBA originais de BG/OBJ e metadados de
-origem. O arquivo companheiro `.sntm` guarda a tilemap BG capturada e as
-referências de cada célula para a textura/paleta correspondente no pacote.
+O pacote `.snrtx` (formato `SNRTX001 v2`) contém pixels RGBA originais
+de BG/OBJ e metadados de origem, incluindo posições OAM assinadas. O arquivo
+companheiro `.sntm` (formato `SNTMAP01 v2`) guarda a tilemap BG capturada,
+prioridade de camada e referências de cada célula à textura/paleta correta.
 Os leitores C++ em `src/remaster/remaster_texture_catalog.*` e
 `src/remaster/remaster_tilemap.*` verificam a identidade SHA-1 da ROM USA e
-a consistência dessas referências.
+a consistência dessas referências. `remaster_scene_builder.*` junta as
+camadas BG e sprites OBJ em uma `Scene` CPU usando os mapeamentos de mundo
+calibrados da cena. A composição compara primeiro a profundidade 3D e, em
+empate, aplica as prioridades GBA: OBJ à frente de BG na mesma prioridade,
+menor índice OAM entre OBJ e menor índice BG entre camadas.
 
 O leitor da tilemap também pode gerar um mesh plano alinhado à grade, mas
 somente após receber origem, vetores mundo-por-tile e normal frontal
