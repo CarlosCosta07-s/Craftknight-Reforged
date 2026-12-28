@@ -19,7 +19,7 @@ from PIL import Image
 from tools.validate_remaster_asset_manifest import ManifestError, validate_manifest
 
 MAGIC = b"SNRTX001"
-VERSION = 1
+VERSION = 2
 TILEMAP_MAGIC = b"SNTMAP01"
 TILEMAP_VERSION = 1
 MAX_TILEMAPS = 4
@@ -111,6 +111,7 @@ def _record_for_asset(root: Path, asset: dict[str, Any]) -> tuple[dict[str, Any]
     # bank contains only captured original BG albedo and original OBJ pixels.
     if source_kind == "derived_from_original":
         return None
+    screen_x, screen_y = 0, 0
     if asset_kind == "albedo" and source_kind == "gba_bg_capture":
         kind = 1
         source_index = source.get("background_index")
@@ -161,9 +162,13 @@ def _record_for_asset(root: Path, asset: dict[str, Any]) -> tuple[dict[str, Any]
             raise TexturePackError(f"sprite asset {asset_id} has an unsupported color depth")
         priority = source.get("priority")
         hflip, vflip = source.get("hflip"), source.get("vflip")
+        screen_x, screen_y = source.get("screen_x"), source.get("screen_y")
         if (not isinstance(priority, int) or isinstance(priority, bool) or priority not in range(4) or
-                not isinstance(hflip, bool) or not isinstance(vflip, bool)):
-            raise TexturePackError(f"sprite asset {asset_id} has invalid OAM metadata")
+                not isinstance(hflip, bool) or not isinstance(vflip, bool) or
+                not isinstance(screen_x, int) or isinstance(screen_x, bool) or
+                not isinstance(screen_y, int) or isinstance(screen_y, bool) or
+                screen_x < -256 or screen_x > 255 or screen_y < -96 or screen_y > 159):
+            raise TexturePackError(f"sprite asset {asset_id} has invalid OAM metadata/coordinates")
         flags = (1 if hflip else 0) | (2 if vflip else 0)
         image_kind = "sprite"
     else:
@@ -185,6 +190,8 @@ def _record_for_asset(root: Path, asset: dict[str, Any]) -> tuple[dict[str, Any]
         "id": asset_id,
         "kind": kind,
         "source_index": source_index,
+        "screen_x": screen_x,
+        "screen_y": screen_y,
         "width": width,
         "height": height,
         "color_depth": color_depth,
@@ -399,10 +406,12 @@ def pack_remaster_textures(
                 asset_id = record["id"].encode("ascii")
                 tiles = record["tile_numbers"]
                 stream.write(struct.pack(
-                    "<HBBHHBBBBHI",
+                    "<HBBhhHHBBBBHI",
                     len(asset_id),
                     record["kind"],
                     record["source_index"],
+                    record["screen_x"],
+                    record["screen_y"],
                     record["width"],
                     record["height"],
                     record["color_depth"],
