@@ -114,6 +114,26 @@ def _record_for_asset(root: Path, asset: dict[str, Any]) -> tuple[dict[str, Any]
             raise TexturePackError(f"BG asset {asset_id} has an invalid background index")
         color_depth, palette_bank, priority, flags = 0, 255, 255, 0
         image_kind = "environment"
+    elif asset_kind == "tile_texture" and source_kind == "gba_bg_capture":
+        kind = 3
+        source_index = source.get("background_index")
+        if not isinstance(source_index, int) or isinstance(source_index, bool) or source_index not in range(4):
+            raise TexturePackError(f"BG tile asset {asset_id} has an invalid background index")
+        depth = source.get("color_depth")
+        palette_bank = source.get("palette_bank")
+        if depth == "4bpp":
+            color_depth = 4
+            if not isinstance(palette_bank, int) or isinstance(palette_bank, bool) or palette_bank not in range(16):
+                raise TexturePackError(f"4bpp BG tile asset {asset_id} has an invalid palette bank")
+        elif depth == "8bpp":
+            color_depth = 8
+            if palette_bank != 255:
+                raise TexturePackError(f"8bpp BG tile asset {asset_id} must use palette marker 255")
+        else:
+            raise TexturePackError(f"BG tile asset {asset_id} has an unsupported color depth")
+        palette_bank = int(palette_bank)
+        priority, flags = 255, 0
+        image_kind = "tile"
     elif asset_kind == "sprite_texture" and source_kind == "gba_obj_capture":
         kind = 2
         oam_indices = source.get("oam_indices")
@@ -148,10 +168,14 @@ def _record_for_asset(root: Path, asset: dict[str, Any]) -> tuple[dict[str, Any]
         )
 
     tile_numbers = _tile_numbers(source, asset_id)
+    if image_kind == "tile" and len(tile_numbers) != 1:
+        raise TexturePackError(f"BG tile asset {asset_id} must identify exactly one source tile")
     path = _safe_build_path(root, asset.get("path"), f"texture {asset_id}")
     width, height, rgba = _png_rgba(path, asset_id, image_kind)
     if image_kind == "environment" and (width > 512 or height > 512):
         raise TexturePackError(f"BG asset {asset_id} exceeds the 512x512 limit")
+    if image_kind == "tile" and (width != 8 or height != 8):
+        raise TexturePackError(f"BG tile asset {asset_id} must be exactly 8x8 pixels")
 
     record = {
         "id": asset_id,
@@ -204,14 +228,20 @@ def pack_remaster_textures(
         raise TexturePackError("scene contains more captured textures than the format supports")
 
     seen_ids: set[str] = set()
-    seen_sources: set[tuple[int, int]] = set()
+    seen_sources: set[tuple[int, int, int, int]] = set()
     for record, _ in records:
         if record["id"] in seen_ids:
             raise TexturePackError(f"duplicate texture asset id {record['id']}")
         seen_ids.add(record["id"])
-        source_key = (record["kind"], record["source_index"])
+        if record["kind"] == 3:
+            source_key = (
+                record["kind"], record["source_index"],
+                record["tile_numbers"][0], record["palette_bank"],
+            )
+        else:
+            source_key = (record["kind"], record["source_index"], 0, 255)
         if source_key in seen_sources:
-            raise TexturePackError("duplicate BG index or OAM index in one capture")
+            raise TexturePackError("duplicate BG tile/palette slot or duplicate BG/OAM entry")
         seen_sources.add(source_key)
 
     output_file = _safe_output_path(root, output_path)
