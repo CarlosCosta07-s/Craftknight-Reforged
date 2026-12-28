@@ -12,11 +12,11 @@ Turn **Summon Night: Swordcraft Story 2** into a genuine PC remaster, not just a
 - Lighting, shadows, weather, and interior light become scene-aware effects rather than a blur or glow filter over the entire screen.
 - Menus and HUD are reorganized for modern aspect ratios using the game's own visual language and actual game systems.
 
-The supplied references are style and technology references only. Do not reuse Pokémon branding, logos, menu labels, iconography, creatures, assets, or layout assumptions that do not belong to Summon Night.
+The supplied Eastward and other-game references are technique-only. Every visible image, texture, sprite, font, icon, pattern, prop and UI element in the finished remaster must originate in Summon Night: Swordcraft Story 2 or be technically derived from its original art. No Eastward assets, other-game art, stock/downloaded textures, external models, image-library art or AI-generated substitute artwork may be used. New geometry must reconstruct forms confirmed by the original game's captures and map data.
 
 ## Eastward-inspired production and rendering pipeline
 
-The detailed technical adaptation, asset decomposition rules, material channels, lighting pipeline and implementation status are documented in [EASTWARD_TECHNICAL_ADAPTATION.md](EASTWARD_TECHNICAL_ADAPTATION.md). The target is a 3D environment with the original game's 2D camera composition and unmodified pixel-art characters, not a generic isometric remake.
+The detailed technical adaptation, asset decomposition rules, material channels, lighting pipeline, strict original-art rule and provenance validation are documented in [EASTWARD_TECHNICAL_ADAPTATION.md](EASTWARD_TECHNICAL_ADAPTATION.md). The target is a 3D environment with the original game's 2D camera composition and unmodified pixel-art characters, not a generic isometric remake.
 
 ## What the references mean for this game
 
@@ -57,7 +57,7 @@ Do not blur sprite textures to simulate lighting. Sprite outlines and pixel boun
 Rebuild the host presentation of menus around the game's real systems:
 
 - Use a widescreen layout with a clear gameplay window and contextual panels.
-- Use the original game's fonts, iconography, colors, borders, motifs, and recognizable menu language wherever those assets can be identified.
+- Use only the original game's fonts, iconography, colors, borders, motifs, and recognizable menu artwork. Reorganize those existing assets for modern screens; do not replace them with external fonts, icon packs or newly invented visual identity.
 - Organize only existing game functions: status, equipment, items, weapon crafting/forge, dialogue choices, shops, saves, and battle commands where those screens actually exist.
 - Design selection, focus, tooltips, keyboard, mouse, and controller navigation as one coherent system.
 - The interface must remain inside the game presentation. No external developer-looking window or unrelated overlay.
