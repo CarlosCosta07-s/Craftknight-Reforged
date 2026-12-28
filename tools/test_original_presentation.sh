@@ -61,4 +61,10 @@ fi
     -o "$BUILD_DIR/original_presentation_contract"
 "$BUILD_DIR/original_presentation_contract"
 
+"$CXX" -std=c++17 -Wall -Wextra -Wpedantic \
+    -I"$ROOT_DIR/src" \
+    "$ROOT_DIR/tests/widescreen_validation_test.cpp" \
+    -o "$BUILD_DIR/widescreen_validation_test"
+"$BUILD_DIR/widescreen_validation_test"
+
 echo "Original Mode presentation checks: PASS"
