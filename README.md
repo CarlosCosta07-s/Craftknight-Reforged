@@ -152,7 +152,7 @@ documentar e capture seu estado:
 
 ```sh
 python tools/capture_gba_ui_state.py --label town-player-idle --include-ewram
-python tools/render_gba_ui_capture.py build/ui-captures/town-player-idle.json --export-obj-catalog --export-bg-tiles --export-bg-tiles
+python tools/render_gba_ui_capture.py build/ui-captures/town-player-idle.json --export-obj-catalog --export-bg-tiles
 python tools/build_remaster_capture_manifest.py \
   --capture build/ui-captures/town-player-idle.json \
   --render build/ui-captures/town-player-idle-rendered/town-player-idle.render.json \
@@ -162,6 +162,9 @@ python tools/pack_remaster_textures.py \
   build/remaster-scenes/town-player-idle/manifest.json \
   --out build/remaster-scenes/town-player-idle/textures.snrtx \
   --tilemap-out build/remaster-scenes/town-player-idle/tilemaps.sntm
+
+cmake -S src/remaster -B build/remaster-preview -DCMAKE_BUILD_TYPE=Release
+cmake --build build/remaster-preview --target CraftknightRemasterScenePreview
 ```
 
 A ferramenta salva screenshot, VRAM, paletas, OAM e registradores de vídeo em
@@ -205,6 +208,17 @@ a orientação nem a escala do mundo, e essa base plana não cria paredes,
 telhados ou outros volumes 3D. Esses elementos ainda dependem de reconstrução
 confirmada nas capturas originais. Os arquivos `.snrtx` e `.sntm` ficam em
 `build/` e não são enviados ao repositório.
+
+Para gerar uma prévia CPU, crie `build/remaster-scenes/town-player-idle/preview.cfg`
+com as calibrações medidas para a cena e execute o alvo
+`CraftknightRemasterScenePreview`. O arquivo deve declarar câmera, resolução,
+origem/eixos do plano de tela dos sprites e, para cada `bgN.enabled=true`,
+origem, eixo X/Y por tile e normal frontal. Os vetores de pixel e a escala
+`sprite_texel_scale` devem representar o mesmo tamanho de texel nos dois
+eixos. A ferramenta rejeita calibração incompleta e só lê/grava arquivos em
+`build/`; a saída é um `.ppm` local. Consulte
+`docs/REMSTER_FIRST_SLICE.md` para o formato completo. Esse preview é
+isolado do jogo e não ativa o modo remaster na janela.
 
 ### O que ainda não foi ativado
 
