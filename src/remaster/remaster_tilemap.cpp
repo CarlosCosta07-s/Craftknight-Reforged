@@ -76,7 +76,7 @@ Vec3 normalize(Vec3 v) noexcept {
 bool valid_tilemap(const RemasterTilemap& tilemap) {
     if(tilemap.background_index>3||
        (tilemap.color_depth!=4&&tilemap.color_depth!=8)||
-       tilemap.width_tiles==0||tilemap.height_tiles==0||
+       tilemap.priority>3||tilemap.width_tiles==0||tilemap.height_tiles==0||
        tilemap.width_tiles>kMaxMapDimension||
        tilemap.height_tiles>kMaxMapDimension||
        tilemap.scroll_x>511||tilemap.scroll_y>511)
@@ -131,7 +131,7 @@ bool load_remaster_tilemap_catalog(
         set_error(error,"remaster tilemap catalog header is invalid");
         return false;
     }
-    if(version!=1||count==0||count>kMaxTilemapCount) {
+    if(version!=2||count==0||count>kMaxTilemapCount) {
         set_error(error,"remaster tilemap catalog version or map count is unsupported");
         return false;
     }
@@ -157,10 +157,11 @@ bool load_remaster_tilemap_catalog(
 
     for(std::uint16_t map_index=0;map_index<count;++map_index) {
         RemasterTilemap tilemap;
-        std::uint8_t depth=0;
+        std::uint8_t depth=0,priority=0,reserved=0;
         std::uint32_t cell_count=0;
         if(!read_u8(input,&tilemap.background_index)||
-           !read_u8(input,&depth)||
+           !read_u8(input,&depth)||!read_u8(input,&priority)||
+           !read_u8(input,&reserved)||
            !read_u16(input,&tilemap.width_tiles)||
            !read_u16(input,&tilemap.height_tiles)||
            !read_u16(input,&tilemap.scroll_x)||
@@ -172,8 +173,9 @@ bool load_remaster_tilemap_catalog(
             return false;
         }
         tilemap.color_depth=depth;
+        tilemap.priority=priority;
         if(tilemap.background_index>3||!seen_backgrounds.insert(tilemap.background_index).second||
-           (depth!=4&&depth!=8)||tilemap.width_tiles==0||
+           (depth!=4&&depth!=8)||priority>3||reserved!=0||tilemap.width_tiles==0||
            tilemap.height_tiles==0||tilemap.width_tiles>kMaxMapDimension||
            tilemap.height_tiles>kMaxMapDimension||tilemap.scroll_x>511||
            tilemap.scroll_y>511||
