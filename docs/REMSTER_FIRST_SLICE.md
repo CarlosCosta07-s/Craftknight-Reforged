@@ -58,11 +58,12 @@ captured grid coordinate. Empty/fully transparent tiles remain empty cells.
 The manifest builder verifies each tile texture against its source BG/tile/
 palette tuple.
 
-The packer writes two local files: `textures.snrtx` contains the BG/OBJ pixels,
-and `tilemaps.sntm` contains the captured grid, scroll, VRAM map/character
-base offsets and per-cell texture indices. The C++ loader checks that the
-embedded USA ROM identity matches the texture catalog and rejects cells that
-point at the wrong BG, tile, palette or color depth.
+The packer writes two local files: `textures.snrtx` (`SNRTX001 v2`)
+contains the BG/OBJ pixels and signed OAM screen positions; `tilemaps.sntm`
+(`SNTMAP01 v2`) contains the captured grid, scroll, BG priority, VRAM map/
+character base offsets and per-cell texture indices. The C++ loaders check
+that the embedded USA ROM identity matches and reject cells that point at the
+wrong BG, tile, palette or color depth.
 
 `build_remaster_tilemap_mesh` turns only the captured BG cells with visible
 source textures into a flat grid-aligned mesh. Its caller must provide a
@@ -72,6 +73,14 @@ positions are never silently reinterpreted as world coordinates. This builds
 a floor/base layer only. It does not create elevations, walls, roofs or props,
 and it does not claim that the currently loaded VRAM tilemap is the complete
 world map.
+
+`remaster_scene_builder.*` now combines the requested BG tilemap meshes and
+captured OBJ sprites into one CPU `Scene`. It applies original BG priority,
+OBJ priority, OBJ-over-BG tie rules and OAM/BG index ordering only when camera
+depth is equal; true 3D depth remains the primary occlusion rule. The builder
+still requires a calibrated world transform for every selected BG layer and
+for the OAM screen grid. No screen coordinate is treated as a world coordinate
+by default.
 
 ## Evidence required before modeling
 
@@ -124,10 +133,11 @@ Any context or target failure must return to Original Mode.
 
 ## What the current code provides
 
-`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The dedicated remaster CI workflow passed on commit `573ab97`: all six
-C++ CTest suites and 65 Python asset/capture/provenance/texture-packing tests
-were green. The C++ suite includes the `SNTMAP01` reader and calibrated flat
-tilemap mesh builder. These results verify the isolated CPU renderer and
+`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The dedicated remaster CI workflow passed on commit `44900f2`: all seven
+C++ CTest suites and 68 Python asset/capture/provenance/texture-packing tests
+were green. The C++ suite includes the `SNRTX001 v2` and `SNTMAP01 v2`
+readers, calibrated flat tilemap mesh builder, scene assembly, and equal-depth
+BG/OBJ composition rules. These results verify the isolated CPU renderer and
 resource pipeline, not an in-game scene or GPU/window integration.
 
 `src/remaster/software_renderer.*` is a separate CPU reference renderer. The capture renderer exports regular OBJ frames as a local `SNOBJTX1` catalog
