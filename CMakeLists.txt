@@ -4,8 +4,9 @@ project(CraftknightReforged VERSION 0.0.1 LANGUAGES C CXX)
 set(GBARECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/gbarecomp" CACHE PATH "Shared engine")
 set(GBARECOMP_ROM "${CMAKE_CURRENT_SOURCE_DIR}/roms/swordcraft2_usa.gba" CACHE FILEPATH "Your own ROM dump")
 
-# Optional host-side pixel-art enhancement filters (xBR and ScaleFX).
-# They do not modify the ROM, guest memory, or original game assets.
+# Legacy optional host-side smoothing filters (xBR and ScaleFX).
+# Kept opt-in; the default presentation is crisp nearest-neighbor integer scaling.
+# Filters do not modify the ROM, guest memory, or original game assets.
 set(GBARECOMP_ENABLE_PIXEL_FILTERS ON CACHE BOOL "Craftknight pixel smoothing filters" FORCE)
 
 include("${GBARECOMP_ROOT}/cmake/GbaGame.cmake")
@@ -15,7 +16,7 @@ gbarecomp_add_game(CraftknightReforged
     WINDOW_TITLE "Craftknight Reforged"
     SOURCES src/main.cpp src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp)
 
-# User-selectable, opt-in image smoothing in the launcher's Mods page.
+# Legacy smoothing filters remain explicitly optional in the launcher's Mods page.
 gbarecomp_target_pixel_smoothing(CraftknightReforged
     PACKAGE craftknight.display-enhancements
     FEATURE pixel-smoothing
