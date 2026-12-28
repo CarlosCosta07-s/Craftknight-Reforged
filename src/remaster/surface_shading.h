@@ -2,6 +2,7 @@
 
 #include "remaster_types.h"
 
+#include <string>
 #include <vector>
 
 namespace craftknight::remaster {
