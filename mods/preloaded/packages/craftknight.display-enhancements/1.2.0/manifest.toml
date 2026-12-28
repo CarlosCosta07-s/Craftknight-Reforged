@@ -85,3 +85,14 @@ default_enabled = true
 [[plugin]]
 feature = "mouse-menus"
 id = "craftknight.mouse-menus"
+
+[[feature]]
+id = "command-menu"
+name = "PC Command Menu"
+description = "Replaces the field COMMAND menu with a PC layout built from the game's own art and font."
+group = "Menus"
+default_enabled = true
+
+[[plugin]]
+feature = "command-menu"
+id = "craftknight.command-menu"

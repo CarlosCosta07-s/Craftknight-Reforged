@@ -1,0 +1,121 @@
+diff --git a/src/gba/gba_io.h b/src/gba/gba_io.h
+index dd508f6..0eb226a 100644
+--- a/src/gba/gba_io.h
++++ b/src/gba/gba_io.h
+@@ -223,9 +223,12 @@ public:
+     void set_keyinput(uint16_t keys);
+     void set_synthesized_keyinput(uint16_t keys);
+     uint16_t host_keyinput() const { return host_keyinput_; }
++    // Host keys hidden from the guest (1 = hidden) while a game-drawn screen
++    // owns them. Synthesized keys are not affected.
++    void set_blocked_keyinput(uint16_t mask) { blocked_keys_ = mask; }
+     uint16_t synthesized_keyinput() const { return synth_keyinput_; }
+     uint16_t composed_keyinput() const {
+-        return static_cast<uint16_t>(host_keyinput_ & synth_keyinput_ & 0x03FFu);
++        return static_cast<uint16_t>((host_keyinput_ | blocked_keys_) & synth_keyinput_ & 0x03FFu);
+     }
+ 
+     // Advance hardware timers by CPU cycles. Timer overflows raise IRQs,
+@@ -290,6 +293,7 @@ private:
+     // the composed register value in io_ is what savestates capture).
+     uint16_t host_keyinput_ = 0x03FFu;
+     uint16_t synth_keyinput_ = 0x03FFu;
++    uint16_t blocked_keys_ = 0;
+     std::size_t unmapped_count_ = 0;
+     std::size_t dma_runs_[4]  = {0, 0, 0, 0};
+     std::size_t dma_words_[4] = {0, 0, 0, 0};
+diff --git a/src/runtime/host_overlay.h b/src/runtime/host_overlay.h
+index 93b2751..9d44bd3 100644
+--- a/src/runtime/host_overlay.h
++++ b/src/runtime/host_overlay.h
+@@ -33,6 +33,17 @@ class HostOverlay {
+ public:
+     virtual ~HostOverlay() = default;
+ 
++    // The RGB888 game picture of this present (read only), or nullptr.
++    virtual const std::uint8_t* game_frame(int* width, int* height) const {
++        *width = *height = 0;
++        return nullptr;
++    }
++    // Draws a game-composed ARGB8888 screen over the whole window, centred at
++    // the largest whole-number scale. Returns the rectangle it covered.
++    virtual PresentationLayout screen_image(const std::uint32_t*, int, int) {
++        return {};
++    }
++
+     // Geometry of this present.
+     virtual int drawable_width() const = 0;
+     virtual int drawable_height() const = 0;
+diff --git a/src/runtime/host_window.cpp b/src/runtime/host_window.cpp
+index 3384dd8..b49298b 100644
+--- a/src/runtime/host_window.cpp
++++ b/src/runtime/host_window.cpp
+@@ -379,6 +379,9 @@ struct Backend {
+ #endif
+     SDL_Texture* resident_frame = nullptr;
+     Uint32        texture_format = SDL_PIXELFORMAT_RGB24;
++    const uint8_t* last_rgb = nullptr;   // game picture of the current present
++    int last_rgb_w = 0, last_rgb_h = 0;
++    mutable std::vector<uint8_t> read_back;  // for HostOverlay::game_frame
+     std::vector<uint32_t> packed_upload;
+     std::vector<uint8_t> presentation_upload;
+     SDL_AudioDeviceID audio_dev = 0;
+@@ -895,6 +898,48 @@ public:
+     int drawable_width() const override { return b_->last_drawable_w; }
+     int drawable_height() const override { return b_->last_drawable_h; }
+     PresentationLayout game_rect() const override { return b_->last_layout; }
++    const std::uint8_t* game_frame(int* w, int* h) const override {
++        *w = b_->last_rgb_w;
++        *h = b_->last_rgb_h;
++        if (b_->last_rgb) return b_->last_rgb;
++#if defined(GBARECOMP_GPU_HD_EXPERIMENT)
++        // The GPU renderer keeps the picture in a texture; copy it out.
++        unsigned gw = 0, gh = 0;
++        if (b_->hd_gpu && b_->hd_gpu->readback(b_->read_back, gw, gh)) {
++            *w = static_cast<int>(gw);
++            *h = static_cast<int>(gh);
++            return b_->read_back.data();
++        }
++#endif
++        *w = *h = 0;
++        return nullptr;
++    }
++    PresentationLayout screen_image(const std::uint32_t* argb, int w, int h) override {
++        static SDL_Texture* texture = nullptr;
++        static SDL_Renderer* owner = nullptr;
++        static int tw = 0, th = 0;
++        const int dw = b_->last_drawable_w, dh = b_->last_drawable_h;
++        if (!argb || w <= 0 || h <= 0 || dw <= 0 || dh <= 0) return {};
++        if (owner != b_->renderer || tw != w || th != h) {
++            if (texture && owner == b_->renderer) SDL_DestroyTexture(texture);
++            texture = SDL_CreateTexture(b_->renderer, SDL_PIXELFORMAT_ARGB8888,
++                                        SDL_TEXTUREACCESS_STREAMING, w, h);
++            owner = b_->renderer;
++            tw = w;
++            th = h;
++        }
++        if (!texture) return {};
++        SDL_UpdateTexture(texture, nullptr, argb, w * 4);
++        const int whole = std::min(dw / w, dh / h);
++        const int out_w = whole > 0 ? w * whole : dw;
++        const int out_h = whole > 0 ? h * whole : dw * h / w;
++        const SDL_Rect dst{(dw - out_w) / 2, (dh - out_h) / 2, out_w, out_h};
++        SDL_SetRenderDrawBlendMode(b_->renderer, SDL_BLENDMODE_NONE);
++        SDL_SetRenderDrawColor(b_->renderer, 0, 0, 0, 255);
++        SDL_RenderFillRect(b_->renderer, nullptr);
++        SDL_RenderCopy(b_->renderer, texture, nullptr, &dst);
++        return {dst.x, dst.y, dst.w, dst.h};
++    }
+     int view_width() const override { return b_->base_w; }
+     int view_height() const override { return b_->base_h; }
+     float drawable_px_per_mm() const override { return b_->px_per_mm; }
+@@ -2832,6 +2877,9 @@ void HostWindow::present(const uint8_t* rgb888, unsigned sampled_w, unsigned sam
+     if (!rgb888 && !frame_texture) return;
+     if (!sampled_w) sampled_w = unsigned(b->base_w);
+     if (!sampled_h) sampled_h = unsigned(b->base_h);
++    b->last_rgb = rgb888;
++    b->last_rgb_w = rgb888 ? int(sampled_w) : 0;
++    b->last_rgb_h = rgb888 ? int(sampled_h) : 0;
+ #if defined(GBARECOMP_ENABLE_PIXEL_FILTERS)
+     const PixelFilterKind filter = pixel_filter();
+     if (rgb888 && filter != PixelFilterKind::Off) {

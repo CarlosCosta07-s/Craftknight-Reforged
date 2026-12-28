@@ -250,8 +250,8 @@ nota de semelhança artificial.
 
 ### O que ainda não foi ativado
 
-- **Menus PC redesenhados:** o redesenho visual ainda não foi feito. Já há
-  controle por mouse (veja abaixo).
+- **Menus PC redesenhados:** só o menu COMMAND foi refeito (veja abaixo); os
+  demais têm apenas controle por mouse.
 - Recursos que não combinam com o jogo — como Nuzlocke, estádios de batalha
   Pokémon ou modos de dificuldade próprios de Pokémon — não fazem parte deste port.
 
@@ -295,6 +295,26 @@ Notas de engenharia reversa: registros das listas em `0x03003190`, `0x18C`
 bytes cada: `+0x00` estado (3 = aceita entrada), `+0x02/+0x03` posição em
 tiles, `+0x07` linhas visíveis, `+0x0A` primeiro item mostrado, `+0x0C` linha do
 cursor, `+0x154` total de itens.
+
+## Menu COMMAND para PC
+
+Ligado por padrão (**Mods → Menus**). Substitui o menu COMMAND do campo por uma
+tela única com as dez opções e o status do personagem. Fundo, molduras, título,
+martelo e bloco de status são copiados da imagem do próprio jogo, e o texto usa
+a fonte da sua ROM; nada é extraído para o repositório. O menu do jogo continua
+rodando por baixo e é comandado só pelos botões dele, sem escrever na memória.
+
+Teclado (setas, `X` confirma, `Z` volta), controle e mouse. As telas internas
+(Equipment, Status, Options etc.) continuam as originais. Testado no Linux, sem
+controle físico, logo após o primeiro combate; 16:9 e a protagonista Aera ainda
+não foram testados.
+
+Notas de engenharia reversa: personagem em `0x02001000` (`+0x01` nível, `+0x04`
+nome em Shift-JIS, `+0x1E` HP máximo, `+0x20` HP, `+0x22/+0x2C/+0x36`
+ATK/DEF/AGL, `+0x4C` EXP, `+0x50` próximo nível); dinheiro em `0x02001524`;
+local em `0x02001528`; fonte 1bpp em `0x08945550` (`A`), 24 bytes por letra;
+o registro da lista guarda em `+0x178` a tabela da página (`0x084FCA44` e
+`0x084FCA64`); opções bloqueadas usam a paleta 1 no BG2.
 
 ## Compilar no Windows
 
@@ -379,6 +399,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `src/hard_mode.cpp` | Modo difícil |
 | `src/widescreen.cpp` | Tela 16:9 |
 | `src/mouse_menu.cpp` | Mouse nos menus |
+| `src/command_menu.cpp` | Menu COMMAND para PC |
 | `mods/preloaded/` | Pacote declarativo de melhorias visuais opcionais |
 
 ## Licenças

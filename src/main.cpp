@@ -1,4 +1,5 @@
 // Craftknight Reforged: title declaration for the shared gbarecomp host.
+#include "command_menu.h"
 #include "game_entry.h"
 #include "mouse_menu.h"
 #include "widescreen.h"
@@ -26,6 +27,7 @@ void configure_game(gbarecomp::RunOptions& opts, bool /*mobile*/) {
     // Widescreen is offered through Mods, not as a generic display setting.
     craftknight::configure_widescreen(opts);
     craftknight::configure_mouse_menu(opts);
+    craftknight::configure_command_menu(opts);
     opts.launcher_expose_widescreen = false;
     opts.launcher_expose_adaptive_view = false;
 }

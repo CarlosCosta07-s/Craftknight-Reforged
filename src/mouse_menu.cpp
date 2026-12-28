@@ -9,6 +9,8 @@
 // key is pressed, so the records are read directly each frame.
 #include "mouse_menu.h"
 
+#include "command_menu.h"
+
 #include "mod_runtime.h"
 #include "runtime_arm.h"
 #include "touch_input.h"
@@ -88,6 +90,13 @@ void press(std::uint16_t key) {
 
 std::uint16_t input(const gbarecomp::TouchFrameInfo* info) {
     if (!g_enabled) return 0x03FF;
+    if (craftknight::command_menu_visible()) {  // that screen handles the mouse
+        g_mouse = {};
+        g_target = -1;
+        g_confirm = false;
+        g_hold = g_gap = 0;
+        return 0x03FF;
+    }
 
     const uint32_t record = active_list();
     const bool ready = record != 0;

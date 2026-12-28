@@ -167,6 +167,9 @@ persistence policy, and a test before it appears in the menu.
 
 ## Current status
 
+- The field COMMAND menu has a PC version (`src/command_menu.cpp`). It composes
+  its art and font from the running game and drives the original menu with
+  normal button presses. Submenus are still the original screens.
 - The exact 16 MiB USA ROM identity was verified locally (SHA-1 and CRC32).
 - The scanner found 2,810 LZ77 candidates. In the selected 256-byte to 64-KiB
   range, 722 are 32-byte aligned and 139 are 64-byte aligned; the latter set
