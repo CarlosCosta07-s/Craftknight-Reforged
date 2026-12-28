@@ -106,3 +106,34 @@ a window smaller than the native image.
 This is an automated geometry and pixel-copy regression gate. It does not replace
 visual validation inside the game: title, dialogue, menus, exploration, battles,
 effects, and transitions still need direct PNG captures from real gameplay.
+
+## Original-mode graphics code audit — 2026-12-28
+
+The source review found and corrected two widescreen-path defects:
+
+- The frame callback supplied a tilemap provider but never enabled
+  `g_ws_authored_margin_layers`. The GBA PPU intentionally fails closed when
+  authored margin layers are not authorized, so the expanded field could stay
+  black despite a valid full-map source. The callback now enables authored
+  margins only when the Widescreen feature is active and both scene layers pass
+  the live map/ring checks. Other scenes remain pillarboxed.
+- Tilemap bounds used a 32-bit `address + size` expression. A wrapped sum could
+  make an out-of-range guest address pass the validation check. The new range
+  helper validates alignment and the complete tilemap size using subtraction
+  within the EWRAM address window.
+
+The reset path now clears the provider it owns and disables authored margins,
+preventing a stale field-rendering policy from surviving a feature reset.
+Automated checks cover the enabled/disabled/invalid-scene policy and EWRAM
+boundary, alignment, empty-range, and overflow cases.
+
+**Still requiring in-game visual validation:** BG3 deliberately keeps its
+native wrapped tilemap in the widened margins, and arbitrary OBJ sprites are
+not yet independently reconstructed for the extra columns. Their appearance
+must be checked in real field scenes before the optional widescreen mode is
+treated as visually complete. The Original Mode native 240x160 path is not
+changed by these fixes.
+
+The automated workflow currently checks geometry and presentation-copy
+behavior; it does not replace direct captures of title, dialogue, menus,
+exploration, battles, effects, and transitions.
