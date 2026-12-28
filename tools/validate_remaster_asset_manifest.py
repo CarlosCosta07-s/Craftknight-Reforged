@@ -158,6 +158,18 @@ def validate_manifest(manifest_path: Path, root: Path) -> list[str]:
                          f"sprite asset {asset_id} must identify valid source tile numbers")
                 _require(kind in {"sprite_texture", "ui_texture"},
                          f"asset {asset_id} cannot use OBJ provenance for kind {kind}")
+                if kind == "sprite_texture":
+                    screen_x, screen_y = source.get("screen_x"), source.get("screen_y")
+                    width, height = source.get("width"), source.get("height")
+                    _require(isinstance(screen_x, int) and not isinstance(screen_x, bool) and
+                             -256 <= screen_x <= 255 and
+                             isinstance(screen_y, int) and not isinstance(screen_y, bool) and
+                             -96 <= screen_y <= 159,
+                             f"sprite asset {asset_id} must preserve valid captured OAM screen coordinates")
+                    _require(isinstance(width, int) and not isinstance(width, bool) and
+                             isinstance(height, int) and not isinstance(height, bool) and
+                             1 <= width <= 64 and 1 <= height <= 64,
+                             f"sprite asset {asset_id} must preserve its original OAM dimensions")
             else:
                 _require(isinstance(source.get("background_index"), int) and
                          not isinstance(source.get("background_index"), bool) and
