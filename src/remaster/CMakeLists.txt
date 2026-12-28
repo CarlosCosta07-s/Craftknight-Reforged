@@ -37,4 +37,4 @@ add_custom_target(CraftknightRemasterPrototypeCheck
 add_custom_target(CraftknightRemasterRenderBlockout
     COMMAND $<TARGET_FILE:CraftknightRemasterBlockout> "${CMAKE_BINARY_DIR}/remaster-blockout.ppm"
     DEPENDS CraftknightRemasterBlockout
-    COMMENT "Rendering experimental 2.5D blockout with placeholder assets" VERBATIM)
+    COMMENT "DEBUG ONLY: rendering synthetic placeholder blockout; not remaster art" VERBATIM)
