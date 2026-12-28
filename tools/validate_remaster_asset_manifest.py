@@ -17,7 +17,7 @@ from typing import Any
 GAME_TITLE = "Summon Night: Swordcraft Story 2"
 ROM_SHA1 = "cbc4382b1fff2e1b2d3112ae8fbf290aec662121"
 ALLOWED_KINDS = {
-    "albedo", "sprite_texture", "ui_texture", "normal_map",
+    "albedo", "sprite_texture", "ui_texture", "tile_texture", "normal_map",
     "height_map", "emissive_mask", "occlusion_mask", "surface_mask",
 }
 DIRECT_SOURCES = {"gba_obj_capture", "gba_bg_capture"}
@@ -148,18 +148,38 @@ def validate_manifest(manifest_path: Path, root: Path) -> list[str]:
             _require(capture_id in capture_ids,
                      f"asset {asset_id} references an unknown original capture")
             if source_kind == "gba_obj_capture":
-                _require(isinstance(source.get("oam_indices"), list) and source["oam_indices"],
-                         f"sprite asset {asset_id} must identify its OAM indices")
-                _require(isinstance(source.get("tile_numbers"), list) and source["tile_numbers"],
-                         f"sprite asset {asset_id} must identify its source tile numbers")
+                _require(isinstance(source.get("oam_indices"), list) and source["oam_indices"] and
+                         all(isinstance(value, int) and not isinstance(value, bool) and
+                             0 <= value < 128 for value in source["oam_indices"]),
+                         f"sprite asset {asset_id} must identify valid OAM indices")
+                _require(isinstance(source.get("tile_numbers"), list) and source["tile_numbers"] and
+                         all(isinstance(value, int) and not isinstance(value, bool) and
+                             0 <= value <= 1023 for value in source["tile_numbers"]),
+                         f"sprite asset {asset_id} must identify valid source tile numbers")
+                _require(kind in {"sprite_texture", "ui_texture"},
+                         f"asset {asset_id} cannot use OBJ provenance for kind {kind}")
             else:
                 _require(isinstance(source.get("background_index"), int) and
+                         not isinstance(source.get("background_index"), bool) and
                          0 <= source["background_index"] <= 3,
                          f"BG asset {asset_id} must identify BG0-BG3")
-                _require(isinstance(source.get("tile_numbers"), list) and source["tile_numbers"],
-                         f"BG asset {asset_id} must identify source tile numbers")
-            _require(kind in {"albedo", "sprite_texture", "ui_texture"},
-                     f"derived channel {kind} must not claim to be a direct GBA texture")
+                _require(isinstance(source.get("tile_numbers"), list) and source["tile_numbers"] and
+                         all(isinstance(value, int) and not isinstance(value, bool) and
+                             0 <= value <= 1023 for value in source["tile_numbers"]),
+                         f"BG asset {asset_id} must identify valid source tile numbers")
+                _require(kind in {"albedo", "ui_texture", "tile_texture"},
+                         f"asset {asset_id} cannot use BG provenance for kind {kind}")
+                if kind == "tile_texture":
+                    depth = source.get("color_depth")
+                    bank = source.get("palette_bank")
+                    _require(len(source["tile_numbers"]) == 1 and depth in {"4bpp", "8bpp"},
+                             f"BG tile texture {asset_id} must identify one tile and its color depth")
+                    _require(
+                        (depth == "4bpp" and isinstance(bank, int) and
+                         not isinstance(bank, bool) and 0 <= bank <= 15) or
+                        (depth == "8bpp" and bank == 255),
+                        f"BG tile texture {asset_id} has an invalid palette bank",
+                    )
             asset_by_id[asset_id] = asset
         elif source_kind == DERIVED_SOURCE:
             parents = source.get("parent_asset_ids")
@@ -238,6 +258,80 @@ def validate_manifest(manifest_path: Path, root: Path) -> list[str]:
             _require(material_id in asset_by_id,
                      f"geometry {geometry_id} references unknown material {material_id}")
 
+    tilemaps = manifest.get("tilemaps", [])
+    _require(isinstance(tilemaps, list), "tilemaps must be a list")
+    tilemap_ids: set[str] = set()
+    used_tile_assets: set[str] = set()
+    for index, tilemap in enumerate(tilemaps):
+        _require(isinstance(tilemap, dict), f"tilemaps[{index}] must be an object")
+        tilemap_id = tilemap.get("id")
+        _require(isinstance(tilemap_id, str) and tilemap_id and tilemap_id not in tilemap_ids,
+                 f"tilemaps[{index}] has a missing or duplicate id")
+        tilemap_ids.add(tilemap_id)
+        bg_index = tilemap.get("background_index")
+        _require(isinstance(bg_index, int) and not isinstance(bg_index, bool) and
+                 0 <= bg_index <= 3,
+                 f"tilemap {tilemap_id} has an invalid BG index")
+        width_tiles, height_tiles = tilemap.get("width_tiles"), tilemap.get("height_tiles")
+        _require(isinstance(width_tiles, int) and not isinstance(width_tiles, bool) and
+                 isinstance(height_tiles, int) and not isinstance(height_tiles, bool) and
+                 1 <= width_tiles <= 64 and 1 <= height_tiles <= 64 and
+                 width_tiles * height_tiles <= 4096,
+                 f"tilemap {tilemap_id} dimensions are invalid")
+        scroll = tilemap.get("scroll")
+        _require(isinstance(scroll, list) and len(scroll) == 2 and
+                 all(isinstance(value, int) and not isinstance(value, bool) and
+                     0 <= value <= 511 for value in scroll),
+                 f"tilemap {tilemap_id} scroll is invalid")
+        depth = tilemap.get("color_depth")
+        _require(depth in {"4bpp", "8bpp"}, f"tilemap {tilemap_id} color depth is invalid")
+        cells = tilemap.get("cells")
+        _require(isinstance(cells, list) and len(cells) == width_tiles * height_tiles,
+                 f"tilemap {tilemap_id} cell count is invalid")
+        cell_positions: set[tuple[int, int]] = set()
+        for cell_index, cell in enumerate(cells):
+            _require(isinstance(cell, dict),
+                     f"tilemap {tilemap_id} cell {cell_index} must be an object")
+            x, y = cell.get("cell_x"), cell.get("cell_y")
+            tile_number, bank = cell.get("tile_number"), cell.get("palette_bank")
+            _require(isinstance(x, int) and not isinstance(x, bool) and
+                     isinstance(y, int) and not isinstance(y, bool) and
+                     0 <= x < width_tiles and 0 <= y < height_tiles and
+                     (x, y) not in cell_positions,
+                     f"tilemap {tilemap_id} has invalid or duplicate cell coordinates")
+            cell_positions.add((x, y))
+            _require(isinstance(tile_number, int) and not isinstance(tile_number, bool) and
+                     0 <= tile_number <= 1023 and
+                     isinstance(cell.get("hflip"), bool) and
+                     isinstance(cell.get("vflip"), bool),
+                     f"tilemap {tilemap_id} cell source metadata is invalid")
+            if depth == "8bpp":
+                _require(bank == 255,
+                         f"tilemap {tilemap_id} 8bpp cell must use palette marker 255")
+            else:
+                _require(isinstance(bank, int) and not isinstance(bank, bool) and
+                         0 <= bank <= 15,
+                         f"tilemap {tilemap_id} 4bpp cell palette is invalid")
+            tile_asset_id = cell.get("tile_asset_id")
+            if tile_asset_id is not None:
+                _require(tile_asset_id in asset_by_id and
+                         asset_by_id[tile_asset_id]["kind"] == "tile_texture",
+                         f"tilemap {tilemap_id} references an unknown tile texture")
+                tile_source = asset_by_id[tile_asset_id]["source"]
+                _require(tile_source["kind"] == "gba_bg_capture" and
+                         tile_source.get("background_index") == bg_index and
+                         tile_source.get("tile_numbers") == [tile_number] and
+                         tile_source.get("color_depth") == depth and
+                         tile_source.get("palette_bank") == bank,
+                         f"tilemap {tilemap_id} cell does not match its original tile asset")
+                used_tile_assets.add(tile_asset_id)
+    all_tile_assets = {
+        asset_id for asset_id, asset in asset_by_id.items()
+        if asset["kind"] == "tile_texture"
+    }
+    _require(all_tile_assets == used_tile_assets,
+             "every original BG tile texture must be referenced by a captured tilemap")
+
     materials = manifest.get("materials", [])
     _require(isinstance(materials, list), "materials must be a list")
     material_ids: set[str] = set()
@@ -249,7 +343,7 @@ def validate_manifest(manifest_path: Path, root: Path) -> list[str]:
         material_ids.add(material_id)
         albedo_id = material.get("albedo_asset_id")
         _require(albedo_id in asset_by_id and
-                 asset_by_id[albedo_id]["kind"] in {"albedo", "sprite_texture", "ui_texture"},
+                 asset_by_id[albedo_id]["kind"] in {"albedo", "sprite_texture", "ui_texture", "tile_texture"},
                  f"material {material_id} needs albedo from original game art")
         for field, expected_kind in (
             ("normal_map_asset_id", "normal_map"),
@@ -268,6 +362,7 @@ def validate_manifest(manifest_path: Path, root: Path) -> list[str]:
         f"assets: {len(asset_by_id)} (all original or derived from original)",
         f"geometry: {len(geometry_ids)} (all reconstructed from original)",
         f"materials: {len(material_ids)}",
+        f"tilemaps: {len(tilemap_ids)}",
     ]
 
 
