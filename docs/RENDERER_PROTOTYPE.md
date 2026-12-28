@@ -125,13 +125,20 @@ placeholder image for renderer debugging only. It is not approved remaster
 art, must not be used as a target reference, and must not be shipped. The root
 project option CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER defaults to OFF.
 
-## Importer verification
+## Integrated validation
 
-The C++ catalog importer and its dedicated test source were also compiled
-independently with GCC 14, C++20, strict warnings and `-Werror`; the catalog
-tests passed. This validates the parser/mapping unit in isolation, not the full
-CMake subproject or an in-game integration. The Python capture-export tests are
-present in the suite but have not yet been executed in this environment.
+The GitHub Actions reference-test workflow completed successfully on commit
+`5e6d947d2ea382f2a55f34826cde3dafb09d` (run #4):
+
+- Isolated C++20 CMake project configured and built successfully.
+- All four CTest suites passed: contract, mesh/sprite renderer, GBA sprite
+  catalog importer, and surface shading.
+- All 37 Python asset/capture/provenance unit tests passed.
+
+This validates the reference renderer and toolchain only. It does not mean the
+experimental renderer is connected to the game window, that a real room has
+been reconstructed, or that the GPU/deferred renderer is implemented.
+
 
 ## Known limitations
 
