@@ -120,7 +120,7 @@ bool load_gba_sprite_catalog(const std::string& path,
         if(captured.oam_index>=kMaxSprites||seen_oam[captured.oam_index]||
            width==0||height==0||width>64||height>64||
            (captured.color_depth!=4&&captured.color_depth!=8)||
-           captured.object_mode>1||(flags&~std::uint8_t{3})!=0||
+           captured.object_mode!=0||(flags&~std::uint8_t{3})!=0||
            (captured.color_depth==4&&captured.palette_bank>15)||
            (captured.color_depth==8&&captured.palette_bank!=255)) {
             set_error(error,"OBJ texture catalog sprite metadata is invalid");
