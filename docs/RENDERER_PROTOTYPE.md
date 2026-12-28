@@ -146,6 +146,11 @@ reconstructed, or a GPU/deferred backend is available.
 - CPU reference backend only; not the final accelerated in-game renderer.
 - Not connected to SDL/window/context or the game's runtime.
 - The sprite catalog bridge parses captured regular OBJ textures/OAM metadata, but does not yet parse the live GBA map or animation state automatically. A local scene-manifest builder registers capture-derived BG/OBJ images and hashes the screenshot, raw VRAM, palette, OAM, IO and render metadata. The `SNRTX001` packer/loader bridges those verified RGBA files into C++ materials and sprites; calibrated world placement is still supplied by the scene builder.
+- The `SNTMAP01` companion file preserves the captured BG tilemap and source-
+  tile indices. `remaster_tilemap.*` can build a flat grid mesh only after an
+  explicit world origin, tile X/Y basis and front normal are supplied. This
+  file contains the hardware tilemap present in a capture, not proof of the
+  complete streamed world map.
 - CPU material shading is now integrated with the mesh rasterizer, but no GPU
   G-buffer/deferred renderer exists yet. There are no dynamic shadow maps,
   volumetric effects, particles, weather simulation, or final color pipeline.
@@ -153,6 +158,8 @@ reconstructed, or a GPU/deferred backend is available.
   Directional character facing must be selected from the original game's active
   sprite animation/frame data.
 - Geometry crossing the near plane is skipped rather than clipped.
+- The tilemap mesh is flat. Wall/roof/prop volume, vertical occlusion and the
+  3D reconstruction of scene objects still require verified original captures.
 - Debug town geometry and sprite textures are synthetic placeholders, not game
   assets and not a reconstruction of a real Summon Night area.
 
