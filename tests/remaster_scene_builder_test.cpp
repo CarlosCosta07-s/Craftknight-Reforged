@@ -31,6 +31,11 @@ RemasterTextureCatalog make_textures() {
     tile.texture.pixels.assign(64,{40,70,90,255});
     textures.assets.push_back(tile);
 
+    RemasterTextureAsset second_tile=tile;
+    second_tile.id="bg1_tile_0001_pal_02";
+    second_tile.source_index=1;
+    textures.assets.push_back(second_tile);
+
     RemasterTextureAsset sprite;
     sprite.id="obj_oam_007_frame0";
     sprite.kind=RemasterTextureKind::Sprite;
@@ -62,7 +67,14 @@ RemasterTilemapCatalog make_tilemaps() {
         {1,2,true,false,0},
         {0,0,false,false,kNoRemasterTileTexture}
     };
+    map.priority=2;
     catalog.tilemaps.push_back(map);
+
+    RemasterTilemap second_map=map;
+    second_map.background_index=1;
+    second_map.priority=0;
+    second_map.cells[0].texture_asset_index=2;
+    catalog.tilemaps.push_back(second_map);
     return catalog;
 }
 RemasterSceneBuildRequest make_request() {
@@ -74,6 +86,10 @@ RemasterSceneBuildRequest make_request() {
     layer.world_mapping.world_per_tile_y={0,-2,0};
     layer.world_mapping.front_normal={0,0,1};
     request.background_layers.push_back(layer);
+    RemasterBackgroundPlacement second_layer=layer;
+    second_layer.background_index=1;
+    second_layer.world_mapping.world_origin={30,20,0};
+    request.background_layers.insert(request.background_layers.begin(),second_layer);
 
     request.sprite_mapping.world_at_screen_origin={0,0,0};
     request.sprite_mapping.world_per_screen_x={0.25f,0,0};
@@ -100,14 +116,19 @@ int main() {
     check(build_remaster_scene_from_catalogs(
               textures,tilemaps,request,&scene,&stats,&error),
           "assembles original BG tilemap and captured OBJ sprites into one CPU scene");
-    check(stats.background_layers_built==1&&stats.textured_tile_cells==1&&
+    check(stats.background_layers_built==2&&stats.textured_tile_cells==2&&
           stats.sprites_built==1,
           "reports the captured layers, visible tiles and sprites");
-    check(scene.meshes.size()==1&&scene.meshes[0].vertices.size()==4&&
-          scene.meshes[0].triangles.size()==2,
-          "contains the flat mesh generated from the captured visible tile cell");
-    check(scene.materials.size()==1&&scene.materials[0].albedo.width==8,
-          "binds the original 8x8 BG tile texture as the scene material");
+    check(scene.meshes.size()==2&&scene.meshes[0].vertices.size()==4&&
+          scene.meshes[0].triangles.size()==2&&
+          scene.meshes[1].vertices.size()==4&&scene.meshes[1].triangles.size()==2,
+          "contains one flat grid mesh for each captured BG layer");
+    check(scene.meshes[0].vertices[0].position.x==30.0f&&
+          scene.meshes[1].vertices[0].position.x==10.0f,
+          "draws lower numeric BG priority first even when placements arrive in reverse order");
+    check(scene.materials.size()==2&&scene.materials[0].albedo.width==8&&
+          scene.materials[1].albedo.width==8,
+          "binds original 8x8 BG tile materials in hardware priority order");
     check(scene.sprites.size()==1&&scene.sprites[0].id==8,
           "uses the captured OAM index as the sprite identity");
     if(scene.sprites.size()==1) {
@@ -124,6 +145,17 @@ int main() {
           "uses the requested original-overworld camera family");
     check(scene.lighting.directional.ambient==1.0f,
           "copies the isolated scene lighting configuration");
+
+    // When priorities tie, lower-numbered GBA BG wins (BG0 before BG1).
+    RemasterTilemapCatalog tie_priority_maps=tilemaps;
+    tie_priority_maps.tilemaps[1].priority=2;
+    check(build_remaster_scene_from_catalogs(
+              textures,tie_priority_maps,request,&scene,&stats,&error),
+          "assembles BG layers with equal hardware priority");
+    check(scene.meshes.size()==2&&
+          scene.meshes[0].vertices[0].position.x==10.0f&&
+          scene.meshes[1].vertices[0].position.x==30.0f,
+          "uses BG0-before-BG1 tie order for equal-priority backgrounds");
 
     RemasterTextureCatalog wrong_rom=textures;
     wrong_rom.source_rom_sha1="0000000000000000000000000000000000000000";
