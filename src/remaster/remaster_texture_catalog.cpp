@@ -290,6 +290,8 @@ bool instantiate_remaster_sprite_from_capture(
         set_error(error,"pixel sprite output pointer is null");
         return false;
     }
+    const Vec3 x=mapping.world_per_screen_x;
+    const Vec3 y=mapping.world_per_screen_y;
     if(!validate_screen_world_mapping(mapping,error)||
        asset.kind!=RemasterTextureKind::Sprite||
        !valid_asset_metadata(asset)) {
