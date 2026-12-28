@@ -108,9 +108,11 @@ The final remaster must use only art extracted from the user's verified Summon N
 - Nearest-sampled albedo and tangent-normal maps evaluated per fragment.
 - Directional and point lighting, emissive contribution and distance fog on mesh surfaces.
 - Original RGBA sprite textures on camera-facing world-space quads with foot anchors and nearest sampling.
-- `SNRTX001` texture catalog reader for original BG albedo, palette-specific BG tiles and regular OBJ pixels.
-- `SNTMAP01` tilemap reader that resolves captured cells to exact BG tile/palette assets.
+- `SNRTX001 v2` texture catalog reader for original BG albedo, palette-specific BG tiles and regular OBJ pixels, including signed OAM screen coordinates.
+- `SNTMAP01 v2` tilemap reader that resolves captured cells to exact BG tile/palette assets and retains BG priority.
 - Flat BG tilemap mesh generation with caller-supplied world origin, tile X/Y basis and front normal.
+- Calibrated scene builder that assembles BG meshes and captured OBJ sprites into one CPU `Scene`.
+- Unified depth/composition buffer: real camera depth wins first; equal-depth fragments use GBA priority, OBJ-over-BG tie, and OAM/BG index order.
 - Transparent cells omitted; horizontal/vertical tile flips preserved through UV coordinates.
 - Perspective-correct UV interpolation, alpha testing and depth-tested sprite/environment composition.
 - PPM output for deterministic visual inspection.
@@ -129,12 +131,15 @@ project option CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER defaults to OFF.
 ## Integrated validation
 
 The dedicated GitHub Actions reference-test workflow passed on commit
-`573ab977589b8bd631a596b706331b0b0738c475` (run #52):
+`44900f20b5a6bb32be10fabb19a9b906a271ea48`:
 
 - The isolated C++20 CMake project configured and built successfully.
-- All six CTest suites passed: presentation contract, mesh/sprite renderer,
-  GBA sprite catalog importer, surface shading, texture catalog and tilemap.
-- All 65 Python asset/capture/provenance/texture-packing tests passed.
+- All seven CTest suites passed: presentation contract, mesh/sprite renderer,
+  GBA sprite catalog importer, surface shading, texture catalog, tilemap and
+  scene builder.
+- All 68 Python asset/capture/provenance/texture-packing tests passed.
+- Renderer regressions verify OBJ-over-BG on equal numeric priority, OAM/BG
+  index tie order, and true 3D camera depth taking precedence over the 2D key.
 
 This validates the isolated CPU renderer and resource pipeline only. It does
 not mean the renderer is connected to the game window, a complete room has been
@@ -146,11 +151,16 @@ reconstructed, or a GPU/deferred backend is available.
 - CPU reference backend only; not the final accelerated in-game renderer.
 - Not connected to SDL/window/context or the game's runtime.
 - The sprite catalog bridge parses captured regular OBJ textures/OAM metadata, but does not yet parse the live GBA map or animation state automatically. A local scene-manifest builder registers capture-derived BG/OBJ images and hashes the screenshot, raw VRAM, palette, OAM, IO and render metadata. The `SNRTX001` packer/loader bridges those verified RGBA files into C++ materials and sprites; calibrated world placement is still supplied by the scene builder.
-- The `SNTMAP01` companion file preserves the captured BG tilemap and source-
-  tile indices. `remaster_tilemap.*` can build a flat grid mesh only after an
-  explicit world origin, tile X/Y basis and front normal are supplied. This
-  file contains the hardware tilemap present in a capture, not proof of the
-  complete streamed world map.
+- The `SNTMAP01 v2` companion file preserves the captured BG tilemap,
+  source-tile indices and hardware BG priority. `remaster_tilemap.*` builds
+  a flat grid mesh only after an explicit world origin, tile X/Y basis and
+  front normal are supplied. `remaster_scene_builder.*` assembles validated
+  BG layers and OAM sprites, but still requires a calibrated mapping for every
+  BG plane and the sprite screen grid. The capture is not proof of the complete
+  streamed world map.
+- Equal-depth BG/OBJ composition follows GBA priority rules. The renderer still
+  treats actual 3D camera depth as primary, so scene geometry must be calibrated
+  to represent real foreground/background occlusion.
 - CPU material shading is now integrated with the mesh rasterizer, but no GPU
   G-buffer/deferred renderer exists yet. There are no dynamic shadow maps,
   volumetric effects, particles, weather simulation, or final color pipeline.
