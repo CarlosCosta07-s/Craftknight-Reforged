@@ -137,6 +137,7 @@ class BuildRemasterCaptureManifestTests(unittest.TestCase):
             "color_depth": "4bpp",
             "scroll": [3, 5],
             "tilemap": {
+                "priority": 1,
                 "width_tiles": 32,
                 "height_tiles": 32,
                 "scroll": [3, 5],
@@ -169,6 +170,7 @@ class BuildRemasterCaptureManifestTests(unittest.TestCase):
         tilemap = result["tilemaps"][0]
         self.assertEqual(tilemap["width_tiles"], 32)
         self.assertEqual(tilemap["height_tiles"], 32)
+        self.assertEqual(tilemap["priority"], 1)
         self.assertEqual(tilemap["cells"][0]["tile_asset_id"], tile_asset_id)
         self.assertTrue(tilemap["cells"][0]["hflip"])
         self.assertIsNone(tilemap["cells"][1]["tile_asset_id"])
