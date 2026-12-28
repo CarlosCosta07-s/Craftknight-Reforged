@@ -88,7 +88,8 @@ def derive_maps(source: Image.Image, normal_strength: float) -> tuple[Image.Imag
     if width < 1 or height < 1 or width > 4096 or height > 4096 or width * height > 1024 * 1024:
         raise DerivationError("source texture dimensions exceed the 1024x1024-pixel working limit")
 
-    source_pixels = list(rgba.getdata())
+    get_flattened = getattr(rgba, "get_flattened_data", None)
+    source_pixels = list(get_flattened() if get_flattened is not None else rgba.getdata())
     heights = [_srgb_luminance(pixel) for pixel in source_pixels]
     height_image = Image.new("LA", (width, height))
     normal_image = Image.new("RGBA", (width, height))
