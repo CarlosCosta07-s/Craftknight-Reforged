@@ -87,6 +87,37 @@ on character or albedo textures. Procedural water/foliage motion may transform
 only the original game's identified surface textures; it must not introduce
 new external patterns.
 
+## Deterministic maps derived from original albedo
+
+Use `tools/derive_remaster_surface_maps.py` to generate height and tangent
+normal maps from a verified original albedo already listed in the scene
+manifest. The tool first runs the manifest provenance validator, verifies the
+capture and source SHA-256 hashes, then processes the exact source PNG pixels.
+It creates a luminance height map and a Sobel-gradient tangent normal map at the
+same resolution, retaining alpha. No external texture, image, model or pattern
+is introduced.
+
+Example:
+
+```sh
+python tools/derive_remaster_surface_maps.py build/remaster-scenes/town/manifest.json \
+  --source-asset house_wall_albedo --material-id house_wall --normal-strength 1.6
+python tools/validate_remaster_asset_manifest.py build/remaster-scenes/town/manifest.json
+```
+
+The generated height/normal files stay under `build/remaster-derived/`. Their
+asset records identify the original albedo as their parent, record the source
+hash and derivation parameters, and are automatically linked to the material
+whose albedo asset id was supplied. The tool refuses to overwrite the source
+texture, refuses stale output/duplicate IDs, and rejects paths outside
+`build/`.
+
+This first algorithm estimates surface relief from pixel luminance. It is
+deterministic and useful for a first pass, but color brightness is not a
+physical height measurement. Artist review against the captured game asset is
+required; manually authored edits are allowed only as edits to this derivative
+and must retain the original albedo as provenance.
+
 ## Lighting and atmosphere
 
 The final GPU renderer should use a deferred/G-buffer architecture so lights
