@@ -100,6 +100,7 @@ def render_text_bg(
     bytes_per_tile = 64 if color_8bpp else 32
 
     rgba = bytearray(width * height * 4)
+    used_tile_numbers: set[int] = set()
     if bg_enabled:
         for y in range(height):
             map_y = (y + vofs) % bg_height
@@ -112,6 +113,7 @@ def render_text_bg(
                     continue
                 entry = u16(vram, entry_off)
                 tile_number = entry & 0x03FF
+                used_tile_numbers.add(tile_number)
                 hflip = bool(entry & (1 << 10))
                 vflip = bool(entry & (1 << 11))
                 palette_bank = (entry >> 12) & 15
@@ -155,6 +157,7 @@ def render_text_bg(
         "screen_size": [bg_width, bg_height],
         "scroll": [hofs, vofs],
         "map_size_code": size_code,
+        "tile_numbers": sorted(used_tile_numbers),
     }
     return image, info
 
@@ -173,6 +176,7 @@ def render_obj_layer(
     width: int = SCREEN_W,
     height: int = SCREEN_H,
     catalog_path: Path | None = None,
+    sprite_texture_dir: Path | None = None,
 ) -> tuple[Image.Image, list[dict[str, Any]], int]:
     """Render regular (non-affine) tiled OBJ sprites into a separate layer."""
     if len(vram) != VRAM_BYTES or len(palette) < 1024 or len(oam) != 1024 or len(io) < 2:
@@ -306,6 +310,13 @@ def render_obj_layer(
     if catalog_path is not None:
         write_obj_texture_catalog(catalog_path, catalog_items)
 
+    if sprite_texture_dir is not None:
+        sprite_texture_dir.mkdir(parents=True, exist_ok=True)
+        for info, source_texture in catalog_items:
+            filename = f"obj-oam-{int(info['oam_index']):03d}.png"
+            source_texture.save(sprite_texture_dir / filename, format="PNG")
+            info["texture_file"] = f"{sprite_texture_dir.name}/{filename}"
+
     return canvas, sprites, affine_skipped
 
 
@@ -416,8 +427,10 @@ def render_capture(
     )
 
     catalog_path = out_dir / f"{label}.objtex" if export_obj_catalog else None
+    sprite_texture_dir = out_dir / f"{label}.obj-textures" if export_obj_catalog else None
     obj_layer, sprites, affine_skipped = render_obj_layer(
-        vram, palette, oam, io, catalog_path=catalog_path
+        vram, palette, oam, io, catalog_path=catalog_path,
+        sprite_texture_dir=sprite_texture_dir,
     )
     obj_layer.resize((SCREEN_W * scale, SCREEN_H * scale), Image.Resampling.NEAREST).save(
         out_dir / f"{label}.obj-layer.png"
@@ -441,6 +454,21 @@ def render_capture(
         "obj_texture_catalog": catalog_path.name if catalog_path else None,
         "obj_texture_catalog_format": "SNOBJTX1" if catalog_path else None,
         "obj_catalog_sprites": sum(1 for sprite in sprites if sprite["catalog_supported"]),
+        "obj_texture_files": [
+            {
+                "file": sprite["texture_file"],
+                "oam_index": sprite["oam_index"],
+                "tile_number": sprite["tile_number"],
+                "width": sprite["width"],
+                "height": sprite["height"],
+                "color_depth": sprite["color_depth"],
+                "palette_bank": sprite["palette_bank"],
+                "priority": sprite["priority"],
+                "hflip": sprite["hflip"],
+                "vflip": sprite["vflip"],
+            }
+            for sprite in sprites if "texture_file" in sprite
+        ],
         "obj_catalog_semtransparent_skipped": sum(
             1 for sprite in sprites if sprite["object_mode"] == 1
         ) if export_obj_catalog else 0,
