@@ -11,6 +11,7 @@ namespace craftknight::remaster {
 enum class RemasterTextureKind : std::uint8_t {
     EnvironmentAlbedo = 1,
     Sprite = 2,
+    BackgroundTile = 3,
 };
 
 // Local .snrtx records retain enough source metadata to place original
@@ -20,7 +21,7 @@ struct RemasterTextureAsset {
     std::string id;
     RemasterTextureKind kind=RemasterTextureKind::EnvironmentAlbedo;
     std::uint8_t source_index=0;  // GBA BG index or OAM index.
-    std::uint8_t color_depth=0;   // 0 for BG, otherwise 4 or 8 bpp.
+    std::uint8_t color_depth=0;   // 0 for full BG captures, otherwise 4 or 8 bpp.
     std::uint8_t palette_bank=255;
     std::uint8_t priority=255;
     bool flip_x=false;
