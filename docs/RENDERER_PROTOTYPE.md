@@ -89,6 +89,10 @@ snapshot, not a complete animation. Capture multiple moments and correlate
 OAM/tile/palette identities to reconstruct animation frame sets locally.
 Keep all catalogs and extracted textures under `build/`, never in Git.
 
+## Original-art-only asset rule
+
+The final remaster must use only art extracted from the user's verified Summon Night ROM/captures. Any new normal/bump/emissive/occlusion texture must be derived from a named original asset. New geometry must reconstruct visible game objects and map data. Eastward contributes techniques only; external game art, stock textures, downloaded models and AI-generated substitute art are prohibited. The synthetic blockout demo is debug-only and must not ship.
+
 ## Eastward-inspired material reference module
 
 `surface_shading.*` defines and tests the first material-response stage: nearest-sampled albedo, tangent-space normal/bump maps, directional lighting, up to 64 local point lights, emissive contribution, and distance fog. It is a CPU reference evaluator only; it is not yet connected to the mesh rasterizer or game window. The planned GPU implementation uses a G-buffer/deferred-lighting pass. See [EASTWARD_TECHNICAL_ADAPTATION.md](EASTWARD_TECHNICAL_ADAPTATION.md).
