@@ -16,6 +16,11 @@ This prototype belongs exclusively to Experimental Remaster Mode. Original Mode 
 ```sh
 python tools/capture_gba_ui_state.py --label remaster-town-player-idle --include-ewram
 python tools/render_gba_ui_capture.py build/ui-captures/remaster-town-player-idle.json --export-obj-catalog
+python tools/build_remaster_capture_manifest.py \
+  --capture build/ui-captures/remaster-town-player-idle.json \
+  --render build/ui-captures/remaster-town-player-idle-rendered/remaster-town-player-idle.render.json \
+  --rom /path/to/your/SummonNight2.gba \
+  --out build/remaster-scenes/remaster-town-player-idle/manifest.json
 ```
 
 5. Keep the screenshot, VRAM, palettes, OAM, IO registers, EWRAM capture, decoded candidates, `.objtex` catalog, and derived previews in ignored `build/` directories. Never commit the ROM or extracted copyrighted art.
@@ -91,6 +96,18 @@ Any context or target failure must return to Original Mode.
 
 ## What the current code provides
 
-`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The contract and CPU renderer tests were previously validated in the standalone CMake project. The new GBA catalog importer test was compiled separately with GCC 14/C++20, strict warnings and `-Werror`, and passed. The full updated CMake subproject and Python capture-export test suite still need an integrated run.
+`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The dedicated remaster CI workflow contains a Python job for asset/capture/
+provenance tests and a C++ job for the isolated reference renderer. The latest
+capture-manifest builder and sprite-isolation regressions were added after the
+last confirmed green run, so the expanded suite must be rerun before these
+changes are treated as fully verified.
 
-`src/remaster/software_renderer.*` is a separate CPU reference renderer. The capture tools can now export regular OBJ texture frames as a local `SNOBJTX1` RGBA catalog; `gba_sprite_catalog.*` loads the catalog and uses an explicit, calibrated screen-to-world mapping to create world-space texture instances. The bridge preserves OAM flips and source texels, but it is not yet connected to the game's window/runtime and does not infer map coordinates from screen coordinates. It also does not yet assemble animation sequences or support affine/semitransparent OBJ. The renderer is still a CPU reference backend, not the final GPU renderer. Original Mode remains unchanged.
+`src/remaster/software_renderer.*` is a separate CPU reference renderer. The capture renderer exports regular OBJ frames as a local `SNOBJTX1` catalog
+and as individual unflipped RGBA PNGs. The scene-manifest builder registers
+captured BG layers and OBJ textures with OAM/tile provenance, and hashes the
+screenshot, raw VRAM, palette, OAM, IO and render metadata. The C++ bridge
+preserves OAM flips and source texels, but it is not connected to the game's
+window/runtime and does not infer map coordinates from screen coordinates. It
+does not yet assemble animation sequences or support affine/semitransparent
+OBJ. The renderer remains a CPU reference backend, not the final GPU renderer.
+Original Mode remains unchanged.
