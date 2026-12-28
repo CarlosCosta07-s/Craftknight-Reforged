@@ -46,6 +46,15 @@ bool read_u32(std::istream& input,std::uint32_t* value) {
     *value=static_cast<std::uint32_t>(lo)|(static_cast<std::uint32_t>(hi)<<16);
     return true;
 }
+bool read_i16(std::istream& input,std::int16_t* value) {
+    std::uint16_t raw=0;
+    if(!read_u16(input,&raw))return false;
+    const std::int32_t signed_value=(raw&0x8000u)!=0
+        ? static_cast<std::int32_t>(raw)-65536
+        : static_cast<std::int32_t>(raw);
+    *value=static_cast<std::int16_t>(signed_value);
+    return true;
+}
 bool valid_id(const std::string& id) {
     if(id.empty()||id.size()>kMaxAssetIdBytes)return false;
     for(const unsigned char ch:id) {
@@ -78,11 +87,13 @@ bool valid_asset_metadata(const RemasterTextureAsset& asset) {
         return asset.source_index<=3&&asset.texture.width<=512&&
                asset.texture.height<=512&&asset.color_depth==0&&
                asset.palette_bank==255&&asset.priority==255&&
+               asset.screen_x==0&&asset.screen_y==0&&
                !asset.flip_x&&!asset.flip_y;
     }
     if(asset.kind==RemasterTextureKind::BackgroundTile) {
         if(asset.source_index>3||asset.texture.width!=8||
            asset.texture.height!=8||asset.priority!=255||
+           asset.screen_x!=0||asset.screen_y!=0||
            asset.flip_x||asset.flip_y||asset.source_tile_numbers.size()!=1)
             return false;
         if(asset.color_depth==4)return asset.palette_bank<=15;
@@ -91,7 +102,9 @@ bool valid_asset_metadata(const RemasterTextureAsset& asset) {
     }
     if(asset.kind==RemasterTextureKind::Sprite) {
         if(asset.source_index>=128||asset.texture.width>64||
-           asset.texture.height>64||asset.priority>3)return false;
+           asset.texture.height>64||asset.priority>3||
+           asset.screen_x < -256||asset.screen_x > 255||
+           asset.screen_y < -96||asset.screen_y > 159)return false;
         if(asset.color_depth==4)return asset.palette_bank<=15;
         if(asset.color_depth==8)return asset.palette_bank==255;
         return false;
@@ -159,10 +172,12 @@ bool load_remaster_texture_catalog(const std::string& path,
     for(std::uint16_t record=0;record<count;++record) {
         std::uint16_t id_length=0,width=0,height=0,tile_count=0;
         std::uint8_t kind=0,source_index=0,color_depth=0,palette_bank=0;
+        std::int16_t screen_x=0,screen_y=0;
         std::uint8_t priority=0,flags=0;
         std::uint32_t pixel_bytes=0;
         if(!read_u16(input,&id_length)||!read_u8(input,&kind)||
-           !read_u8(input,&source_index)||!read_u16(input,&width)||
+           !read_u8(input,&source_index)||!read_i16(input,&screen_x)||
+           !read_i16(input,&screen_y)||!read_u16(input,&width)||
            !read_u16(input,&height)||!read_u8(input,&color_depth)||
            !read_u8(input,&palette_bank)||!read_u8(input,&priority)||
            !read_u8(input,&flags)||!read_u16(input,&tile_count)||
@@ -188,6 +203,8 @@ bool load_remaster_texture_catalog(const std::string& path,
                    kind==2?RemasterTextureKind::Sprite:
                            static_cast<RemasterTextureKind>(kind);
         asset.source_index=source_index;
+        asset.screen_x=screen_x;
+        asset.screen_y=screen_y;
         asset.color_depth=color_depth;
         asset.palette_bank=palette_bank;
         asset.priority=priority;
@@ -260,6 +277,51 @@ bool make_environment_surface_material(const RemasterTextureAsset& asset,
     *output=std::move(material);
     if(error)error->clear();
     return true;
+}
+
+bool instantiate_remaster_sprite_from_capture(
+    const RemasterTextureAsset& asset,
+    std::uint32_t sprite_id,
+    const ScreenWorldMapping& mapping,
+    PixelSprite* output,
+    std::string* error) {
+    if(output==nullptr) {
+        set_error(error,"pixel sprite output pointer is null");
+        return false;
+    }
+    const Vec3 x=mapping.world_per_screen_x;
+    const Vec3 y=mapping.world_per_screen_y;
+    const Vec3 cross_xy{
+        x.y*y.z-x.z*y.y,
+        x.z*y.x-x.x*y.z,
+        x.x*y.y-x.y*y.x
+    };
+    const float cross_length=std::sqrt(
+        cross_xy.x*cross_xy.x+cross_xy.y*cross_xy.y+cross_xy.z*cross_xy.z);
+    if(!finite(mapping.world_at_screen_origin)||!finite(x)||!finite(y)||
+       !std::isfinite(mapping.world_units_per_texture_texel)||
+       mapping.world_units_per_texture_texel<=0.0f||
+       mapping.world_units_per_texture_texel>2.0f||cross_length<1.0e-8f||
+       asset.kind!=RemasterTextureKind::Sprite||!valid_asset_metadata(asset)) {
+        set_error(error,"sprite capture mapping or source metadata is invalid");
+        return false;
+    }
+    const float foot_x=static_cast<float>(asset.screen_x)+
+                       static_cast<float>(asset.texture.width)*0.5f;
+    const float foot_y=static_cast<float>(asset.screen_y)+
+                       static_cast<float>(asset.texture.height);
+    const Vec3 foot_position{
+        mapping.world_at_screen_origin.x+x.x*foot_x+y.x*foot_y,
+        mapping.world_at_screen_origin.y+x.y*foot_x+y.y*foot_y,
+        mapping.world_at_screen_origin.z+x.z*foot_x+y.z*foot_y
+    };
+    if(!finite(foot_position)) {
+        set_error(error,"calibrated sprite world foot position is not finite");
+        return false;
+    }
+    return instantiate_remaster_sprite(
+        asset,sprite_id,foot_position,
+        mapping.world_units_per_texture_texel,output,error);
 }
 
 bool instantiate_remaster_sprite(const RemasterTextureAsset& asset,
