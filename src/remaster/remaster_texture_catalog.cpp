@@ -70,12 +70,6 @@ bool valid_id(const std::string& id) {
 bool finite(Vec3 v) noexcept {
     return std::isfinite(v.x)&&std::isfinite(v.y)&&std::isfinite(v.z);
 }
-float dot(Vec3 a,Vec3 b) noexcept {
-    return a.x*b.x+a.y*b.y+a.z*b.z;
-}
-float length(Vec3 value) noexcept {
-    return std::sqrt(dot(value,value));
-}
 bool valid_asset_metadata(const RemasterTextureAsset& asset) {
     if(!valid_id(asset.id)||asset.texture.width==0||asset.texture.height==0)
         return false;
