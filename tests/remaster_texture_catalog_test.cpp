@@ -85,6 +85,17 @@ Record background_record() {
                  0,0,255,255,255,255,255,255};
     return record;
 }
+Record background_tile_record() {
+    Record record;
+    record.id="bg0_tile_0001_pal_02";
+    record.kind=3;record.source_index=0;
+    record.width=8;record.height=8;
+    record.color_depth=4;record.palette_bank=2;
+    record.priority=255;record.flags=0;
+    record.tiles={1};
+    record.rgba.assign(8u*8u*4u,255);
+    return record;
+}
 Record sprite_record() {
     Record record;
     record.id="obj_oam_009_frame0";
@@ -103,13 +114,13 @@ int main() {
     RemasterTextureCatalog catalog;
     const std::string path=temporary_path();
 
-    write_catalog(path,{background_record(),sprite_record()});
+    write_catalog(path,{background_record(),background_tile_record(),sprite_record()});
     check(load_remaster_texture_catalog(path,&catalog,&error),
           "loads a provenance-pinned BG/OBJ texture pack");
     check(catalog.source_rom_sha1=="cbc4382b1fff2e1b2d3112ae8fbf290aec662121",
           "retains the verified USA ROM identity");
-    check(catalog.assets.size()==2,"loads both texture records in order");
-    if(catalog.assets.size()==2) {
+    check(catalog.assets.size()==3,"loads BG layer, BG tile and OBJ texture records");
+    if(catalog.assets.size()==3) {
         SurfaceMaterial material;
         check(make_environment_surface_material(catalog.assets[0],&material,&error),
               "converts original BG albedo into a renderer surface material");
@@ -117,8 +128,15 @@ int main() {
               material.albedo.pixels[0].r==255&&material.albedo.pixels[0].g==0,
               "surface material retains exact RGBA source pixels");
 
+        SurfaceMaterial tile_material;
+        check(make_environment_surface_material(catalog.assets[1],&tile_material,&error),
+              "converts an original palette-specific BG tile into a surface material");
+        check(tile_material.albedo.width==8&&tile_material.albedo.height==8&&
+              tile_material.albedo.pixels.size()==64,
+              "BG tile remains an 8x8 source texture");
+
         PixelSprite sprite;
-        check(instantiate_remaster_sprite(catalog.assets[1],42,{1,2,3},0.5f,
+        check(instantiate_remaster_sprite(catalog.assets[2],42,{1,2,3},0.5f,
                                            &sprite,&error),
               "instantiates an original OBJ using an explicit calibrated foot position");
         check(sprite.id==42&&sprite.foot_position.x==1.0f&&
@@ -128,7 +146,7 @@ int main() {
               "preserves the OAM flip and one shared world scale per source texel");
         check(sprite.texture.texels.size()==2&&sprite.texture.texels[0].r==10,
               "sprite texture remains unflipped source RGBA");
-        check(!make_environment_surface_material(catalog.assets[1],&material,&error),
+        check(!make_environment_surface_material(catalog.assets[2],&material,&error),
               "rejects treating a sprite as an environment material");
         check(!instantiate_remaster_sprite(catalog.assets[0],43,{0,0,0},0.5f,
                                            &sprite,&error),
@@ -139,7 +157,7 @@ int main() {
     check(!load_remaster_texture_catalog(path,&catalog,&error),
           "rejects a texture pack pinned to a different ROM");
 
-    write_catalog(path,{background_record(),sprite_record()},true,true);
+    write_catalog(path,{background_record(),background_tile_record(),sprite_record()},true,true);
     check(!load_remaster_texture_catalog(path,&catalog,&error),
           "rejects trailing data in the binary texture pack");
 
@@ -160,6 +178,12 @@ int main() {
     }
     check(!load_remaster_texture_catalog(path,&catalog,&error),
           "rejects a truncated pixel payload");
+
+    Record duplicate_tile=background_tile_record();
+    duplicate_tile.id="bg0_tile_0001_pal_02_duplicate";
+    write_catalog(path,{background_tile_record(),duplicate_tile});
+    check(!load_remaster_texture_catalog(path,&catalog,&error),
+          "rejects duplicate source BG tile/palette slots");
 
     Record bad_sprite=sprite_record();
     bad_sprite.color_depth=8;bad_sprite.palette_bank=3;
