@@ -196,6 +196,7 @@ bool load_remaster_scene_preview_config(
        !require_float(values,"sprite_texel_scale",
                       &sprite_mapping.world_units_per_texture_texel,error))
         return false;
+    if(!validate_screen_world_mapping(sprite_mapping,error))return false;
     parsed.scene.sprite_mapping=sprite_mapping;
 
     if(!require_vec3(values,"lighting_direction",
