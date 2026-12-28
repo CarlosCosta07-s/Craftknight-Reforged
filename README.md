@@ -47,11 +47,24 @@ O modo experimental não substitui nem modifica o modo original. Inicialmente, o
 
 O seletor só será disponibilizado quando o remaster tiver um renderer funcional e testes de isolamento. Consulte **[docs/MODES_AND_ISOLATION.md](docs/MODES_AND_ISOLATION.md)** e **[docs/GRAPHICS_REMASTER.md](docs/GRAPHICS_REMASTER.md)** para as regras de separação e a direção gráfica.
 
-A primeira etapa de código também já existe como contrato C++ isolado em
-`src/remaster/`. Ela não é compilada nem vinculada ao modo original por padrão.
-Para executar suas verificações, configure
-`-DCRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_CONTRACT=ON` e compile o alvo
-`CraftknightRemasterContractCheck`. O roteiro de captura da primeira área está em **[docs/REMSTER_FIRST_SLICE.md](docs/REMSTER_FIRST_SLICE.md)**. A pesquisa do backend gráfico está em **[docs/RENDER_BACKEND_RESEARCH.md](docs/RENDER_BACKEND_RESEARCH.md)**.
+A base experimental agora inclui um rasterizador 3D de referência em C++:
+câmera em perspectiva, malhas trianguladas, z-buffer, iluminação direcional,
+sprites com nearest-neighbor em blocos inteiros e teste de oclusão. Ela ainda
+não é ligada ao jogo nem usa assets reais. O modo original continua intacto.
+
+Para compilar a prova isolada, sem SDL ou dependência do motor:
+
+```sh
+cmake -S src/remaster -B build/remaster-prototype -DCMAKE_BUILD_TYPE=Release
+cmake --build build/remaster-prototype --target CraftknightRemasterPrototypeCheck CraftknightRemasterRenderBlockout
+```
+
+No CMake principal, o alvo também pode ser ativado com
+`-DCRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER=ON`; a opção é OFF por
+padrão e o protótipo não é vinculado ao executável estável. Consulte
+**[docs/RENDERER_PROTOTYPE.md](docs/RENDERER_PROTOTYPE.md)**, o roteiro de
+captura da primeira área em **[docs/REMSTER_FIRST_SLICE.md](docs/REMSTER_FIRST_SLICE.md)**
+e a pesquisa de integração gráfica em **[docs/RENDER_BACKEND_RESEARCH.md](docs/RENDER_BACKEND_RESEARCH.md)**.
 
 
 ### Modernização de menus
