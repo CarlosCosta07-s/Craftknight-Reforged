@@ -196,6 +196,7 @@ bool instantiate_gba_sprite(const CapturedGbaSprite& captured,
                        mapping.world_units_per_texture_texel;
     placed.world_height=static_cast<float>(placed.texture.height)*
                         mapping.world_units_per_texture_texel;
+    placed.priority=captured.priority;
     placed.flip_x=captured.hflip;
     placed.flip_y=captured.vflip;
     if(!finite(placed.foot_position)||!std::isfinite(placed.world_width)||
