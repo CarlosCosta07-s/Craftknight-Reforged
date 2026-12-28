@@ -106,6 +106,27 @@ def validate_manifest(manifest_path: Path, root: Path) -> list[str]:
         capture_ids.add(capture_id)
         _verify_file(root, capture.get("path"), capture.get("sha256"),
                      f"capture {capture_id}")
+        evidence = capture.get("evidence_files")
+        _require(isinstance(evidence, list) and evidence,
+                 f"capture {capture_id} must hash its screenshot and raw GBA regions")
+        evidence_roles: set[str] = set()
+        evidence_paths: set[str] = set()
+        for evidence_index, item in enumerate(evidence):
+            _require(isinstance(item, dict),
+                     f"capture {capture_id} evidence[{evidence_index}] must be an object")
+            role = item.get("role")
+            _require(isinstance(role, str) and role and role not in evidence_roles,
+                     f"capture {capture_id} has missing or duplicate evidence roles")
+            evidence_roles.add(role)
+            evidence_path = item.get("path")
+            _require(isinstance(evidence_path, str) and evidence_path not in evidence_paths,
+                     f"capture {capture_id} has missing or duplicate evidence paths")
+            evidence_paths.add(evidence_path)
+            _verify_file(root, evidence_path, item.get("sha256"),
+                         f"capture {capture_id} evidence {role}")
+        required_evidence = {"screenshot", "vram", "palette", "oam", "io"}
+        _require(required_evidence.issubset(evidence_roles),
+                 f"capture {capture_id} is missing required screenshot/VRAM/palette/OAM/IO hashes")
 
     assets = manifest.get("assets")
     _require(isinstance(assets, list) and assets,
