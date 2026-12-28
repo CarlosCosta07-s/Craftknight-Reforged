@@ -46,7 +46,8 @@ orthographic size across depth, and the optional perspective projection.
 
 The synthetic town blockout contains a tile-aligned grass/stone ground, two
 buildings with roofs and doors, a low wall, trees, a water feature, and three
-temporary debug sprites. These are placeholders, not game assets or a
+temporary debug sprites. Its camera is elevated and rotated diagonally to show
+both the map layout and building side faces, rather than a flat front-facing view. These are placeholders, not game assets or a
 reconstruction of an actual Summon Night room.
 
 ## Known limitations
