@@ -68,7 +68,8 @@ O módulo `surface_shading.*` agora está integrado ao rasterizador CPU das
 malhas: cada triângulo escolhe um material, e cada fragmento interpola UVs,
 sampleia albedo/normal maps em nearest-neighbor e aplica luz direcional/local,
 emissão e neblina. Sprites continuam em uma passagem de textura própria. O
-backend ainda não está integrado à janela do jogo nem possui a implementação
+build experimental passou no CI: 4 suítes CTest e 37 testes Python aprovados.
+O backend ainda não está integrado à janela do jogo nem possui a implementação
 GPU deferred. Veja
 **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
 
