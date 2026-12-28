@@ -2,67 +2,79 @@
 
 ## Status
 
-A standalone CPU reference renderer exists under `src/remaster/software_renderer.*`.
+A standalone CPU reference renderer exists under src/remaster/software_renderer.*.
 It is compiled only by the dedicated experimental CMake subproject and is not
-linked into `CraftknightReforged`. Original Mode continues to use the existing
+linked into CraftknightReforged. Original Mode continues to use the existing
 GBA PPU and host renderer.
 
-## Supported features
+## Camera follows the original game
 
-- Orthographic elevated 3/4 camera by default; perspective remains an option.
+Exploration uses a cardinal **top-down** camera profile. Screen X remains aligned
+with the original map X axis, and screen-up remains aligned with map north. The
+camera has only a mild elevation to reveal the vertical faces of 3D walls and
+buildings; it does not rotate the map diagonally or impose an isometric view.
+The exact pitch, zoom, camera target and viewport bounds must be calibrated
+against a live capture from the actual game before authoring the first real area.
+
+Combat has a separate **side-scrolling** camera profile because original battles
+use a lateral 2D composition. Menus and dialogue remain their own 2D layers.
+Do not use one generic camera for every scene.
+
+The two initial profile presets are a starting point for renderer testing, not
+claimed measurements of the original GBA camera. A live capture remains the
+source of truth for final calibration.
+
+## Sprites are world-space textures
+
+A sprite is a RGBA texture applied to a camera-facing quad in 3D world space.
+Its foot position is a world coordinate, and its width/height are measured in
+world units. The renderer projects the textured quad and depth-tests its pixels
+against the environment.
+
+Texture coordinates use nearest-neighbor sampling only. No bilinear sampling,
+xBR, ScaleFX, blur or edge rounding is applied. Alpha is respected; optional
+horizontal/vertical flip flags preserve the source OAM transform. Each animated
+frame can be supplied as a new texture while retaining the same world anchor
+and dimensions. This lets the original character art remain unchanged while
+buildings, trees and props gain real geometry and depth.
+
+## Supported renderer features
+
+- Orthographic and perspective projection.
+- Cardinal top-down overworld and side-scrolling battle camera profiles.
 - Triangle mesh rasterization with a per-pixel depth buffer.
-- Ambient plus directional diffuse lighting.
-- Native pixel sprites drawn in exact integer texel blocks with nearest-neighbor
-  sampling and unchanged RGBA source colors.
-- Sprite depth testing against environment geometry, so walls can cover
-  characters.
-- Validation of camera basis, projection parameters, render-target limits,
-  sprite buffers, and mesh indices.
+- Ambient plus directional diffuse environment lighting.
+- RGBA sprite textures mapped to world-space billboards.
+- Perspective-correct UV interpolation for perspective scenes.
+- Nearest-neighbor texture sampling and transparent texels.
+- Depth-tested sprite/environment composition.
+- Horizontal and vertical texture flips.
 - PPM output for deterministic visual inspection.
-
-The orthographic camera keeps the world scale stable with distance, which is
-important for tile-based RPG navigation and the visual references supplied for
-this remaster. Sprites are still aligned by a world-space foot anchor and
-expanded into square pixel blocks.
 
 ## Build and run standalone
 
-```sh
-cmake -S src/remaster -B build/remaster-prototype -DCMAKE_BUILD_TYPE=Release
-cmake --build build/remaster-prototype --target CraftknightRemasterPrototypeCheck CraftknightRemasterRenderBlockout
-```
+    cmake -S src/remaster -B build/remaster-prototype -DCMAKE_BUILD_TYPE=Release
+    cmake --build build/remaster-prototype --target CraftknightRemasterPrototypeCheck CraftknightRemasterRenderBlockout
 
-The blockout output is
-`build/remaster-prototype/remaster-blockout.ppm`. When building from the root
-project, set `CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER=ON`; the option
-defaults to OFF and does not add the prototype to the stable game executable.
-
-## Current verification
-
-The standalone CMake project builds the core library, contract tests, software
-renderer tests, and blockout application. The renderer test suite checks exact
-sprite pixel blocks, environment occlusion, invalid geometry/cameras, fixed
-orthographic size across depth, and the optional perspective projection.
-
-The synthetic town blockout contains a tile-aligned grass/stone ground, two
-buildings with roofs and doors, a low wall, trees, a water feature, and three
-temporary debug sprites. Its camera is elevated and rotated diagonally to show
-both the map layout and building side faces, rather than a flat front-facing view. These are placeholders, not game assets or a
-reconstruction of an actual Summon Night room.
+The blockout output is build/remaster-prototype/remaster-blockout.ppm. The root
+project option CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER defaults to OFF.
 
 ## Known limitations
 
-- This is a CPU reference backend for algorithm validation, not the final
-  accelerated in-game renderer.
-- It has no SDL/window/context integration, map/scene importer, texture
-  materials, dynamic shadow maps, particles, weather, or final color pipeline.
-- Contact shadows are not yet implemented; environment lighting is currently
-  a simple per-triangle ambient/directional calculation.
-- Sprite size is an authored integer scale and screen position comes from the
-  projected foot anchor. Per-pixel occlusion masks and exact world-to-screen
-  mapping from live game coordinates still need implementation.
-- Triangles crossing the near plane are skipped rather than clipped. Scene
-  authoring/validation must keep prototype geometry in front of the near plane
-  until clipping is added.
-- No Summon Night asset or scene data is included. A live capture from the
-  player's own session is required before the real town scene can be rebuilt.
+- CPU reference backend only; not the final accelerated in-game renderer.
+- Not connected to SDL/window/context or the game's runtime.
+- Does not yet parse the live GBA map, OAM or animation state automatically.
+- No normal maps, physically based materials, dynamic shadow maps, particles,
+  weather, or final color pipeline.
+- Sprite billboard orientation is camera-facing for the current 2.5D prototype.
+  Directional character facing must be selected from the original game's active
+  sprite animation/frame data.
+- Geometry crossing the near plane is skipped rather than clipped.
+- Debug town geometry and sprite textures are synthetic placeholders, not game
+  assets and not a reconstruction of a real Summon Night area.
+
+## Validation
+
+Renderer tests check RGBA texel preservation, nearest sampling, texture flips,
+sprite occlusion, invalid texture/mesh/camera rejection, orthographic and
+perspective projection, and original-scene camera profiles.
