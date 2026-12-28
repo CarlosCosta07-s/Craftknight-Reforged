@@ -103,8 +103,10 @@ class DeriveRemasterSurfaceMapsTests(unittest.TestCase):
         self.assertIn("assets: 3 (all original or derived from original)", report)
 
     def test_derivation_is_deterministic(self) -> None:
-        height_a, normal_a = derive_maps(Image.open(self.albedo_path), 1.6)
-        height_b, normal_b = derive_maps(Image.open(self.albedo_path), 1.6)
+        with Image.open(self.albedo_path) as source_a:
+            height_a, normal_a = derive_maps(source_a, 1.6)
+        with Image.open(self.albedo_path) as source_b:
+            height_b, normal_b = derive_maps(source_b, 1.6)
         self.assertEqual(height_a.tobytes(), height_b.tobytes())
         self.assertEqual(normal_a.tobytes(), normal_b.tobytes())
 
@@ -117,7 +119,7 @@ class DeriveRemasterSurfaceMapsTests(unittest.TestCase):
         manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         manifest["assets"][0]["source"]["kind"] = "external_asset"
         self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-        with self.assertRaisesRegex(DerivationError, "directly from an original GBA"):
+        with self.assertRaisesRegex(DerivationError, "provenance validation failed"):
             generate_surface_maps(self.manifest_path, self.root, "house_wall_albedo")
 
     def test_rejects_output_outside_build(self) -> None:
