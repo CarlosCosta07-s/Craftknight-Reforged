@@ -15,6 +15,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from PIL import Image
+
 from tools.validate_remaster_asset_manifest import (
     GAME_TITLE,
     ROM_SHA1,
@@ -75,6 +77,28 @@ def _repo_relative(root: Path, path: Path) -> str:
     return path.resolve().relative_to(root.resolve()).as_posix()
 
 
+def _verify_png(
+    path: Path,
+    label: str,
+    expected_size: tuple[int, int],
+    expected_mode: str,
+) -> None:
+    try:
+        with Image.open(path) as image:
+            image.verify()
+        with Image.open(path) as image:
+            if image.size != expected_size:
+                raise CaptureManifestError(
+                    f"{label} dimensions {image.size} do not match {expected_size}"
+                )
+            if image.mode != expected_mode:
+                raise CaptureManifestError(
+                    f"{label} must use {expected_mode} pixels, got {image.mode}"
+                )
+    except OSError as exc:
+        raise CaptureManifestError(f"{label} is not a readable PNG: {exc}") from exc
+
+
 def _read_json(path: Path, label: str) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -101,6 +125,7 @@ def _capture_evidence(
     width, height = screenshot.get("width"), screenshot.get("height")
     if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
         raise CaptureManifestError("capture screenshot dimensions are invalid")
+    _verify_png(screenshot_path, "original screenshot", (width, height), "RGB")
     evidence.append({
         "role": "screenshot",
         "path": _repo_relative(root, screenshot_path),
@@ -190,6 +215,8 @@ def build_scene_manifest(
 
     assets: list[dict[str, Any]] = []
     material_records: list[dict[str, str]] = []
+    screenshot_meta = capture.get("screenshot")
+    expected_scene_size = (screenshot_meta["width"], screenshot_meta["height"])
     seen_bg: set[int] = set()
     backgrounds = rendered.get("backgrounds")
     if not isinstance(backgrounds, list):
@@ -209,6 +236,7 @@ def build_scene_manifest(
         layer_path = _safe_existing_build_file(
             root, render_path.parent / f"{label}.bg{bg}.png", f"rendered BG{bg} texture"
         )
+        _verify_png(layer_path, f"rendered BG{bg} texture", expected_scene_size, "RGBA")
         asset_id = f"bg{bg}_albedo"
         assets.append({
             "id": asset_id,
@@ -242,8 +270,15 @@ def build_scene_manifest(
             raise CaptureManifestError("OBJ texture OAM/tile metadata is invalid or duplicated")
         seen_oam.add(oam_index)
         texture_path = _safe_child_file(
-            root, render_path.parent, sprite.get("file"), f"OBJ OAM{ oam_index } texture"
+            root, render_path.parent, sprite.get("file"), f"OBJ OAM{oam_index} texture"
         )
+        width, height = sprite.get("width"), sprite.get("height")
+        if (not isinstance(width, int) or not isinstance(height, int) or
+                width < 1 or height < 1 or width > 64 or height > 64):
+            raise CaptureManifestError(f"OBJ OAM{oam_index} dimensions are invalid")
+        if sprite.get("color_depth") not in {"4bpp", "8bpp"}:
+            raise CaptureManifestError(f"OBJ OAM{oam_index} color depth is invalid")
+        _verify_png(texture_path, f"OBJ OAM{oam_index} texture", (width, height), "RGBA")
         asset_id = f"obj_oam_{oam_index:03d}_frame0"
         assets.append({
             "id": asset_id,
