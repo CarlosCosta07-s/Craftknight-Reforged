@@ -1,5 +1,6 @@
 #include "gba_sprite_catalog.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <fstream>
