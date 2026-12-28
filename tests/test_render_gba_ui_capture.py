@@ -70,7 +70,7 @@ class GbaCaptureRendererTests(unittest.TestCase):
         oam = bytearray(1024)
         io = bytearray(0x400)
         set16(io, 0, 1 << 6)  # OBJ 1D mapping.
-        set16(oam, 0, 1 << 13)  # Regular 8bpp 8x8 OBJ.
+        set16(oam, 0, 20 | (1 << 13))  # y=20, regular 8bpp 8x8 OBJ.
         set16(oam, 2, 10 | (1 << 12) | (1 << 13))  # x=10, H/V flip.
         set16(oam, 4, 2)
         tile = bytearray(64)
