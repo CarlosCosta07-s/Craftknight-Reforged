@@ -179,6 +179,55 @@ int main(){
     check(!renderer.render(invalid_material,320,240,&image,&stats,&error),
           "rejects mesh triangle with invalid material index");
 
+    // Environment lighting/fog must never be baked into the original character pixels.
+    Scene sprite_pixel_isolation;
+    configure_original_camera(sprite_pixel_isolation.camera,
+        CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
+    sprite_pixel_isolation.lighting.directional.direction={1,0,0};
+    sprite_pixel_isolation.lighting.directional.ambient=0.0f;
+    sprite_pixel_isolation.lighting.directional.diffuse=1.0f;
+    sprite_pixel_isolation.lighting.fog.enabled=true;
+    sprite_pixel_isolation.lighting.fog.color={8,16,24,255};
+    sprite_pixel_isolation.lighting.fog.start_distance=0.0f;
+    sprite_pixel_isolation.lighting.fog.density=1.0f;
+
+    SurfaceMaterial isolated_wall_material;
+    isolated_wall_material.albedo.width=1;
+    isolated_wall_material.albedo.height=1;
+    isolated_wall_material.albedo.pixels={{255,255,255,255}};
+    isolated_wall_material.tangent_normal.width=1;
+    isolated_wall_material.tangent_normal.height=1;
+    isolated_wall_material.tangent_normal.pixels={{255,128,128,255}};
+    sprite_pixel_isolation.materials.push_back(isolated_wall_material);
+
+    Mesh isolated_wall;
+    isolated_wall.vertices={
+        {{-5,-5,-2},{0,0,1},{1,0,0},{0,1,0},0,1},
+        {{5,-5,-2},{0,0,1},{1,0,0},{0,1,0},1,1},
+        {{5,5,-2},{0,0,1},{1,0,0},{0,1,0},1,0},
+        {{-5,5,-2},{0,0,1},{1,0,0},{0,1,0},0,0}
+    };
+    isolated_wall.triangles={{0,1,2,{255,255,255,255},0},
+                             {0,2,3,{255,255,255,255},0}};
+    sprite_pixel_isolation.meshes.push_back(isolated_wall);
+    sprite_pixel_isolation.sprites.push_back(four_color_sprite());
+    check(renderer.render(sprite_pixel_isolation,320,240,&image,&stats,&error),
+          "renders lit environment and original sprite in the same scene");
+    check(stats.material_fragments_shaded>0&&stats.sprite_fragments_drawn>0,
+          "both environment material and sprite passes execute");
+    const Rgba8* isolated_red=image.pixel(151,99);
+    const Rgba8* isolated_green=image.pixel(165,99);
+    const Rgba8* isolated_blue=image.pixel(151,115);
+    const Rgba8* isolated_white=image.pixel(165,115);
+    check(isolated_red&&isolated_red->r==255&&isolated_red->g==0&&isolated_red->b==0,
+          "environment light and fog do not alter the original red sprite texel");
+    check(isolated_green&&isolated_green->r==0&&isolated_green->g==255&&isolated_green->b==0,
+          "environment light and fog do not alter the original green sprite texel");
+    check(isolated_blue&&isolated_blue->r==0&&isolated_blue->g==0&&isolated_blue->b==255,
+          "environment light and fog do not alter the original blue sprite texel");
+    check(isolated_white&&isolated_white->r==255&&isolated_white->g==255&&isolated_white->b==255,
+          "environment light and fog do not alter the original white sprite texel");
+
     if(failures){
         std::cerr<<failures<<" renderer tests failed\n";
         return EXIT_FAILURE;
