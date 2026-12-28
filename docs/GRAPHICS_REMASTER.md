@@ -1,0 +1,118 @@
+# Graphics remaster direction — 2.5D presentation
+
+## Product target
+
+Turn **Summon Night: Swordcraft Story 2** into a genuine PC remaster, not just a larger GBA framebuffer. The visual direction is a carefully integrated 2.5D presentation:
+
+- The environment is rebuilt as a high-resolution 3D scene: ground, streets, buildings, walls, trees, plants, furniture, lamps, and other static or animated props.
+- Player characters, NPCs, enemies, and effects that are strongest as pixel art remain 2D sprites. They retain the original game's silhouettes, palette, animation timing, and hard pixel boundaries.
+- The camera presents a readable, gently elevated 3/4 view with widescreen composition. It must still feel like Summon Night, not a copy of another RPG.
+- Lighting, shadows, weather, and interior light become scene-aware effects rather than a blur or glow filter over the entire screen.
+- Menus and HUD are reorganized for modern aspect ratios using the game's own visual language and actual game systems.
+
+The supplied references are style and technology references only. Do not reuse Pokémon branding, logos, menu labels, iconography, creatures, assets, or layout assumptions that do not belong to Summon Night.
+
+## What the references mean for this game
+
+### 1. 3D environments with pixel characters
+
+Rebuild the world around the original walkable map:
+
+- Give buildings real volume: roofs, walls, trims, doors, windows, signs, stairs, and visible side faces.
+- Rebuild floors, paths, borders, steps, plants, fences, furniture, and props with clear material separation.
+- Keep the original map grid and object placement as the alignment source. Do not move an entrance, trigger, interaction point, or walkable tile to make a screenshot look better.
+- Render character sprites as camera-facing 2D billboards or an equivalent pixel-preserving layer. Use nearest-neighbor sampling, preserve alpha edges, and snap their projected size/position to the pixel grid to prevent shimmer.
+- Use explicit depth/occlusion data so a character can walk behind a building edge, tree, counter, or foreground object without being incorrectly drawn on top.
+
+### 2. Widescreen camera and composition
+
+- Target 16:9 first, then validate 16:10 and ultrawide separately.
+- Widescreen must reveal additional authored scene content; it must not stretch the existing 4:3 image.
+- The camera must not reveal blank map edges, stale tiles, missing objects, or parts of scenes the game never meant to show.
+- Keep a 4:3/native framing fallback for unsupported rooms, interiors, transitions, menus, and battle scenes.
+- Preserve the original movement grid, collision boundaries, interactable positions, and event triggers.
+- Use stable camera framing and restrained follow smoothing. Avoid strong depth-of-field, motion blur, or camera shake that hides pixel characters.
+
+### 3. Real-time lighting and shadows
+
+Lighting is evaluated in the 3D environment layer:
+
+- Directional environment light with authored time/scene presets.
+- Local lights for lamps, forge/furnace areas, windows, and magical or story-specific sources.
+- Soft ambient occlusion/contact shadows around buildings, walls, props, and characters.
+- Character shadows attached to their ground position, independent of their sprite texture.
+- Interior beams or window light only where the actual room geometry supports them.
+- Weather effects such as rain, snow, mist, and wet-ground response only in scenes where they fit the game's world and narrative.
+
+Do not blur sprite textures to simulate lighting. Sprite outlines and pixel boundaries stay crisp. If lighting affects a sprite, use a palette-aware or per-pixel color response that changes brightness without filtering neighboring pixels or altering the sprite silhouette.
+
+### 4. Modern in-game interface
+
+Rebuild the host presentation of menus around the game's real systems:
+
+- Use a widescreen layout with a clear gameplay window and contextual panels.
+- Use the original game's fonts, iconography, colors, borders, motifs, and recognizable menu language wherever those assets can be identified.
+- Organize only existing game functions: status, equipment, items, weapon crafting/forge, dialogue choices, shops, saves, and battle commands where those screens actually exist.
+- Design selection, focus, tooltips, keyboard, mouse, and controller navigation as one coherent system.
+- The interface must remain inside the game presentation. No external developer-looking window or unrelated overlay.
+- Do not import Pokémon-specific party, Pokédex, PC, bag, or other feature names. Map the reference's information hierarchy to Summon Night's actual systems.
+
+## Technical architecture
+
+The current port statically recompiles the GBA program and uses the shared GBA PPU to render its original 2D frame. The current 16:9 field option expands a view to 284x160 only when its full-map checks pass. The current asset-audit tools identify compressed graphics candidates and capture live VRAM, palettes, OAM, registers, and screenshots. They are useful foundations, but they are not yet a complete 3D scene reconstruction pipeline.
+
+A true remaster therefore needs a separate host-side scene renderer and a controlled compositor:
+
+1. **Original game state remains authoritative.** Continue running the recompiled game and its original logic. The GBA framebuffer remains the fallback and reference image.
+2. **Scene identification.** Read a small, validated presentation descriptor for the active room/map/scene. Unknown scenes fall back to the original framebuffer.
+3. **Scene data.** Build a local scene manifest from verified map metadata, tile IDs, palettes, object positions, collision/walkability information, and identified visual assets. No room should be inferred from an uncorrelated tile atlas alone.
+4. **Environment render.** Render the reconstructed 3D environment at the host output resolution, with scene materials, lighting, shadows, and weather.
+5. **Sprite render.** Place original pixel sprites on top using the live OAM/sprite state and verified world-to-screen projection. Preserve frame selection, palette, flip, transparency, and depth ordering.
+6. **UI/composition.** Draw the appropriate original or remastered UI as a separate layer. Avoid duplicating the original HUD when the remastered UI owns that screen.
+7. **Safe fallback.** If scene identity, map data, sprite projection, or asset mapping is invalid, present the authentic GBA frame rather than a partial or misleading reconstruction.
+
+Do not change the canonical GBA simulation, save-state format, collision logic, event scripts, or deterministic gameplay to implement a visual enhancement. All scene geometry, lighting, post-processing, and high-resolution buffers are presentation-only and must be excluded from canonical state and multiplayer hashes.
+
+## Asset workflow and repository policy
+
+The user's own verified ROM is the source used for local asset discovery. The repository should contain tools, code, schemas, and metadata—not the ROM, raw decoded copyrighted graphics, extracted fonts, or screenshots derived from the game.
+
+Use the existing workflow as the starting point:
+
+- `tools/scan_gba_graphics.py` indexes candidate compressed graphics from the local ROM.
+- `tools/render_gba_tile_atlas.py` creates local tile previews.
+- `tools/capture_gba_ui_state.py` records a live screenshot, VRAM, palettes, OAM, video registers, and optional EWRAM state.
+- `tools/render_gba_ui_capture.py` currently reconstructs text-mode BGs and regular tiled OBJ sprites for inspection. It is not a complete scene renderer: affine backgrounds/objects, windows, blending, mosaic, and exact interleaved PPU composition are not fully reconstructed.
+
+Every asset used in a remastered scene must have a manifest entry that records its source identity, source offset or live capture reference, palette, intended role, and validation status. Keep extracted and generated working assets under ignored `build/` directories unless they are original, newly authored material with clear provenance and redistribution rights.
+
+## First vertical slice
+
+Do not attempt to remaster the whole campaign at once. Start with one small, representative outdoor town scene that contains a building, a walkable path, decorative props, the player sprite, at least one NPC, and a visible light source.
+
+The slice is complete only when it demonstrates:
+
+- A 3D reconstruction aligned to the original map grid.
+- Correct player/NPC positions and movement relative to original collision and interaction points.
+- Correct sprite animation, palette, transparency, and foreground occlusion.
+- A stable 16:9 view with no stretching and no missing map content.
+- A light source that casts scene-appropriate light and shadows without blurring pixel sprites.
+- A native-framebuffer fallback when the scene is not recognized.
+- Direct PNG captures for original-vs-remaster comparison.
+
+After that slice passes, expand to interiors, additional towns, dungeons, battle scenes, and story sequences as separate scene families.
+
+## Delivery gates
+
+1. Capture the original game at a representative outdoor map and map all visible layers and objects.
+2. Create the scene manifest and coordinate/depth conventions.
+3. Build the 3D environment blockout without changing game logic.
+4. Integrate original sprites with pixel-perfect sampling and depth occlusion.
+5. Implement lighting and shadows with per-scene tuning.
+6. Adapt one complete menu family to a widescreen PC layout using Summon Night assets and terminology.
+7. Validate transitions, save/load, all input types, and safe fallback.
+8. Measure performance at 1080p, 1440p, and 4K before expanding the feature set.
+
+## Definition of done
+
+The project should look and behave like a remastered PC edition of Summon Night: Swordcraft Story 2: dimensional, cleanly lit environments; sharp original-style pixel characters; widescreen framing; and an integrated interface. The game must still play with its original rules, events, collision, save data, and timing.
