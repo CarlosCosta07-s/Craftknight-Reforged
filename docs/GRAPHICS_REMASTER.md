@@ -14,6 +14,10 @@ Turn **Summon Night: Swordcraft Story 2** into a genuine PC remaster, not just a
 
 The supplied references are style and technology references only. Do not reuse Pokémon branding, logos, menu labels, iconography, creatures, assets, or layout assumptions that do not belong to Summon Night.
 
+## Eastward-inspired production and rendering pipeline
+
+The detailed technical adaptation, asset decomposition rules, material channels, lighting pipeline and implementation status are documented in [EASTWARD_TECHNICAL_ADAPTATION.md](EASTWARD_TECHNICAL_ADAPTATION.md). The target is a 3D environment with the original game's 2D camera composition and unmodified pixel-art characters, not a generic isometric remake.
+
 ## What the references mean for this game
 
 ### 1. 3D environments with pixel characters
