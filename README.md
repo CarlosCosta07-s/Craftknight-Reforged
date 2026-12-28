@@ -64,14 +64,16 @@ a lógica visual de cada tipo de cena continuam seguindo Summon Night. Os
 personagens permanecem texturas RGBA em planos 3D, com UV, alpha, flips,
 âncora nos pés e amostragem nearest-neighbor.
 
-O módulo `surface_shading.*` agora está integrado ao rasterizador CPU das
-malhas: cada triângulo escolhe um material, e cada fragmento interpola UVs,
-sampleia albedo/normal maps em nearest-neighbor e aplica luz direcional/local,
-emissão e neblina. Sprites continuam em uma passagem de textura própria. O
-build experimental passou no CI: 4 suítes CTest e 37 testes Python aprovados.
-O backend ainda não está integrado à janela do jogo nem possui a implementação
-GPU deferred. Veja
-**[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
+O módulo `surface_shading.*` está integrado ao rasterizador CPU das
+malhas: cada triângulo seleciona um material, interpola UVs e sampleia albedo/
+normal maps em nearest-neighbor, aplicando luz direcional/local, emissão e
+neblina. Sprites ficam em uma passagem separada, sem receber essas alterações
+de cor. O fluxo de captura também registra BGs e sprites OBJ originais em um
+manifesto com hashes do screenshot, VRAM, paleta, OAM, IO e metadados de
+renderização. O backend ainda não está integrado à janela do jogo e não possui
+renderer GPU deferred. As novas regressões de captura e isolamento precisam de
+uma execução CI verde atualizada antes de serem consideradas verificadas.
+Veja **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
 
 Cada cena remasterizada deverá passar pelo validador de procedência antes de
 ser carregada:
@@ -147,14 +149,24 @@ habilitado (`debug.ini`, padrão `127.0.0.1:19842`), abra o menu que deseja
 documentar e capture seu estado:
 
 ```sh
-python tools/capture_gba_ui_state.py --label town-player-idle
+python tools/capture_gba_ui_state.py --label town-player-idle --include-ewram
 python tools/render_gba_ui_capture.py build/ui-captures/town-player-idle.json --export-obj-catalog
+python tools/build_remaster_capture_manifest.py \
+  --capture build/ui-captures/town-player-idle.json \
+  --render build/ui-captures/town-player-idle-rendered/town-player-idle.render.json \
+  --rom /path/to/your/SummonNight2.gba \
+  --out build/remaster-scenes/town-player-idle/manifest.json
 ```
 
 A ferramenta salva screenshot, VRAM, paletas, OAM e registradores de vídeo em
 `build/ui-captures/`. Com `--export-obj-catalog`, também grava um catálogo
-`.objtex` com texturas RGBA individuais de sprites OBJ regulares e os metadados
-OAM (posição de tela, dimensões, prioridade, tile, profundidade de cor e flips).
+`.objtex` e arquivos PNG individuais não espelhados de sprites OBJ
+regulares, além dos metadados OAM (posição, dimensões, prioridade, tile,
+profundidade de cor e flips). O manifesto registra as camadas BG renderizadas
+e cada textura OBJ com sua referência de tiles/OAM. Ele também exige hashes
+dos arquivos brutos capturados, não apenas do JSON que os descreve. O argumento
+`--rom` aponta para sua cópia local: a ferramenta lê apenas o arquivo para
+confirmar o SHA-1 USA, nunca o copia para o projeto.
 O importador C++ em `src/remaster/gba_sprite_catalog.*` lê esse catálogo e
 converte a âncora inferior central do sprite em posição 3D somente quando
 recebe uma transformação tela→mundo calibrada para a cena. Uma escala única
@@ -163,6 +175,12 @@ capture vários estados para reconstruir os frames. OBJ semitransparentes e
 afins ficam de fora até termos seus pipelines de mistura/transformação.
 Todos os arquivos derivados da ROM permanecem em `build/`; não os envie ao
 repositório.
+
+O manifesto criado é apenas o inventário de fontes originais: ainda não cria
+malhas, não calcula coordenadas de mundo e não aprova a reconstrução visual.
+A geometria e a profundidade de cada objeto precisam ser reconstruídas e
+comparadas manualmente com a captura original antes de a cena poder passar
+pelo contrato de carregamento do remaster.
 
 ### O que ainda não foi ativado
 
@@ -280,7 +298,8 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `tools/scan_gba_graphics.py` | Indexa recursos LZ77 da ROM local |
 | `tools/render_gba_tile_atlas.py` | Gera folhas locais de tiles 4bpp/8bpp |
 | `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
-| `tools/render_gba_ui_capture.py` | Reconstrói BGs de texto e sprites OBJ de uma captura |
+| `tools/render_gba_ui_capture.py` | Reconstrói BGs de texto, exporta sprites OBJ e tiles de origem |
+| `tools/build_remaster_capture_manifest.py` | Registra assets e hashes de evidência para uma cena remaster |
 | `docs/MENU_ASSET_MAP.csv` | Inventário dos menus e campos para mapear cada asset |
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
 | `tests/` | Testes do scanner, captura TCP e renderização de BG/OBJ |
