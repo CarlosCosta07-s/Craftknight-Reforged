@@ -46,12 +46,31 @@ A candidate compressed block is not an approved asset until it is correlated wit
 - No 16:9 expansion is permitted until all exposed map bounds and spawned objects are verified.
 - Missing scene data makes the renderer return to the original framebuffer.
 
-## GPU backend prerequisite
+## Renderer prototype now available
 
-Before building the town scene, validate an experimental-only GPU probe: context creation, isolated color/depth targets, one depth-tested mesh, one nearest-neighbor sprite quad, composition back to the host, and full teardown. Existing engine GPU code is an SDL/OpenGL compositor for GBA draw jobs, not a complete 3D scene renderer. Consult [RENDER_BACKEND_RESEARCH.md](RENDER_BACKEND_RESEARCH.md). The probe must fail safely to Original Mode if the needed context or render targets are unavailable.
+A CPU reference renderer now exists in src/remaster/software_renderer.*. It supports
+perspective projection, triangle meshes, a depth buffer, basic directional light,
+integer nearest-neighbor sprite blocks, and sprite-vs-environment depth testing.
+The standalone CMake prototype builds the safety-contract test, renderer test,
+and a synthetic town blockout.
+
+This proves the first renderer algorithms in isolation, not an in-game remaster.
+The blockout uses placeholder geometry and debug sprites; it is not a captured
+Summon Night map, and the CPU backend is not the final accelerated renderer.
+See [RENDERER_PROTOTYPE.md](RENDERER_PROTOTYPE.md).
+
+## Remaining GPU integration prerequisite
+
+Before the prototype can appear in the game window, validate a GPU path that
+initializes only after Experimental Remaster Mode is selected: create isolated
+color/depth targets, draw a depth-tested mesh and nearest-neighbor sprite quad,
+compose through the host presentation boundary, and release all resources.
+Existing engine GPU code is an SDL/OpenGL compositor for GBA draw jobs, not a
+complete 3D scene renderer. Consult [RENDER_BACKEND_RESEARCH.md](RENDER_BACKEND_RESEARCH.md).
+Any context or target failure must return to Original Mode.
 
 ## What the current code provides
 
-`src/remaster/remaster_contract.*` is a pure C++ presentation gate. It chooses between the existing original framebuffer and a future experimental scene renderer. The gate defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. Its 21 automated assertions passed under both a direct strict-warning g++ build and an isolated CMake configure/build.
+`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The contract and CPU renderer tests pass in the standalone CMake project; the renderer tests also passed with AddressSanitizer and UndefinedBehaviorSanitizer.
 
-This is deliberately not yet a 3D renderer, asset extractor, scene parser, launcher switch, or runtime integration. Those are separate milestones after a real source-scene capture is available.
+`src/remaster/software_renderer.*` is now a separate CPU reference renderer. It is not yet connected to the game's window/runtime, does not load the actual map or game assets, and is not the final GPU renderer. The next milestones are an isolated accelerated host target, a live scene capture, and a scene manifest based on verified game data. Original Mode remains unchanged.
