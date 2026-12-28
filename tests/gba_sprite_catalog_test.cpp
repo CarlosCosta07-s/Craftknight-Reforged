@@ -78,6 +78,11 @@ int main(){
               std::abs(placed.world_height-0.14f)<0.0001f,
               "converts source texel dimensions into world units");
         check(placed.flip_x&&placed.flip_y,"transfers OAM flips to the billboard UV mapping");
+        std::vector<PixelSprite> placed_sprites;
+        check(instantiate_gba_sprites(catalog,mapping,&placed_sprites,&error),
+              "converts every catalog sprite into a world-space texture instance");
+        check(placed_sprites.size()==1&&placed_sprites.front().texture.texels.size()==4,
+              "bulk sprite conversion preserves the source texture");
         ScreenWorldMapping invalid=mapping;
         invalid.world_per_screen_y={0.2f,0.0f,0.0f};
         check(!instantiate_gba_sprite(captured,invalid,&placed,&error),
