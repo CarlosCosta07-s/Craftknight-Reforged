@@ -71,9 +71,10 @@ neblina. Sprites ficam em uma passagem separada, sem receber essas alterações
 de cor. O fluxo de captura também registra BGs e sprites OBJ originais em um
 manifesto com hashes do screenshot, VRAM, paleta, OAM, IO e metadados de
 renderização. O backend ainda não está integrado à janela do jogo e não possui
-renderer GPU deferred. A última validação completa passou com 5 suítes CTest e
-55 testes Python (commit `8796b6c`); isso valida o protótipo isolado e o
-pipeline de recursos, não uma cena executando dentro do jogo.
+renderer GPU deferred. A última validação completa passou com 6 suítes CTest e
+65 testes Python (commit `573ab97`); isso valida o protótipo isolado, o
+empacotamento de tilemaps e a construção de mesh plano, não uma cena
+executando dentro do jogo.
 Veja **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
 
 Cada cena remasterizada deverá passar pelo validador de procedência antes de
@@ -185,31 +186,20 @@ proporção original da textura. O catálogo contém um instante de animação;
 capture vários estados para reconstruir os frames. OBJ semitransparentes e
 afins ficam de fora até termos seus pipelines de mistura/transformação.
 
-O pacote `.snrtx` contém pixels RGBA originais de BG/OBJ e metadados de fonte.
-O arquivo companheiro `.sntm` contém a grade capturada e referências por
-índice às texturas BG empacotadas. `src/remaster/remaster_tilemap.*` valida
-a identidade da ROM e cada referência; também pode gerar um mesh plano alinhado
-à grade quando recebe origem e vetores mundo-por-tile explicitamente
-calibrados. Isso não cria altura de paredes, telhados ou objetos: a geometria
-3D desses elementos ainda depende de reconstrução confirmada em capturas
-originais. A orientação dos eixos não é adivinhada.
-Todos os arquivos derivados da ROM permanecem em `build/`; não os envie ao
-repositório.
+O pacote `.snrtx` contém pixels RGBA originais de BG/OBJ e metadados de
+origem. O arquivo companheiro `.sntm` guarda a tilemap BG capturada e as
+referências de cada célula para a textura/paleta correspondente no pacote.
+Os leitores C++ em `src/remaster/remaster_texture_catalog.*` e
+`src/remaster/remaster_tilemap.*` verificam a identidade SHA-1 da ROM USA e
+a consistência dessas referências.
 
-O manifesto criado é apenas o inventário de fontes originais: ainda não cria
-malhas, não calcula coordenadas de mundo e não aprova a reconstrução visual.
-A geometria e a profundidade de cada objeto precisam ser reconstruídas e
-comparadas manualmente com a captura original antes de a cena poder passar
-pelo contrato de carregamento do remaster.
-
-O pacote `.snrtx` contém pixels RGBA originais de BG/OBJ e seus
-metadados de origem. O arquivo `.sntm` mantém a tilemap BG capturada, com
-cada célula referenciando um tile/paleta do pacote. Os leitores C++ em
-`src/remaster/remaster_texture_catalog.*` e
-`src/remaster/remaster_tilemap.*` exigem a identidade SHA-1 da ROM USA e
-validam essas referências. O mesh do chão só é criado quando a cena fornece
-origem e vetores mundo-por-tile calibrados; o formato não inventa coordenadas
-ou volumes 3D. Ambos os arquivos são locais e permanecem em `build/`.
+O leitor da tilemap também pode gerar um mesh plano alinhado à grade, mas
+somente após receber origem, vetores mundo-por-tile e normal frontal
+explicitamente calibrados. O mapa de tela/VRAM não determina automaticamente
+a orientação nem a escala do mundo, e essa base plana não cria paredes,
+telhados ou outros volumes 3D. Esses elementos ainda dependem de reconstrução
+confirmada nas capturas originais. Os arquivos `.snrtx` e `.sntm` ficam em
+`build/` e não são enviados ao repositório.
 
 ### O que ainda não foi ativado
 
