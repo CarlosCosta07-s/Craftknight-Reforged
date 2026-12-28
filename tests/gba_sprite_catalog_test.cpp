@@ -77,6 +77,8 @@ int main(){
               std::abs(placed.world_height-0.1f)<0.0001f,
               "converts source texel dimensions with one non-stretching world scale");
         check(placed.flip_x&&placed.flip_y,"transfers OAM flips to the billboard UV mapping");
+        check(placed.oam_index==5&&placed.priority==1,
+              "transfers OAM identity and GBA priority to the render compositor");
         std::vector<PixelSprite> placed_sprites;
         check(instantiate_gba_sprites(catalog,mapping,&placed_sprites,&error),
               "converts every catalog sprite into a world-space texture instance");
