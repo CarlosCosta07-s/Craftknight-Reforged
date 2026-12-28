@@ -112,6 +112,14 @@ Keep all catalogs and extracted textures under `build/`, never in Git.
 The blockout output is build/remaster-prototype/remaster-blockout.ppm. The root
 project option CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER defaults to OFF.
 
+## Importer verification
+
+The C++ catalog importer and its dedicated test source were also compiled
+independently with GCC 14, C++20, strict warnings and `-Werror`; the catalog
+tests passed. This validates the parser/mapping unit in isolation, not the full
+CMake subproject or an in-game integration. The Python capture-export tests are
+present in the suite but have not yet been executed in this environment.
+
 ## Known limitations
 
 - CPU reference backend only; not the final accelerated in-game renderer.
