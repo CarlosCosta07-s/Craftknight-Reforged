@@ -108,6 +108,7 @@ The final remaster must use only art extracted from the user's verified Summon N
 - Nearest-sampled albedo and tangent-normal maps evaluated per fragment.
 - Directional and point lighting, emissive contribution and distance fog on mesh surfaces.
 - Original RGBA sprite textures on camera-facing world-space quads with foot anchors and nearest sampling.
+- Screen-to-ground mapping accepts anisotropic/oblique calibrated axes; source sprite texel scale remains a separate uniform world-space scalar.
 - `SNRTX001 v2` texture catalog reader for original BG albedo, palette-specific BG tiles and regular OBJ pixels, including signed OAM screen coordinates.
 - `SNTMAP01 v2` tilemap reader that resolves captured cells to exact BG tile/palette assets and retains BG priority.
 - Flat BG tilemap mesh generation with caller-supplied world origin, tile X/Y basis and front normal.
@@ -132,7 +133,7 @@ project option CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER defaults to OFF.
 ## Integrated validation
 
 The dedicated GitHub Actions reference-test workflow passed on commit
-`30d6ed3dce601cc3ad6de74091f8af5a6a390ab8`:
+`2f59582ded5e2ce84a2541ed197bf83d18e9dbf3`:
 
 - The isolated C++20 CMake project configured and built successfully.
 - All eight CTest suites passed, including the calibrated preview-config
@@ -140,6 +141,9 @@ The dedicated GitHub Actions reference-test workflow passed on commit
 - All 68 Python asset/capture/provenance/texture-packing tests passed.
 - Renderer regressions verify OBJ-over-BG on equal numeric priority, OAM/BG
   index tie order, and true 3D camera depth taking precedence over the 2D key.
+- Sprite placement tests allow anisotropic/non-orthogonal
+  screen-to-ground basis vectors while preserving a separate square texel
+  scale for the original camera-facing character sprites.
 
 This validates the isolated CPU renderer and resource pipeline only. It does
 not mean the renderer is connected to the game window, a complete room has been
