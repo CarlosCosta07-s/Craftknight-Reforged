@@ -223,6 +223,19 @@ calibração incompleta e só lê/grava arquivos em
 `docs/REMSTER_FIRST_SLICE.md` para o formato completo. Esse preview é
 isolado do jogo e não ativa o modo remaster na janela.
 
+Para comparar a saída com a captura original, use:
+
+```sh
+python tools/compare_remaster_preview.py \
+  --reference build/ui-captures/town-player-idle.png \
+  --preview build/remaster-scenes/town-player-idle/preview.ppm \
+  --out build/remaster-scenes/town-player-idle/comparison.png
+```
+
+A comparação amplia a captura GBA por nearest-neighbor, preserva a proporção
+e coloca as duas imagens lado a lado. Ela não estica, corta nem calcula uma
+nota de semelhança artificial.
+
 ### O que ainda não foi ativado
 
 - **Menus PC redesenhados:** o redesenho visual ainda não foi feito. Já há
