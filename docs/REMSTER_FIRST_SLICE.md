@@ -149,6 +149,21 @@ CraftknightRemasterScenePreview \
 All three inputs and the output must resolve beneath ignored `build/`; output
 files are not overwritten. The generated PPM is an offline CPU preview, not
 evidence that the game window or final GPU renderer is integrated.
+
+Compare that preview with the original captured screenshot:
+
+```sh
+python tools/compare_remaster_preview.py \
+  --reference build/ui-captures/remaster-town-player-idle.png \
+  --preview build/remaster-scenes/remaster-town-player-idle/preview.ppm \
+  --out build/remaster-scenes/remaster-town-player-idle/comparison.png
+```
+
+The comparison tool requires an RGB/RGBA PNG capture and RGB PPM preview with
+the same aspect ratio. It enlarges the source with nearest-neighbor, preserves
+the preview dimensions, and writes the two panels side by side. Inputs and
+output must remain below ignored `build/`; it refuses to overwrite existing
+files and does not crop or distort either panel.
 ## Evidence required before modeling
 
 The scene is not ready for 3D reconstruction until these are recorded:
