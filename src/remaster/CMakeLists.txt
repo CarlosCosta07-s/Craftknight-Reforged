@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     project(CraftknightExperimentalRemaster LANGUAGES CXX)
 endif()
-add_library(CraftknightRemasterPrototype STATIC remaster_contract.cpp software_renderer.cpp)
+add_library(CraftknightRemasterPrototype STATIC remaster_contract.cpp software_renderer.cpp gba_sprite_catalog.cpp)
 target_include_directories(CraftknightRemasterPrototype PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(CraftknightRemasterPrototype PUBLIC cxx_std_20)
 add_executable(CraftknightRemasterContractTests "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/remaster_contract_test.cpp")
@@ -21,9 +21,10 @@ endforeach()
 enable_testing()
 add_test(NAME CraftknightRemasterContractTests COMMAND CraftknightRemasterContractTests)
 add_test(NAME CraftknightRemasterRendererTests COMMAND CraftknightRemasterRendererTests)
+add_test(NAME CraftknightGbaSpriteCatalogTests COMMAND CraftknightGbaSpriteCatalogTests)
 add_custom_target(CraftknightRemasterPrototypeCheck
     COMMAND "${CMAKE_CTEST_COMMAND}" --output-on-failure
-    DEPENDS CraftknightRemasterContractTests CraftknightRemasterRendererTests
+    DEPENDS CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightGbaSpriteCatalogTests
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     COMMENT "Running isolated remaster safety and software-renderer tests" VERBATIM)
 add_custom_target(CraftknightRemasterRenderBlockout
