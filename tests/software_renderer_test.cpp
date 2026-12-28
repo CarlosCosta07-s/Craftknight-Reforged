@@ -27,6 +27,28 @@ Mesh wall(){
     mesh.triangles={{0,1,2,{160,160,160,255}},{0,2,3,{160,160,160,255}}};
     return mesh;
 }
+Mesh equal_depth_bg(std::uint32_t composition_order,Rgba8 color){
+    Mesh mesh;
+    mesh.vertices={
+        {{-1,0,0}},{{1,0,0}},{{1,2,0}},{{-1,2,0}}
+    };
+    mesh.triangles={
+        {0,1,2,color,kNoSurfaceMaterial,composition_order},
+        {0,2,3,color,kNoSurfaceMaterial,composition_order}
+    };
+    return mesh;
+}
+Scene equal_depth_composition_scene(){
+    Scene scene;
+    scene.camera.position={0,0,10};
+    scene.camera.target={0,0,0};
+    scene.camera.world_up={0,1,0};
+    scene.camera.projection=CameraProjection::Orthographic;
+    scene.camera.orthographic_height=4.0f;
+    scene.lighting.directional.ambient=1.0f;
+    scene.lighting.directional.diffuse=0.0f;
+    return scene;
+}
 }
 
 int main(){
@@ -291,6 +313,50 @@ int main(){
     check(oam_tie_sample&&oam_tie_sample->r==0&&oam_tie_sample->g==0&&
           oam_tie_sample->b==255,
           "lower OAM index remains in front when OBJ priority is equal");
+
+    Scene obj_over_bg=equal_depth_composition_scene();
+    obj_over_bg.meshes.push_back(equal_depth_bg(
+        gba_bg_composition_order(0,0),{0,255,0,255}));
+    PixelSprite same_priority_obj;
+    same_priority_obj.id=1;
+    same_priority_obj.oam_index=4;
+    same_priority_obj.priority=0;
+    same_priority_obj.texture.width=2;
+    same_priority_obj.texture.height=2;
+    same_priority_obj.texture.texels.assign(4,{255,0,0,255});
+    same_priority_obj.foot_position={0,0,0};
+    same_priority_obj.world_width=2.0f;
+    same_priority_obj.world_height=2.0f;
+    obj_over_bg.sprites.push_back(same_priority_obj);
+    check(renderer.render(obj_over_bg,320,240,&image,&stats,&error),
+          "composites OBJ and BG fragments at identical camera depth");
+    const Rgba8* obj_bg_sample=image.pixel(160,60);
+    check(obj_bg_sample&&obj_bg_sample->r==255&&obj_bg_sample->g==0,
+          "OBJ appears in front of BG when numeric GBA priority is equal");
+
+    Scene bg_over_obj=equal_depth_composition_scene();
+    bg_over_obj.meshes.push_back(equal_depth_bg(
+        gba_bg_composition_order(0,0),{0,255,0,255}));
+    same_priority_obj.priority=1;
+    bg_over_obj.sprites.push_back(same_priority_obj);
+    check(renderer.render(bg_over_obj,320,240,&image,&stats,&error),
+          "composites lower-priority OBJ behind equal-depth BG");
+    const Rgba8* bg_obj_sample=image.pixel(160,60);
+    check(bg_obj_sample&&bg_obj_sample->r==0&&bg_obj_sample->g==255,
+          "BG priority zero occludes OBJ priority one at equal camera depth");
+
+    Scene bg_priority_tie=equal_depth_composition_scene();
+    Mesh bg1_mesh=equal_depth_bg(
+        gba_bg_composition_order(0,1),{0,0,255,255});
+    Mesh bg0_mesh=equal_depth_bg(
+        gba_bg_composition_order(0,0),{0,255,0,255});
+    bg_priority_tie.meshes.push_back(bg1_mesh);
+    bg_priority_tie.meshes.push_back(bg0_mesh);
+    check(renderer.render(bg_priority_tie,320,240,&image,&stats,&error),
+          "composites equal-priority BG layers");
+    const Rgba8* bg_tie_sample=image.pixel(160,60);
+    check(bg_tie_sample&&bg_tie_sample->r==0&&bg_tie_sample->g==255,
+          "BG0 remains in front of BG1 when numeric priority is equal");
 
     if(failures){
         std::cerr<<failures<<" renderer tests failed\n";
