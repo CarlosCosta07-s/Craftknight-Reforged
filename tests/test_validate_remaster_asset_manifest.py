@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from validate_remaster_asset_manifest import ManifestError, validate_manifest
+
+GAME = "Summon Night: Swordcraft Story 2"
+ROM_SHA1 = "cbc4382b1fff2e1b2d3112ae8fbf290aec662121"
+
+
+class RemasterAssetManifestTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        (self.root / "build" / "captures").mkdir(parents=True)
+        (self.root / "build" / "assets").mkdir(parents=True)
+        (self.root / "build" / "geometry").mkdir(parents=True)
+        (self.capture_path := self.root / "build/captures/town.json").write_text(
+            '{"label":"town","format_version":1}', encoding="utf-8"
+        )
+        (self.albedo_path := self.root / "build/assets/wall.png").write_bytes(b"original-wall-art")
+        (self.normal_path := self.root / "build/assets/wall-normal.png").write_bytes(b"derived-normal")
+        (self.mesh_path := self.root / "build/geometry/wall.mesh").write_bytes(b"mesh-derived-from-map")
+        self.manifest_path = self.root / "build/scene-assets.json"
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    @staticmethod
+    def digest(path: Path) -> str:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def base_manifest(self) -> dict:
+        return {
+            "format_version": 1,
+            "game": GAME,
+            "rom": {"sha1": ROM_SHA1, "region": "USA"},
+            "captures": [{
+                "id": "town_capture",
+                "path": "build/captures/town.json",
+                "sha256": self.digest(self.capture_path),
+            }],
+            "assets": [
+                {
+                    "id": "wall_albedo", "kind": "albedo",
+                    "path": "build/assets/wall.png", "sha256": self.digest(self.albedo_path),
+                    "source": {
+                        "kind": "gba_bg_capture", "capture_id": "town_capture",
+                        "background_index": 0, "tile_numbers": [1, 2, 3],
+                    },
+                },
+                {
+                    "id": "wall_normal", "kind": "normal_map",
+                    "path": "build/assets/wall-normal.png", "sha256": self.digest(self.normal_path),
+                    "source": {
+                        "kind": "derived_from_original", "capture_id": "town_capture",
+                        "parent_asset_ids": ["wall_albedo"],
+                        "method": "hand-authored tangent normal derived from original wall pixels",
+                    },
+                },
+            ],
+            "geometry": [{
+                "id": "wall_mesh", "path": "build/geometry/wall.mesh",
+                "sha256": self.digest(self.mesh_path),
+                "source": {
+                    "kind": "reconstructed_from_original", "capture_id": "town_capture",
+                    "parent_asset_ids": ["wall_albedo"],
+                },
+                "material_asset_ids": ["wall_albedo", "wall_normal"],
+            }],
+            "materials": [{
+                "id": "wall_material", "albedo_asset_id": "wall_albedo",
+                "normal_map_asset_id": "wall_normal",
+            }],
+        }
+
+    def write_manifest(self, data: dict) -> None:
+        self.manifest_path.write_text(json.dumps(data), encoding="utf-8")
+
+    def test_accepts_original_art_and_derived_normal_map(self) -> None:
+        self.write_manifest(self.base_manifest())
+        report = validate_manifest(self.manifest_path, self.root)
+        self.assertIn("assets: 2 (all original or derived from original)", report)
+
+    def test_rejects_external_source_kind(self) -> None:
+        data = self.base_manifest()
+        data["assets"][0]["source"] = {"kind": "external_art", "url": "https://example.com/texture.png"}
+        self.write_manifest(data)
+        with self.assertRaisesRegex(ManifestError, "remote/external|forbidden source"):
+            validate_manifest(self.manifest_path, self.root)
+
+    def test_rejects_asset_outside_build(self) -> None:
+        data = self.base_manifest()
+        data["assets"][0]["path"] = "../outside.png"
+        self.write_manifest(data)
+        with self.assertRaises(ManifestError):
+            validate_manifest(self.manifest_path, self.root)
+
+    def test_rejects_tampered_asset_hash(self) -> None:
+        data = self.base_manifest()
+        data["assets"][0]["sha256"] = "0" * 64
+        self.write_manifest(data)
+        with self.assertRaisesRegex(ManifestError, "SHA-256"):
+            validate_manifest(self.manifest_path, self.root)
+
+    def test_rejects_normal_map_without_original_parent(self) -> None:
+        data = self.base_manifest()
+        data["assets"][1]["source"]["parent_asset_ids"] = ["missing"]
+        self.write_manifest(data)
+        with self.assertRaisesRegex(ManifestError, "unknown parent"):
+            validate_manifest(self.manifest_path, self.root)
+
+    def test_rejects_geometry_without_original_reconstruction(self) -> None:
+        data = self.base_manifest()
+        data["geometry"][0]["source"]["kind"] = "downloaded_model"
+        self.write_manifest(data)
+        with self.assertRaisesRegex(ManifestError, "reconstructed from original"):
+            validate_manifest(self.manifest_path, self.root)
+
+    def test_rejects_wrong_game_identity(self) -> None:
+        data = self.base_manifest()
+        data["game"] = "Another Game"
+        self.write_manifest(data)
+        with self.assertRaisesRegex(ManifestError, "target game"):
+            validate_manifest(self.manifest_path, self.root)
+
+    def test_rejects_wrong_rom_identity(self) -> None:
+        data = self.base_manifest()
+        data["rom"]["sha1"] = "0" * 40
+        self.write_manifest(data)
+        with self.assertRaisesRegex(ManifestError, "ROM SHA-1"):
+            validate_manifest(self.manifest_path, self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()
