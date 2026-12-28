@@ -215,6 +215,7 @@ def build_scene_manifest(
 
     assets: list[dict[str, Any]] = []
     material_records: list[dict[str, str]] = []
+    tilemap_records: list[dict[str, Any]] = []
     screenshot_meta = capture.get("screenshot")
     expected_scene_size = (screenshot_meta["width"], screenshot_meta["height"])
     seen_bg: set[int] = set()
@@ -254,6 +255,133 @@ def build_scene_manifest(
             "id": f"bg{bg}_material",
             "albedo_asset_id": asset_id,
         })
+
+        tile_textures = background.get("tile_textures", [])
+        if not isinstance(tile_textures, list):
+            raise CaptureManifestError(f"BG{bg} tile_textures must be a list")
+        if tile_textures:
+            tilemap = background.get("tilemap")
+            if not isinstance(tilemap, dict):
+                raise CaptureManifestError(f"BG{bg} tile textures require captured tilemap metadata")
+            width_tiles = tilemap.get("width_tiles")
+            height_tiles = tilemap.get("height_tiles")
+            scroll = tilemap.get("scroll")
+            color_depth = tilemap.get("color_depth")
+            if (not isinstance(width_tiles, int) or isinstance(width_tiles, bool) or
+                    not isinstance(height_tiles, int) or isinstance(height_tiles, bool) or
+                    width_tiles < 1 or height_tiles < 1 or width_tiles > 64 or
+                    height_tiles > 64 or width_tiles * height_tiles > 4096):
+                raise CaptureManifestError(f"BG{bg} captured tilemap dimensions are invalid")
+            if (not isinstance(scroll, list) or len(scroll) != 2 or
+                    any(not isinstance(value, int) or isinstance(value, bool) or
+                        value < 0 or value > 511 for value in scroll)):
+                raise CaptureManifestError(f"BG{bg} captured tilemap scroll is invalid")
+            if color_depth not in {"4bpp", "8bpp"} or color_depth != background.get("color_depth"):
+                raise CaptureManifestError(f"BG{bg} tilemap color depth does not match its BG control")
+
+            tile_asset_by_key: dict[tuple[int, int], str] = {}
+            for tile_record in tile_textures:
+                if not isinstance(tile_record, dict):
+                    raise CaptureManifestError(f"BG{bg} tile texture record must be an object")
+                tile_number = tile_record.get("tile_number")
+                palette_bank = tile_record.get("palette_bank")
+                tile_depth = tile_record.get("color_depth")
+                tile_asset_id = tile_record.get("asset_id")
+                if (not isinstance(tile_number, int) or isinstance(tile_number, bool) or
+                        tile_number < 0 or tile_number > 1023):
+                    raise CaptureManifestError(f"BG{bg} tile texture has an invalid tile number")
+                expected_bank = 255 if color_depth == "8bpp" else range(16)
+                if color_depth == "8bpp":
+                    valid_bank = palette_bank == 255
+                else:
+                    valid_bank = (isinstance(palette_bank, int) and
+                                  not isinstance(palette_bank, bool) and palette_bank in expected_bank)
+                if not valid_bank or tile_depth != color_depth:
+                    raise CaptureManifestError(f"BG{bg} tile texture palette/depth metadata is invalid")
+                if (not isinstance(tile_asset_id, str) or
+                        not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", tile_asset_id)):
+                    raise CaptureManifestError(f"BG{bg} tile texture asset id is invalid")
+                key = (tile_number, palette_bank)
+                if key in tile_asset_by_key:
+                    raise CaptureManifestError(f"BG{bg} duplicates a tile/palette texture")
+                texture_path = _safe_child_file(
+                    root, render_path.parent, tile_record.get("file"),
+                    f"BG{bg} tile {tile_number} palette {palette_bank}",
+                )
+                _verify_png(
+                    texture_path, f"BG{bg} tile {tile_number}", (8, 8), "RGBA"
+                )
+                tile_asset_by_key[key] = tile_asset_id
+                assets.append({
+                    "id": tile_asset_id,
+                    "kind": "tile_texture",
+                    "path": _repo_relative(root, texture_path),
+                    "sha256": sha256_file(texture_path),
+                    "source": {
+                        "kind": "gba_bg_capture",
+                        "capture_id": capture_id,
+                        "background_index": bg,
+                        "tile_numbers": [tile_number],
+                        "color_depth": color_depth,
+                        "palette_bank": palette_bank,
+                    },
+                })
+                material_records.append({
+                    "id": f"{tile_asset_id}_material",
+                    "albedo_asset_id": tile_asset_id,
+                })
+
+            cells = tilemap.get("cells")
+            if not isinstance(cells, list) or len(cells) != width_tiles * height_tiles:
+                raise CaptureManifestError(f"BG{bg} tilemap cell count is invalid")
+            seen_cells: set[tuple[int, int]] = set()
+            manifest_cells: list[dict[str, Any]] = []
+            for cell in cells:
+                if not isinstance(cell, dict):
+                    raise CaptureManifestError(f"BG{bg} tilemap cell must be an object")
+                cell_x, cell_y = cell.get("cell_x"), cell.get("cell_y")
+                tile_number, palette_bank = cell.get("tile_number"), cell.get("palette_bank")
+                hflip, vflip = cell.get("hflip"), cell.get("vflip")
+                if (not isinstance(cell_x, int) or isinstance(cell_x, bool) or
+                        not isinstance(cell_y, int) or isinstance(cell_y, bool) or
+                        cell_x not in range(width_tiles) or cell_y not in range(height_tiles) or
+                        (cell_x, cell_y) in seen_cells):
+                    raise CaptureManifestError(f"BG{bg} tilemap cell coordinates are invalid or duplicated")
+                if (not isinstance(tile_number, int) or isinstance(tile_number, bool) or
+                        tile_number < 0 or tile_number > 1023 or
+                        not isinstance(hflip, bool) or not isinstance(vflip, bool)):
+                    raise CaptureManifestError(f"BG{bg} tilemap cell source metadata is invalid")
+                if color_depth == "8bpp":
+                    if palette_bank != 255:
+                        raise CaptureManifestError(f"BG{bg} 8bpp tilemap cell must use palette marker 255")
+                elif (not isinstance(palette_bank, int) or isinstance(palette_bank, bool) or
+                      palette_bank not in range(16)):
+                    raise CaptureManifestError(f"BG{bg} 4bpp tilemap cell palette is invalid")
+                tile_asset_id = tile_asset_by_key.get((tile_number, palette_bank))
+                declared_asset = cell.get("asset_id")
+                if declared_asset != tile_asset_id:
+                    raise CaptureManifestError(f"BG{bg} tilemap cell does not match exported source tile")
+                seen_cells.add((cell_x, cell_y))
+                manifest_cells.append({
+                    "cell_x": cell_x,
+                    "cell_y": cell_y,
+                    "tile_number": tile_number,
+                    "palette_bank": palette_bank,
+                    "hflip": hflip,
+                    "vflip": vflip,
+                    "tile_asset_id": tile_asset_id,
+                })
+            tilemap_records.append({
+                "id": f"bg{bg}_tilemap",
+                "background_index": bg,
+                "width_tiles": width_tiles,
+                "height_tiles": height_tiles,
+                "scroll": scroll,
+                "char_base": tilemap.get("char_base"),
+                "screen_base": tilemap.get("screen_base"),
+                "color_depth": color_depth,
+                "cells": manifest_cells,
+            })
 
     sprite_files = rendered.get("obj_texture_files", [])
     if not isinstance(sprite_files, list):
@@ -309,6 +437,7 @@ def build_scene_manifest(
         "assets": assets,
         "geometry": [],
         "materials": material_records,
+        "tilemaps": tilemap_records,
         "scene": {
             "id": label,
             "capture_label": label,
