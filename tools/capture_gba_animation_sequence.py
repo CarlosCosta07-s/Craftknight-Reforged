@@ -141,6 +141,40 @@ def capture_sequence(
             screenshot_path = out_dir / screenshot_file
             if not capture_file.is_file() or not screenshot_path.is_file():
                 raise CaptureSequenceError(f"capture frame {index} is missing its manifest or screenshot")
+            region_metadata = frame_manifest.get("regions")
+            if not isinstance(region_metadata, dict):
+                raise CaptureSequenceError(f"capture frame {index} has no raw memory region metadata")
+            region_hashes: list[dict[str, Any]] = []
+            required_regions = ("vram", "palette", "oam", "io")
+            for region_name in required_regions:
+                metadata = region_metadata.get(region_name)
+                if not isinstance(metadata, dict):
+                    raise CaptureSequenceError(
+                        f"capture frame {index} is missing raw {region_name} metadata"
+                    )
+            for region_name, metadata in region_metadata.items():
+                if not isinstance(metadata, dict):
+                    raise CaptureSequenceError(
+                        f"capture frame {index} has invalid {region_name} metadata"
+                    )
+                region_file = metadata.get("file")
+                if not isinstance(region_file, str) or Path(region_file).name != region_file:
+                    raise CaptureSequenceError(
+                        f"capture frame {index} has an unsafe {region_name} filename"
+                    )
+                region_path = out_dir / region_file
+                expected_bytes = metadata.get("bytes")
+                if (not region_path.is_file() or not isinstance(expected_bytes, int)
+                        or region_path.stat().st_size != expected_bytes):
+                    raise CaptureSequenceError(
+                        f"capture frame {index} has an incomplete {region_name} dump"
+                    )
+                region_hashes.append({
+                    "name": region_name,
+                    "file": region_file,
+                    "bytes": expected_bytes,
+                    "sha256": _sha256(region_path),
+                })
             frames.append({
                 "index": index,
                 "label": frame_label,
@@ -149,6 +183,7 @@ def capture_sequence(
                 "capture_manifest_sha256": _sha256(capture_file),
                 "screenshot": screenshot_path.name,
                 "screenshot_sha256": _sha256(screenshot_path),
+                "raw_regions": region_hashes,
                 "width": screenshot.get("width"),
                 "height": screenshot.get("height"),
                 "capture_duration_ms": capture_elapsed_ms,
