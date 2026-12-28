@@ -1,4 +1,6 @@
-# Graphics remaster direction — 2.5D presentation
+# Graphics remaster direction — 2.5D experimental mode
+
+> **Experimental alternate mode:** the existing Original Mode remains the stable default and must not be replaced. The 2.5D renderer is developed independently, selected explicitly, and allowed to fall back to the original frame. See [MODES_AND_ISOLATION.md](MODES_AND_ISOLATION.md).
 
 ## Product target
 
@@ -59,6 +61,8 @@ Rebuild the host presentation of menus around the game's real systems:
 
 ## Technical architecture
 
+The entire remaster described here belongs to **Experimental Remaster Mode**. It is not the new default and does not replace the original game presentation. It must follow the renderer boundary, selection rules, failure containment, and test gates in [MODES_AND_ISOLATION.md](MODES_AND_ISOLATION.md). Keep the implementation under a dedicated `src/remaster/` module and leave the stable Original Mode independent of those resources.
+
 The current port statically recompiles the GBA program and uses the shared GBA PPU to render its original 2D frame. The current 16:9 field option expands a view to 284x160 only when its full-map checks pass. The current asset-audit tools identify compressed graphics candidates and capture live VRAM, palettes, OAM, registers, and screenshots. They are useful foundations, but they are not yet a complete 3D scene reconstruction pipeline.
 
 A true remaster therefore needs a separate host-side scene renderer and a controlled compositor:
@@ -87,6 +91,8 @@ Use the existing workflow as the starting point:
 Every asset used in a remastered scene must have a manifest entry that records its source identity, source offset or live capture reference, palette, intended role, and validation status. Keep extracted and generated working assets under ignored `build/` directories unless they are original, newly authored material with clear provenance and redistribution rights.
 
 ## First vertical slice
+
+The first vertical slice is built and tested only inside Experimental Remaster Mode. Original Mode remains untouched while this prototype is being developed.
 
 Do not attempt to remaster the whole campaign at once. Start with one small, representative outdoor town scene that contains a building, a walkable path, decorative props, the player sprite, at least one NPC, and a visible light source.
 
