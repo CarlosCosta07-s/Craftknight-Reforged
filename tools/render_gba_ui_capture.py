@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import struct
 import sys
 from pathlib import Path
 from typing import Any
@@ -171,6 +172,7 @@ def render_obj_layer(
     io: bytes,
     width: int = SCREEN_W,
     height: int = SCREEN_H,
+    catalog_path: Path | None = None,
 ) -> tuple[Image.Image, list[dict[str, Any]], int]:
     """Render regular (non-affine) tiled OBJ sprites into a separate layer."""
     if len(vram) != VRAM_BYTES or len(palette) < 1024 or len(oam) != 1024 or len(io) < 2:
@@ -182,6 +184,7 @@ def render_obj_layer(
     sprites: list[dict[str, Any]] = []
     affine_skipped = 0
     draw_items: list[tuple[int, int, Image.Image, int, int, dict[str, Any]]] = []
+    catalog_items: list[tuple[dict[str, Any], Image.Image]] = []
 
     for index in range(128):
         attr0 = u16(oam, index * 8)
@@ -227,8 +230,10 @@ def render_obj_layer(
         visible_pixels = 0
         for py in range(sprite_h):
             for px in range(sprite_w):
-                sx = sprite_w - 1 - px if hflip else px
-                sy = sprite_h - 1 - py if vflip else py
+                # Decode the unflipped source texture. OAM flip flags are kept
+                # as metadata and applied later by the remaster's UV mapping.
+                sx = px
+                sy = py
                 tile_x, tile_y = sx // 8, sy // 8
                 if mapping_1d:
                     obj_tile = tile_number + (tile_y * tiles_per_row + tile_x) * obj_tile_stride
@@ -261,7 +266,12 @@ def render_obj_layer(
 
         if visible_pixels == 0:
             continue
-        sprite_image = Image.frombytes("RGBA", (sprite_w, sprite_h), bytes(rgba))
+        source_texture = Image.frombytes("RGBA", (sprite_w, sprite_h), bytes(rgba))
+        sprite_image = source_texture
+        if hflip:
+            sprite_image = sprite_image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        if vflip:
+            sprite_image = sprite_image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
         info = {
             "oam_index": index,
             "x": x,
@@ -276,8 +286,10 @@ def render_obj_layer(
             "hflip": hflip,
             "vflip": vflip,
             "visible_pixels": visible_pixels,
+            "screen_foot_anchor": [x + sprite_w / 2.0, y + sprite_h],
         }
         sprites.append(info)
+        catalog_items.append((info, source_texture))
         # Higher numeric priority is drawn first (behind). On a tie, larger
         # OAM index is drawn first so lower OAM indices remain in front.
         draw_items.append((priority, index, sprite_image, x, y, info))
@@ -287,7 +299,42 @@ def render_obj_layer(
     for _, _, sprite_image, x, y, _ in sorted(draw_items, key=lambda item: (-item[0], -item[1])):
         canvas.alpha_composite(sprite_image, (x, y))
 
+    if catalog_path is not None:
+        write_obj_texture_catalog(catalog_path, catalog_items)
+
     return canvas, sprites, affine_skipped
+
+
+def write_obj_texture_catalog(
+    catalog_path: Path,
+    items: list[tuple[dict[str, Any], Image.Image]],
+) -> None:
+    """Write decoded, unflipped OBJ RGBA textures in the SNOBJTX1 local format.
+
+    The catalog contains only the visible regular (non-affine) objects from this
+    single live frame. It is a local working asset and must not be committed.
+    """
+    if len(items) > 128:
+        raise ValueError("OBJ texture catalog cannot contain more than 128 sprites")
+    catalog_path.parent.mkdir(parents=True, exist_ok=True)
+    with catalog_path.open("wb") as stream:
+        stream.write(struct.pack("<8sHHHH", b"SNOBJTX1", 1, len(items), SCREEN_W, SCREEN_H))
+        for info, texture in items:
+            width, height = texture.size
+            raw = texture.tobytes()
+            expected = width * height * 4
+            if len(raw) != expected or width > 64 or height > 64:
+                raise ValueError("OBJ texture has invalid dimensions or RGBA byte count")
+            color_depth = 8 if info["color_depth"] == "8bpp" else 4
+            palette_bank = info["palette_bank"] if info["palette_bank"] is not None else 255
+            flags = (1 if info["hflip"] else 0) | (2 if info["vflip"] else 0)
+            stream.write(struct.pack(
+                "<HhhHHHBBBBI",
+                info["oam_index"], info["x"], info["y"], width, height,
+                info["tile_number"], info["priority"], color_depth,
+                palette_bank, flags, len(raw),
+            ))
+            stream.write(raw)
 
 
 def load_capture(manifest_path: Path) -> tuple[dict[str, Any], dict[str, bytes]]:
@@ -306,7 +353,12 @@ def load_capture(manifest_path: Path) -> tuple[dict[str, Any], dict[str, bytes]]
     return manifest, regions
 
 
-def render_capture(manifest_path: Path, out_dir: Path, scale: int = 3) -> dict[str, Any]:
+def render_capture(
+    manifest_path: Path,
+    out_dir: Path,
+    scale: int = 3,
+    export_obj_catalog: bool = False,
+) -> dict[str, Any]:
     manifest, regions = load_capture(manifest_path)
     for name in ("vram", "palette", "oam", "io"):
         if name not in regions:
@@ -357,7 +409,10 @@ def render_capture(manifest_path: Path, out_dir: Path, scale: int = 3) -> dict[s
         out_dir / f"{label}.bg-composite-approx.png"
     )
 
-    obj_layer, sprites, affine_skipped = render_obj_layer(vram, palette, oam, io)
+    catalog_path = out_dir / f"{label}.objtex" if export_obj_catalog else None
+    obj_layer, sprites, affine_skipped = render_obj_layer(
+        vram, palette, oam, io, catalog_path=catalog_path
+    )
     obj_layer.resize((SCREEN_W * scale, SCREEN_H * scale), Image.Resampling.NEAREST).save(
         out_dir / f"{label}.obj-layer.png"
     )
@@ -377,6 +432,8 @@ def render_capture(manifest_path: Path, out_dir: Path, scale: int = 3) -> dict[s
         "dispcnt": f"0x{dispcnt:04X}",
         "backgrounds": bg_info,
         "sprites": sprites,
+        "obj_texture_catalog": catalog_path.name if catalog_path else None,
+        "obj_texture_catalog_format": "SNOBJTX1" if catalog_path else None,
         "affine_sprites_skipped": affine_skipped,
         "unsupported_layers": unsupported,
         "limitations": [
@@ -398,6 +455,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("capture", type=Path, help="Capture JSON manifest from capture_gba_ui_state.py")
     parser.add_argument("--out", type=Path, help="Output directory; default is <capture-label>-rendered")
     parser.add_argument("--scale", type=int, default=3, help="Nearest-neighbour output scale")
+    parser.add_argument(
+        "--export-obj-catalog",
+        action="store_true",
+        help="Export decoded regular OBJ textures and OAM metadata to a local .objtex catalog",
+    )
     args = parser.parse_args(argv)
     if args.scale < 1 or args.scale > 8:
         parser.error("--scale must be between 1 and 8")
@@ -410,7 +472,9 @@ def main(argv: list[str] | None = None) -> int:
         manifest = json.loads(args.capture.read_text(encoding="utf-8"))
         label = str(manifest.get("label", args.capture.stem))
         out = args.out or (args.capture.parent / f"{label}-rendered")
-        result = render_capture(args.capture, out, args.scale)
+        result = render_capture(
+            args.capture, out, args.scale, export_obj_catalog=args.export_obj_catalog
+        )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"capture render failed: {exc}", file=sys.stderr)
         return 2
@@ -421,6 +485,8 @@ def main(argv: list[str] | None = None) -> int:
         f"{len(result['sprites'])} regular OBJ sprites."
     )
     print(f"Local render manifest: {out / (result['label'] + '.render.json')}")
+    if result["obj_texture_catalog"]:
+        print(f"Local OBJ texture catalog: {out / result['obj_texture_catalog']}")
     print("Original screenshot remains the authoritative reference.")
     return 0
 
