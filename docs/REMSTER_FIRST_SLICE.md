@@ -21,6 +21,9 @@ python tools/build_remaster_capture_manifest.py \
   --render build/ui-captures/remaster-town-player-idle-rendered/remaster-town-player-idle.render.json \
   --rom /path/to/your/SummonNight2.gba \
   --out build/remaster-scenes/remaster-town-player-idle/manifest.json
+python tools/pack_remaster_textures.py \
+  build/remaster-scenes/remaster-town-player-idle/manifest.json \
+  --out build/remaster-scenes/remaster-town-player-idle/textures.snrtx
 ```
 
 5. Keep the screenshot, VRAM, palettes, OAM, IO registers, EWRAM capture, decoded candidates, `.objtex` catalog, and derived previews in ignored `build/` directories. Never commit the ROM or extracted copyrighted art.
@@ -105,9 +108,17 @@ changes are treated as fully verified.
 `src/remaster/software_renderer.*` is a separate CPU reference renderer. The capture renderer exports regular OBJ frames as a local `SNOBJTX1` catalog
 and as individual unflipped RGBA PNGs. The scene-manifest builder registers
 captured BG layers and OBJ textures with OAM/tile provenance, and hashes the
-screenshot, raw VRAM, palette, OAM, IO and render metadata. The C++ bridge
-preserves OAM flips and source texels, but it is not connected to the game's
-window/runtime and does not infer map coordinates from screen coordinates. It
-does not yet assemble animation sequences or support affine/semitransparent
-OBJ. The renderer remains a CPU reference backend, not the final GPU renderer.
-Original Mode remains unchanged.
+screenshot, raw VRAM, palette, OAM, IO and render metadata.
+
+The `SNRTX001` packer combines the validated BG and regular OBJ PNGs into one
+bounded local binary texture catalog. `remaster_texture_catalog.*` loads this
+catalog in C++, converts BG albedo into `SurfaceMaterial`, and converts OBJ
+records into `PixelSprite` objects only when given a calibrated world-space
+foot position and one world-units-per-texel scale. The pack embeds the pinned
+USA ROM SHA-1 and rejects mismatched identities, duplicate BG/OAM slots,
+invalid dimensions, malformed metadata, truncated payloads and trailing
+bytes. The bridge preserves OAM flips and source texels, but it is not
+connected to the game's window/runtime and does not infer map coordinates from
+screen coordinates. Animation sequences and affine/semitransparent OBJ
+remain unsupported. The renderer remains a CPU reference backend, not the
+final GPU renderer. Original Mode remains unchanged.
