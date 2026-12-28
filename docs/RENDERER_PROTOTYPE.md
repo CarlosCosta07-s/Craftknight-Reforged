@@ -115,9 +115,11 @@ The final remaster must use only art extracted from the user's verified Summon N
 ## Build and run standalone
 
     cmake -S src/remaster -B build/remaster-prototype -DCMAKE_BUILD_TYPE=Release
-    cmake --build build/remaster-prototype --target CraftknightRemasterPrototypeCheck CraftknightRemasterRenderBlockout
+    cmake --build build/remaster-prototype --target CraftknightRemasterPrototypeCheck
 
-The blockout output is build/remaster-prototype/remaster-blockout.ppm. The root
+The optional `CraftknightRemasterRenderBlockout` target creates a synthetic
+placeholder image for renderer debugging only. It is not approved remaster
+art, must not be used as a target reference, and must not be shipped. The root
 project option CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER defaults to OFF.
 
 ## Importer verification
