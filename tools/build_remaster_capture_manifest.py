@@ -371,9 +371,13 @@ def build_scene_manifest(
                     "vflip": vflip,
                     "tile_asset_id": tile_asset_id,
                 })
+            bg_priority = tilemap.get("priority")
+            if not isinstance(bg_priority, int) or isinstance(bg_priority, bool) or bg_priority not in range(4):
+                raise CaptureManifestError(f"BG{bg} captured tilemap priority is invalid")
             tilemap_records.append({
                 "id": f"bg{bg}_tilemap",
                 "background_index": bg,
+                "priority": bg_priority,
                 "width_tiles": width_tiles,
                 "height_tiles": height_tiles,
                 "scroll": scroll,
