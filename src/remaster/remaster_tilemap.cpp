@@ -369,12 +369,18 @@ bool build_remaster_tilemap_mesh(
             mesh.vertices.push_back(make_vertex(p11,u1,v1));
             mesh.vertices.push_back(make_vertex(p01,u0,v1));
             const std::uint32_t material_index=material_it->second;
+            const std::uint32_t composition_order=gba_bg_composition_order(
+                tilemap.priority,tilemap.background_index);
             if(reverse_winding) {
-                mesh.triangles.push_back({base,base+2u,base+1u,{255,255,255,255},material_index});
-                mesh.triangles.push_back({base,base+3u,base+2u,{255,255,255,255},material_index});
+                mesh.triangles.push_back({base,base+2u,base+1u,{255,255,255,255},
+                                          material_index,composition_order});
+                mesh.triangles.push_back({base,base+3u,base+2u,{255,255,255,255},
+                                          material_index,composition_order});
             } else {
-                mesh.triangles.push_back({base,base+1u,base+2u,{255,255,255,255},material_index});
-                mesh.triangles.push_back({base,base+2u,base+3u,{255,255,255,255},material_index});
+                mesh.triangles.push_back({base,base+1u,base+2u,{255,255,255,255},
+                                          material_index,composition_order});
+                mesh.triangles.push_back({base,base+2u,base+3u,{255,255,255,255},
+                                          material_index,composition_order});
             }
         }
     }
