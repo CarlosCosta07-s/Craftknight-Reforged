@@ -30,6 +30,31 @@ python tools/pack_remaster_textures.py \
 5. Keep the screenshot, VRAM, palettes, OAM, IO registers, EWRAM capture, decoded candidates, `.objtex` catalog, and derived previews in ignored `build/` directories. Never commit the ROM or extracted copyrighted art.
 
 
+## Ordered animation captures
+
+Use the sequence sampler while the player or an NPC performs one animation:
+
+```sh
+python tools/capture_gba_animation_sequence.py \
+  --label remaster-town-player-walk --frames 8 --interval-ms 250
+```
+
+The tool writes `remaster-town-player-walk-0000.json/png` through the
+requested final index, the corresponding raw VRAM/palette/OAM/IO files, and
+`remaster-town-player-walk.sequence.json`. Each indexed frame includes
+SHA-256 hashes for its screenshot, capture manifest and raw memory dumps.
+The sequence index records capture duration and UTC timestamp for each
+sample. If a later TCP read fails, the index is written with status
+`partial` and retains all completed frames.
+
+The interval is a delay after each complete snapshot, not a fixed sampling
+frequency and not synchronization to the GBA's refresh cycle. The full
+memory read takes time, so do not infer exact animation frame durations from
+the interval value. Render each frame manifest separately and compare OAM
+index, tile number, palette, dimensions and screen position before associating
+the resulting textures as animation frames. All outputs stay in ignored
+`build/`; the helper refuses to overwrite existing sequence files.
+
 ## Sprite texture bridge
 
 The capture renderer can export regular OBJ textures in `SNOBJTX1` format.
@@ -45,9 +70,10 @@ coordinates. The mapping is a per-scene/per-camera calibration.
 
 The initial catalog exports only normal regular OBJ. Semi-transparent OBJ
 require correct GBA blend settings; affine OBJ require their matrix transform.
-Both remain excluded instead of being approximated incorrectly. One capture is
-one animation instant: take successive captures of the player/NPC animation
-and associate the decoded textures with the matching OAM/tile/palette identity.
+Both remain excluded instead of being approximated incorrectly. A single
+capture is one animation instant. Use the ordered animation capture helper
+above to collect successive snapshots, then associate decoded textures only
+when their OAM/tile/palette identities match.
 
 ## BG tilemap bridge and flat ground mesh
 
