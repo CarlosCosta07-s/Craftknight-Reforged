@@ -95,7 +95,7 @@ The final remaster must use only art extracted from the user's verified Summon N
 
 ## Eastward-inspired material reference module
 
-`surface_shading.*` defines and tests the first material-response stage: nearest-sampled albedo, tangent-space normal/bump maps, directional lighting, up to 64 local point lights, emissive contribution, and distance fog. It is a CPU reference evaluator only; it is not yet connected to the mesh rasterizer or game window. The planned GPU implementation uses a G-buffer/deferred-lighting pass. See [EASTWARD_TECHNICAL_ADAPTATION.md](EASTWARD_TECHNICAL_ADAPTATION.md).
+`surface_shading.*` is now called by the CPU mesh rasterizer for every visible triangle fragment. Mesh vertices carry UVs, normals and tangent frames; each triangle selects a `SurfaceMaterial` by index. The shader samples original-art albedo and tangent normal maps with nearest-neighbor filtering, then applies directional/local lighting, emissive contribution and distance fog. Pixel sprites remain a separate nearest-sampled texture pass and are not softened by the material shader. The planned GPU implementation will reproduce this contract with a G-buffer/deferred-lighting pass. See [EASTWARD_TECHNICAL_ADAPTATION.md](EASTWARD_TECHNICAL_ADAPTATION.md).
 
 ## Supported renderer features
 
@@ -103,7 +103,10 @@ The final remaster must use only art extracted from the user's verified Summon N
 - Cardinal top-down overworld and side-scrolling battle camera profiles.
 - Original map axes preserved during exploration; no forced diagonal/isometric rotation.
 - Triangle mesh rasterization with a per-pixel depth buffer.
-- Ambient plus directional diffuse environment lighting.
+- Per-vertex UV, normal, tangent and bitangent attributes.
+- Per-triangle surface-material selection.
+- Nearest-sampled albedo and tangent-normal maps evaluated per fragment.
+- Directional and point lighting, emissive contribution and distance fog on mesh surfaces.
 - RGBA sprite textures mapped to camera-facing world-space quads with foot anchors and world dimensions.
 - Import of local SNOBJTX1 catalogs exported from live GBA OAM/VRAM/palette captures.
 - Perspective-correct UV interpolation for perspective scenes.
@@ -135,8 +138,9 @@ present in the suite but have not yet been executed in this environment.
 - CPU reference backend only; not the final accelerated in-game renderer.
 - Not connected to SDL/window/context or the game's runtime.
 - The sprite catalog bridge parses captured regular OBJ textures/OAM metadata, but does not yet parse the live GBA map or animation state automatically.
-- No normal maps, physically based materials, dynamic shadow maps, particles,
-  weather, or final color pipeline.
+- CPU material shading is now integrated with the mesh rasterizer, but no GPU
+  G-buffer/deferred renderer exists yet. There are no dynamic shadow maps,
+  volumetric effects, particles, weather simulation, or final color pipeline.
 - Sprite billboard orientation is camera-facing for the current 2.5D prototype.
   Directional character facing must be selected from the original game's active
   sprite animation/frame data.
@@ -146,8 +150,10 @@ present in the suite but have not yet been executed in this environment.
 
 ## Validation
 
-Renderer tests check RGBA texel preservation, nearest sampling, texture flips,
-sprite occlusion, invalid texture/mesh/camera rejection, orthographic and
-perspective projection, and original-scene camera profiles. The sprite catalog
+Renderer tests now also exercise per-triangle material selection, exact albedo
+texel sampling through mesh UVs, tangent-normal response to directional light,
+and invalid material-index rejection. Existing sprite tests check RGBA texel
+preservation, nearest sampling, texture flips, sprite occlusion, invalid
+texture/mesh/camera rejection, both projections and original-scene camera profiles. The sprite catalog
 test checks binary import, OAM metadata, exact source texels, screen-to-world
 mapping, invalid calibration, truncation and trailing-byte rejection.
