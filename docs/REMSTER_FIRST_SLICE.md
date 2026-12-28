@@ -79,8 +79,11 @@ captured OBJ sprites into one CPU `Scene`. It applies original BG priority,
 OBJ priority, OBJ-over-BG tie rules and OAM/BG index ordering only when camera
 depth is equal; true 3D depth remains the primary occlusion rule. The builder
 still requires a calibrated world transform for every selected BG layer and
-for the OAM screen grid. No screen coordinate is treated as a world coordinate
-by default.
+for the OAM screen grid. The screen-to-ground X/Y vectors may be anisotropic
+or oblique because of the camera projection; they must be finite and
+non-collinear. The separate sprite texel scale is uniform and preserves square
+source pixels. No screen coordinate is treated as a world coordinate by
+default.
 
 ## Offline CPU scene preview
 
@@ -127,9 +130,11 @@ captured BG layer. `sprite_pixel_x` and `sprite_pixel_y` describe the ground-pla
 displacement per captured screen pixel. Their lengths may differ because an
 elevated camera foreshortens the map's vertical axis. The independent
 `sprite_texel_scale` keeps each source sprite texel square in world space.
-The two screen basis vectors must be finite and non-collinear. Each BG axis
-defines the measured world vector of one 8x8 tile. No value is copied from a
-different room/camera profile.
+The two screen basis vectors must be finite and non-collinear; they may
+have different lengths and need not be orthogonal. `sprite_texel_scale`
+independently sets the square world-space size of each source sprite texel.
+Each BG axis defines the measured world vector of one 8x8 tile. No value is
+copied from a different room/camera profile.
 
 Run the preview (the executable location varies by CMake generator/platform):
 
