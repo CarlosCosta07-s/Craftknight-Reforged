@@ -176,12 +176,9 @@ bool instantiate_gba_sprite(const CapturedGbaSprite& captured,
     if(!finite(mapping.world_at_screen_origin)||
        !finite(mapping.world_per_screen_x)||!finite(mapping.world_per_screen_y)||
        cross_length(mapping.world_per_screen_x,mapping.world_per_screen_y)<1.0e-8f||
-       !std::isfinite(mapping.world_units_per_texture_texel_x)||
-       !std::isfinite(mapping.world_units_per_texture_texel_y)||
-       mapping.world_units_per_texture_texel_x<=0.0f||
-       mapping.world_units_per_texture_texel_y<=0.0f||
-       mapping.world_units_per_texture_texel_x>128.0f||
-       mapping.world_units_per_texture_texel_y>128.0f) {
+       !std::isfinite(mapping.world_units_per_texture_texel)||
+       mapping.world_units_per_texture_texel<=0.0f||
+       mapping.world_units_per_texture_texel>128.0f) {
         set_error(error,"screen-to-world mapping is invalid or uncalibrated");
         return false;
     }
@@ -196,9 +193,9 @@ bool instantiate_gba_sprite(const CapturedGbaSprite& captured,
         add(mul(mapping.world_per_screen_x,foot_x),
             mul(mapping.world_per_screen_y,foot_y)));
     placed.world_width=static_cast<float>(placed.texture.width)*
-                       mapping.world_units_per_texture_texel_x;
+                       mapping.world_units_per_texture_texel;
     placed.world_height=static_cast<float>(placed.texture.height)*
-                        mapping.world_units_per_texture_texel_y;
+                        mapping.world_units_per_texture_texel;
     placed.flip_x=captured.hflip;
     placed.flip_y=captured.vflip;
     if(!finite(placed.foot_position)||!std::isfinite(placed.world_width)||
