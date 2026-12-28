@@ -113,8 +113,8 @@ Rgba8 sample_nearest(const SpriteTexture& texture,float u,float v) noexcept{
     v=std::clamp(v,0.0f,1.0f);
     const float sx=u*static_cast<float>(texture.width);
     const float sy=v*static_cast<float>(texture.height);
-    const std::uint32_t x=std::min(texture.width-1,static_cast<std::uint32_t>(sx));
-    const std::uint32_t y=std::min(texture.height-1,static_cast<std::uint32_t>(sy));
+    const std::uint32_t x=std::min<std::uint32_t>(static_cast<std::uint32_t>(texture.width)-1u,static_cast<std::uint32_t>(sx));
+    const std::uint32_t y=std::min<std::uint32_t>(static_cast<std::uint32_t>(texture.height)-1u,static_cast<std::uint32_t>(sy));
     return texture.texels[static_cast<std::size_t>(y)*texture.width+x];
 }
 
@@ -136,7 +136,7 @@ bool raster_material_triangle(
     const float max_xf=std::max({a.x,b.x,c.x});
     const float min_yf=std::min({a.y,b.y,c.y});
     const float max_yf=std::max({a.y,b.y,c.y});
-    if(max_xf<0.0f||max_yf<0.0f||min_xf>=width||min_yf>=height)return true;
+    if(max_xf<0.0f||max_yf<0.0f||min_xf>=static_cast<float>(width)||min_yf>=static_cast<float>(height))return true;
     const int min_x=std::max(0,static_cast<int>(std::floor(min_xf)));
     const int max_x=std::min(static_cast<int>(width)-1,static_cast<int>(std::ceil(max_xf)));
     const int min_y=std::max(0,static_cast<int>(std::floor(min_yf)));
