@@ -1,3 +1,4 @@
+import struct
 import tempfile
 import unittest
 from pathlib import Path
@@ -60,6 +61,49 @@ class GbaCaptureRendererTests(unittest.TestCase):
         self.assertEqual(skipped, 0)
         self.assertEqual(len(sprites), 1)
         self.assertEqual(image.getpixel((0, 0)), (0, 0, 255, 255))
+
+
+    def test_export_obj_texture_catalog_keeps_source_texels_and_oam_flips(self):
+        vram = bytearray(96 * 1024)
+        palette = bytearray(make_palette())
+        set16(palette, 512 + 4, 0x001F)  # OBJ palette index 2: red.
+        oam = bytearray(1024)
+        io = bytearray(0x400)
+        set16(io, 0, 1 << 6)  # OBJ 1D mapping.
+        set16(oam, 0, 1 << 13)  # Regular 8bpp 8x8 OBJ.
+        set16(oam, 2, 10 | (1 << 12) | (1 << 13))  # x=10, H/V flip.
+        set16(oam, 4, 2)
+        tile = bytearray(64)
+        tile[0] = 1
+        tile[-1] = 2
+        start = 0x10000 + 2 * 32
+        vram[start:start + 64] = tile
+
+        with tempfile.TemporaryDirectory() as temp:
+            catalog_path = Path(temp) / "scene.objtex"
+            image, sprites, skipped = render_obj_layer(
+                bytes(vram), bytes(palette), bytes(oam), bytes(io),
+                catalog_path=catalog_path,
+            )
+            self.assertEqual(skipped, 0)
+            self.assertEqual(len(sprites), 1)
+            self.assertEqual(sprites[0]["screen_foot_anchor"], [14.0, 28])
+            self.assertTrue(sprites[0]["hflip"])
+            self.assertTrue(sprites[0]["vflip"])
+            # Preview applies OAM flips, while the exported texture stays unflipped.
+            self.assertEqual(image.getpixel((10, 20)), (255, 0, 0, 255))
+            packed = catalog_path.read_bytes()
+            magic, version, count, screen_w, screen_h = struct.unpack_from("<8sHHHH", packed, 0)
+            self.assertEqual((magic, version, count, screen_w, screen_h),
+                             (b"SNOBJTX1", 1, 1, 240, 160))
+            fields = struct.unpack_from("<HhhHHHBBBBBI", packed, 16)
+            oam_index, x, y, width, height, tile_number, object_mode, priority, depth, bank, flags, size = fields
+            self.assertEqual((oam_index, x, y, width, height, tile_number), (0, 10, 20, 8, 8, 2))
+            self.assertEqual((object_mode, priority, depth, bank, flags), (0, 0, 8, 255, 3))
+            self.assertEqual(size, 8 * 8 * 4)
+            raw = packed[16 + struct.calcsize("<HhhHHHBBBBBI"):]
+            self.assertEqual(raw[:4], bytes((0, 0, 255, 255)))  # Source top-left remains blue.
+            self.assertEqual(raw[-4:], bytes((255, 0, 0, 255)))  # Source bottom-right remains red.
 
     def test_rejects_wrong_capture_sizes(self):
         with self.assertRaises(ValueError):
