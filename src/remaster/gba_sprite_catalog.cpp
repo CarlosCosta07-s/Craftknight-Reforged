@@ -57,25 +57,29 @@ float cross_length(Vec3 a,Vec3 b) noexcept {
     const Vec3 c{a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};
     return length(c);
 }
-bool valid_screen_mapping(const ScreenWorldMapping& mapping) noexcept {
-    const Vec3 x=mapping.world_per_screen_x;
-    const Vec3 y=mapping.world_per_screen_y;
-    const float scale=mapping.world_units_per_texture_texel;
-    if(!std::isfinite(scale)||scale<=0.0f||scale>2.0f||
-       !finite(mapping.world_at_screen_origin)||!finite(x)||!finite(y))
-        return false;
-    const float x_length=length(x);
-    const float y_length=length(y);
-    const float tolerance=std::max(1.0e-5f,scale*1.0e-3f);
-    return std::abs(x_length-scale)<=tolerance&&
-           std::abs(y_length-scale)<=tolerance&&
-           std::abs(dot(x,y))<=scale*scale*1.0e-3f&&
-           cross_length(x,y)>=scale*scale*0.999f;
-}
 void set_error(std::string* error,const char* message) {
     if(error)*error=message;
 }
 }  // namespace
+
+bool validate_screen_world_mapping(const ScreenWorldMapping& mapping,
+                                   std::string* error) noexcept {
+    const Vec3 x=mapping.world_per_screen_x;
+    const Vec3 y=mapping.world_per_screen_y;
+    const float scale=mapping.world_units_per_texture_texel;
+    const float x_length=length(x);
+    const float y_length=length(y);
+    const bool valid=finite(mapping.world_at_screen_origin)&&finite(x)&&finite(y)&&
+        std::isfinite(scale)&&scale>0.0f&&scale<=2.0f&&
+        std::isfinite(x_length)&&std::isfinite(y_length)&&
+        x_length>1.0e-8f&&y_length>1.0e-8f&&
+        cross_length(x,y)>x_length*y_length*1.0e-3f;
+    if(!valid&&error)*error=
+        "screen-to-ground basis must be finite, nonzero and non-collinear; "
+        "sprite texel scale is a separate positive value";
+    else if(valid&&error)error->clear();
+    return valid;
+}
 
 bool load_gba_sprite_catalog(const std::string& path,
                              GbaSpriteCatalog* output,
@@ -191,10 +195,7 @@ bool instantiate_gba_sprite(const CapturedGbaSprite& captured,
         set_error(error,"output sprite pointer is null");
         return false;
     }
-    if(!valid_screen_mapping(mapping)) {
-        set_error(error,"screen-to-world mapping is invalid or uncalibrated");
-        return false;
-    }
+    if(!validate_screen_world_mapping(mapping,error))return false;
 
     PixelSprite placed=captured.sprite;
     const float foot_x=static_cast<float>(captured.screen_x)+
