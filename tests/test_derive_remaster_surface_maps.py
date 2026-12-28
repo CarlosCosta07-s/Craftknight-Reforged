@@ -29,6 +29,15 @@ class DeriveRemasterSurfaceMapsTests(unittest.TestCase):
         capture = self.root / "build/captures/town.json"
         capture.write_text('{"label":"town"}', encoding="utf-8")
         self.capture_hash = self.digest(capture)
+        self.evidence_paths = {
+            "screenshot": self.root / "build/captures/town.png",
+            "vram": self.root / "build/captures/town.vram.bin",
+            "palette": self.root / "build/captures/town.pal.bin",
+            "oam": self.root / "build/captures/town.oam.bin",
+            "io": self.root / "build/captures/town.io.bin",
+        }
+        for role, evidence_path in self.evidence_paths.items():
+            evidence_path.write_bytes(f"source-{role}".encode("ascii"))
 
         self.albedo_path = self.root / "build/assets/house-wall.png"
         source = Image.new("RGBA", (4, 4), (40, 50, 60, 255))
@@ -47,6 +56,14 @@ class DeriveRemasterSurfaceMapsTests(unittest.TestCase):
                 "id": "town_capture",
                 "path": "build/captures/town.json",
                 "sha256": self.capture_hash,
+                "evidence_files": [
+                    {
+                        "role": role,
+                        "path": path.relative_to(self.root).as_posix(),
+                        "sha256": self.digest(path),
+                    }
+                    for role, path in self.evidence_paths.items()
+                ],
             }],
             "assets": [{
                 "id": "house_wall_albedo",
