@@ -112,8 +112,9 @@ A ferramenta salva screenshot, VRAM, paletas, OAM e registradores de vídeo em
 `.objtex` com texturas RGBA individuais de sprites OBJ regulares e os metadados
 OAM (posição de tela, dimensões, prioridade, tile, profundidade de cor e flips).
 O importador C++ em `src/remaster/gba_sprite_catalog.*` lê esse catálogo e
-converte a âncora de tela em posição 3D somente quando recebe uma transformação
-tela→mundo calibrada para a cena. O catálogo contém um instante de animação;
+converte a âncora inferior central do sprite em posição 3D somente quando
+recebe uma transformação tela→mundo calibrada para a cena. Uma escala única
+por texel preserva a proporção original da textura. O catálogo contém um instante de animação;
 capture vários estados para reconstruir os frames. OBJ semitransparentes e
 afins ficam de fora até termos seus pipelines de mistura/transformação.
 Todos os arquivos derivados da ROM permanecem em `build/`; não os envie ao
