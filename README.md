@@ -9,26 +9,32 @@ compilado junto com um runtime que implementa o hardware do GBA
 precisa do seu próprio dump (SHA-1 `cbc4382b1fff2e1b2d3112ae8fbf290aec662121`).
 Não é necessário BIOS.
 
-## Apresentação HD e escala correta
+## Apresentação HD com pixel art nítida
 
-O pacote **Craftknight HD Presentation 1.1.0** ativa o **xBR (4x)** por padrão
-em instalações novas, com **ScaleFX (3x)** como alternativa e a possibilidade
-de desligar o filtro em **Mods → Graphics → HD Pixel Upscaling**.
+O pacote **Craftknight Pixel-Perfect Presentation 1.2.0** usa como padrão a
+ampliação por pixels inteiros, com amostragem pelo pixel mais próximo
+(*nearest-neighbor*). Assim, os pixels originais continuam quadrados e com
+bordas definidas, sem misturar as cores dos pixels vizinhos.
 
-- **xBR (4x):** produz uma imagem de apresentação quatro vezes maior, suavizando
-  as bordas dos sprites e dos cenários.
-- **ScaleFX (3x):** alternativa com resultado visual diferente.
-- O filtro atua na imagem final apresentada pelo programa; não modifica a ROM,
-  os dados do jogo, colisões, lógica, salvamentos ou assets originais.
-- A janela mantém a proporção da imagem. Em telas com outra proporção, o jogo
-  usa barras laterais ou superiores/inferiores em vez de esticar personagens.
+- **Escala inteira:** ligada por padrão; cada pixel da imagem lógica vira um
+  bloco uniforme de pixels na tela.
+- **Filtro linear:** desligado por padrão.
+- **xBR / ScaleFX:** filtros suavizadores opcionais e desligados por padrão.
+  Eles podem arredondar ou suavizar os contornos, portanto não são o modo
+  recomendado para a apresentação pixel-perfect.
+- **Proporção preservada:** quando a tela não comporta uma escala inteira que
+  preencha toda a área, aparecem barras pretas em vez de esticar a imagem.
 
-O filtro melhora a apresentação em monitores HD, mas não cria detalhes que não
-existem nos recursos originais do GBA. A imagem lógica continua em 240x160; a
-opção 16:9 amplia para 284x160 somente nas cenas de exploração validadas.
+Exemplos em 1080p: a tela original 240x160 é apresentada em 1440x960 (6x);
+a exploração 284x160, quando o modo 16:9 está habilitado e validado, em
+1704x960 (6x). A imagem pode não preencher toda a tela, mas os pixels ficam
+uniformes e nítidos.
 
-Veja **[docs/HD_REMASTER.md](docs/HD_REMASTER.md)** para as regras de escala,
-adaptação por tipo de cena e critérios de validação.
+O pacote não redesenha os recursos do GBA nem inventa detalhes que não existem
+na arte original. A ROM, lógica, colisões e salvamentos permanecem inalterados.
+
+Veja **[docs/HD_REMASTER.md](docs/HD_REMASTER.md)** para os critérios e limites
+da remasterização.
 
 ### Modernização de menus
 
