@@ -65,6 +65,8 @@ class BuildRemasterCaptureManifestTests(unittest.TestCase):
                 "file": "town.obj-textures/obj-oam-002.png",
                 "oam_index": 2,
                 "tile_number": 37,
+                "x": 7,
+                "y": -3,
                 "width": 8,
                 "height": 8,
                 "color_depth": "8bpp",
@@ -98,6 +100,10 @@ class BuildRemasterCaptureManifestTests(unittest.TestCase):
         self.assertEqual(bg["source"]["tile_numbers"], [4, 5, 6])
         self.assertEqual(sprite["source"]["oam_indices"], [2])
         self.assertEqual(sprite["source"]["tile_numbers"], [37])
+        self.assertEqual(sprite["source"]["screen_x"], 7)
+        self.assertEqual(sprite["source"]["screen_y"], -3)
+        self.assertEqual(sprite["source"]["width"], 8)
+        self.assertEqual(sprite["source"]["height"], 8)
         roles = {
             item["role"] for item in result["captures"][0]["evidence_files"]
         }
