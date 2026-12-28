@@ -65,17 +65,20 @@ int main(){
         ScreenWorldMapping mapping;
         mapping.world_at_screen_origin={1.0f,2.0f,0.0f};
         mapping.world_per_screen_x={0.05f,0.0f,0.0f};
-        mapping.world_per_screen_y={0.0f,-0.05f,0.0f};
+        mapping.world_per_screen_y={0.0f,-0.08f,0.0f};
         mapping.world_units_per_texture_texel=0.05f;
         PixelSprite placed;
         check(instantiate_gba_sprite(captured,mapping,&placed,&error),
               "places a captured OAM sprite through explicit screen-to-world calibration");
         check(std::abs(placed.foot_position.x-1.55f)<0.0001f&&
-              std::abs(placed.foot_position.y-0.9f)<0.0001f,
+              std::abs(placed.foot_position.y-0.24f)<0.0001f,
               "maps the captured bottom-center foot anchor into world coordinates");
         check(std::abs(placed.world_width-0.1f)<0.0001f&&
               std::abs(placed.world_height-0.1f)<0.0001f,
               "converts source texel dimensions with one non-stretching world scale");
+        check(mapping.world_per_screen_y.y!=-
+              mapping.world_units_per_texture_texel,
+              "allows camera foreshortening without changing square source sprite texels");
         check(placed.flip_x&&placed.flip_y,"transfers OAM flips to the billboard UV mapping");
         check(placed.oam_index==5&&placed.priority==1,
               "transfers OAM identity and GBA priority to the render compositor");
