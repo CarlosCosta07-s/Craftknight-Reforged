@@ -113,7 +113,6 @@ def render_text_bg(
                     continue
                 entry = u16(vram, entry_off)
                 tile_number = entry & 0x03FF
-                used_tile_numbers.add(tile_number)
                 hflip = bool(entry & (1 << 10))
                 vflip = bool(entry & (1 << 11))
                 palette_bank = (entry >> 12) & 15
@@ -141,6 +140,7 @@ def render_text_bg(
                 # Tile index zero is transparent for a text BG.
                 if color_index == 0:
                     continue
+                used_tile_numbers.add(tile_number)
                 r, g, b = bgr555(palette, palette_index)
                 dst = (y * width + x) * 4
                 rgba[dst:dst + 4] = bytes((r, g, b, 255))
