@@ -103,6 +103,7 @@ def capture_sequence(
     started_at = dt.datetime.now(dt.timezone.utc).isoformat()
     started_clock = time.monotonic()
     frames: list[dict[str, Any]] = []
+    sequence_dimensions: tuple[int, int] | None = None
     manifest: dict[str, Any] = {
         "format_version": 1,
         "kind": "gba_capture_sequence",
@@ -135,8 +136,21 @@ def capture_sequence(
             if not isinstance(screenshot, dict):
                 raise CaptureSequenceError(f"capture frame {index} has no screenshot metadata")
             screenshot_file = screenshot.get("file")
-            if not isinstance(screenshot_file, str) or Path(screenshot_file).name != screenshot_file:
+            if (not isinstance(screenshot_file, str) or screenshot_file in ("", ".", "..")
+                    or Path(screenshot_file).name != screenshot_file):
                 raise CaptureSequenceError(f"capture frame {index} has an unsafe screenshot filename")
+            width, height = screenshot.get("width"), screenshot.get("height")
+            if (not isinstance(width, int) or not isinstance(height, int)
+                    or width <= 0 or height <= 0):
+                raise CaptureSequenceError(f"capture frame {index} has invalid screenshot dimensions")
+            current_dimensions = (width, height)
+            if sequence_dimensions is None:
+                sequence_dimensions = current_dimensions
+            elif current_dimensions != sequence_dimensions:
+                raise CaptureSequenceError("screenshot dimensions changed during the capture sequence")
+            captured_at = frame_manifest.get("captured_at_utc")
+            if not isinstance(captured_at, str) or not captured_at:
+                raise CaptureSequenceError(f"capture frame {index} has no UTC timestamp")
             capture_file = out_dir / f"{frame_label}.json"
             screenshot_path = out_dir / screenshot_file
             if not capture_file.is_file() or not screenshot_path.is_file():
@@ -146,6 +160,8 @@ def capture_sequence(
                 raise CaptureSequenceError(f"capture frame {index} has no raw memory region metadata")
             region_hashes: list[dict[str, Any]] = []
             required_regions = ("vram", "palette", "oam", "io")
+            if include_ewram:
+                required_regions += ("ewram",)
             for region_name in required_regions:
                 metadata = region_metadata.get(region_name)
                 if not isinstance(metadata, dict):
@@ -158,7 +174,8 @@ def capture_sequence(
                         f"capture frame {index} has invalid {region_name} metadata"
                     )
                 region_file = metadata.get("file")
-                if not isinstance(region_file, str) or Path(region_file).name != region_file:
+                if (not isinstance(region_file, str) or region_file in ("", ".", "..")
+                        or Path(region_file).name != region_file):
                     raise CaptureSequenceError(
                         f"capture frame {index} has an unsafe {region_name} filename"
                     )
@@ -178,14 +195,14 @@ def capture_sequence(
             frames.append({
                 "index": index,
                 "label": frame_label,
-                "captured_at_utc": frame_manifest.get("captured_at_utc"),
+                "captured_at_utc": captured_at,
                 "capture_manifest": capture_file.name,
                 "capture_manifest_sha256": _sha256(capture_file),
                 "screenshot": screenshot_path.name,
                 "screenshot_sha256": _sha256(screenshot_path),
                 "raw_regions": region_hashes,
-                "width": screenshot.get("width"),
-                "height": screenshot.get("height"),
+                "width": width,
+                "height": height,
                 "capture_duration_ms": capture_elapsed_ms,
             })
             if index + 1 < frame_count and interval_ms:
