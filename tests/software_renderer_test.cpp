@@ -345,6 +345,33 @@ int main(){
     check(bg_obj_sample&&bg_obj_sample->r==0&&bg_obj_sample->g==255,
           "BG priority zero occludes OBJ priority one at equal camera depth");
 
+    Scene nearer_sprite_overrides_gba_priority=equal_depth_composition_scene();
+    nearer_sprite_overrides_gba_priority.meshes.push_back(equal_depth_bg(
+        gba_bg_composition_order(0,0),{0,255,0,255}));
+    same_priority_obj.priority=3;
+    same_priority_obj.foot_position.z=1.0f;
+    nearer_sprite_overrides_gba_priority.sprites.push_back(same_priority_obj);
+    check(renderer.render(nearer_sprite_overrides_gba_priority,320,240,&image,&stats,&error),
+          "keeps real 3D depth ahead of the secondary GBA priority key");
+    const Rgba8* nearer_sprite_sample=image.pixel(160,60);
+    check(nearer_sprite_sample&&nearer_sprite_sample->r==255&&
+          nearer_sprite_sample->g==0,
+          "a physically nearer OBJ can occlude a higher-priority BG surface");
+
+    Scene nearer_bg_overrides_obj_priority=equal_depth_composition_scene();
+    Mesh nearer_bg=equal_depth_bg(
+        gba_bg_composition_order(0,0),{0,255,0,255});
+    for(Vertex& vertex:nearer_bg.vertices)vertex.position.z=1.0f;
+    nearer_bg_overrides_obj_priority.meshes.push_back(nearer_bg);
+    same_priority_obj.priority=0;
+    same_priority_obj.foot_position.z=0.0f;
+    nearer_bg_overrides_obj_priority.sprites.push_back(same_priority_obj);
+    check(renderer.render(nearer_bg_overrides_obj_priority,320,240,&image,&stats,&error),
+          "keeps nearer reconstructed environment geometry in front of a sprite");
+    const Rgba8* nearer_bg_sample=image.pixel(160,60);
+    check(nearer_bg_sample&&nearer_bg_sample->r==0&&nearer_bg_sample->g==255,
+          "3D environment occlusion is not overridden by the GBA OBJ priority key");
+
     Scene bg_priority_tie=equal_depth_composition_scene();
     Mesh bg1_mesh=equal_depth_bg(
         gba_bg_composition_order(0,1),{0,0,255,255});
