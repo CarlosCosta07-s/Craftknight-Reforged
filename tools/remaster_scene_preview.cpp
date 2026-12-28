@@ -84,6 +84,14 @@ int main(int argc,char** argv) {
         std::cerr<<"Refusing to overwrite an existing preview: "<<resolved_output<<'\n';
         return 2;
     }
+    std::error_code directory_error;
+    std::filesystem::create_directories(
+        resolved_output.parent_path(),directory_error);
+    if(directory_error) {
+        std::cerr<<"Could not create preview output directory: "
+                 <<directory_error.message()<<'\n';
+        return 2;
+    }
 
     RemasterScenePreviewConfig config;
     std::string error;
