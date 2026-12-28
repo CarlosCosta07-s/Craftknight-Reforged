@@ -6,6 +6,7 @@
 #include <fstream>
 #include <limits>
 #include <set>
+#include <tuple>
 #include <utility>
 
 namespace craftknight::remaster {
@@ -79,6 +80,15 @@ bool valid_asset_metadata(const RemasterTextureAsset& asset) {
                asset.palette_bank==255&&asset.priority==255&&
                !asset.flip_x&&!asset.flip_y;
     }
+    if(asset.kind==RemasterTextureKind::BackgroundTile) {
+        if(asset.source_index>3||asset.texture.width!=8||
+           asset.texture.height!=8||asset.priority!=255||
+           asset.flip_x||asset.flip_y||asset.source_tile_numbers.size()!=1)
+            return false;
+        if(asset.color_depth==4)return asset.palette_bank<=15;
+        if(asset.color_depth==8)return asset.palette_bank==255;
+        return false;
+    }
     if(asset.kind==RemasterTextureKind::Sprite) {
         if(asset.source_index>=128||asset.texture.width>64||
            asset.texture.height>64||asset.priority>3)return false;
@@ -144,7 +154,7 @@ bool load_remaster_texture_catalog(const std::string& path,
     parsed.source_rom_sha1="cbc4382b1fff2e1b2d3112ae8fbf290aec662121";
     parsed.assets.reserve(count);
     std::set<std::string> seen_ids;
-    std::set<std::pair<std::uint8_t,std::uint8_t>> seen_sources;
+    std::set<std::tuple<std::uint8_t,std::uint8_t,std::uint16_t,std::uint8_t>> seen_sources;
 
     for(std::uint16_t record=0;record<count;++record) {
         std::uint16_t id_length=0,width=0,height=0,tile_count=0;
@@ -209,8 +219,14 @@ bool load_remaster_texture_catalog(const std::string& path,
             pixel={rgba[0],rgba[1],rgba[2],rgba[3]};
         }
 
+        std::uint16_t source_tile=0;
+        std::uint8_t source_palette=255;
+        if(asset.kind==RemasterTextureKind::BackgroundTile) {
+            source_tile=asset.source_tile_numbers.front();
+            source_palette=asset.palette_bank;
+        }
         if(!valid_asset_metadata(asset)||!seen_ids.insert(asset.id).second||
-           !seen_sources.insert({kind,source_index}).second) {
+           !seen_sources.insert({kind,source_index,source_tile,source_palette}).second) {
             set_error(error,"remaster texture catalog contains invalid or duplicate assets");
             return false;
         }
@@ -233,7 +249,8 @@ bool make_environment_surface_material(const RemasterTextureAsset& asset,
         set_error(error,"surface material output pointer is null");
         return false;
     }
-    if(asset.kind!=RemasterTextureKind::EnvironmentAlbedo||
+    if((asset.kind!=RemasterTextureKind::EnvironmentAlbedo&&
+        asset.kind!=RemasterTextureKind::BackgroundTile)||
        !valid_asset_metadata(asset)) {
         set_error(error,"texture asset is not a valid environment albedo");
         return false;
