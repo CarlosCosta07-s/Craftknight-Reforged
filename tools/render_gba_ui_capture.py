@@ -329,6 +329,8 @@ def write_obj_texture_catalog(
             expected = width * height * 4
             if len(raw) != expected or width > 64 or height > 64:
                 raise ValueError("OBJ texture has invalid dimensions or RGBA byte count")
+            if info["object_mode"] != 0:
+                raise ValueError("only normal OBJ mode can be exported as an opaque texture")
             color_depth = 8 if info["color_depth"] == "8bpp" else 4
             palette_bank = info["palette_bank"] if info["palette_bank"] is not None else 255
             flags = (1 if info["hflip"] else 0) | (2 if info["vflip"] else 0)
