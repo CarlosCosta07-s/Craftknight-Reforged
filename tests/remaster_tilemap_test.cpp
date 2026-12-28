@@ -39,7 +39,7 @@ void write_tilemap(
     bool append_trailing=false) {
     std::ofstream out(path,std::ios::binary|std::ios::trunc);
     out.write("SNTMAP01",8);
-    u16(out,1);
+    u16(out,2);
     u16(out,static_cast<std::uint16_t>(maps.size()));
     const std::uint8_t digest[20]={
         0xcb,0xc4,0x38,0x2b,0x1f,0xf2,0xe1,0xb2,0xd3,0x11,
@@ -49,6 +49,8 @@ void write_tilemap(
     for(const RemasterTilemap& map:maps) {
         u8(out,map.background_index);
         u8(out,map.color_depth);
+        u8(out,map.priority);
+        u8(out,0);  // Reserved; must remain zero.
         u16(out,map.width_tiles);
         u16(out,map.height_tiles);
         u16(out,map.scroll_x);
@@ -91,6 +93,7 @@ RemasterTilemap sample_map() {
     RemasterTilemap map;
     map.background_index=0;
     map.color_depth=4;
+    map.priority=2;
     map.width_tiles=2;
     map.height_tiles=1;
     map.scroll_x=3;
@@ -122,7 +125,8 @@ int main() {
     check(maps.tilemaps.size()==1,"loads one captured BG tilemap");
     if(maps.tilemaps.size()==1) {
         const RemasterTilemap& map=maps.tilemaps[0];
-        check(map.background_index==0&&map.width_tiles==2&&map.height_tiles==1,
+        check(map.background_index==0&&map.priority==2&&
+              map.width_tiles==2&&map.height_tiles==1,
               "keeps BG identity and the captured 2x1 tile grid");
         check(map.scroll_x==3&&map.scroll_y==5&&map.screen_base==0x800,
               "keeps hardware scroll and map-base metadata");
