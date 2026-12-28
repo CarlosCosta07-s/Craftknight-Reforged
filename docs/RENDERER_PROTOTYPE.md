@@ -133,7 +133,10 @@ The GitHub Actions reference-test workflow completed successfully on commit
 - Isolated C++20 CMake project configured and built successfully.
 - All four CTest suites passed: contract, mesh/sprite renderer, GBA sprite
   catalog importer, and surface shading.
-- All 37 Python asset/capture/provenance unit tests passed.
+- The Python asset/capture/provenance suite had 37 tests at the last
+  recorded successful run. Subsequent capture-manifest and sprite-isolation
+  tests were added and need a fresh green run before the expanded suite is
+  considered verified.
 
 This validates the reference renderer and toolchain only. It does not mean the
 experimental renderer is connected to the game window, that a real room has
@@ -144,7 +147,7 @@ been reconstructed, or that the GPU/deferred renderer is implemented.
 
 - CPU reference backend only; not the final accelerated in-game renderer.
 - Not connected to SDL/window/context or the game's runtime.
-- The sprite catalog bridge parses captured regular OBJ textures/OAM metadata, but does not yet parse the live GBA map or animation state automatically.
+- The sprite catalog bridge parses captured regular OBJ textures/OAM metadata, but does not yet parse the live GBA map or animation state automatically. A local scene-manifest builder now registers capture-derived BG/OBJ images and hashes the screenshot, raw VRAM, palette, OAM, IO and render metadata.
 - CPU material shading is now integrated with the mesh rasterizer, but no GPU
   G-buffer/deferred renderer exists yet. There are no dynamic shadow maps,
   volumetric effects, particles, weather simulation, or final color pipeline.
