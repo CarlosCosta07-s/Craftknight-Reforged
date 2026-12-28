@@ -14,7 +14,7 @@ add_executable(CraftknightGbaSpriteCatalogTests
 target_link_libraries(CraftknightGbaSpriteCatalogTests PRIVATE CraftknightRemasterPrototype)
 add_executable(CraftknightRemasterBlockout "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/remaster_blockout_demo.cpp")
 target_link_libraries(CraftknightRemasterBlockout PRIVATE CraftknightRemasterPrototype)
-foreach(target IN ITEMS CraftknightRemasterPrototype CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightRemasterBlockout)
+foreach(target IN ITEMS CraftknightRemasterPrototype CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightGbaSpriteCatalogTests CraftknightRemasterBlockout)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
     else()
