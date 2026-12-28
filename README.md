@@ -71,10 +71,10 @@ neblina. Sprites ficam em uma passagem separada, sem receber essas alterações
 de cor. O fluxo de captura também registra BGs e sprites OBJ originais em um
 manifesto com hashes do screenshot, VRAM, paleta, OAM, IO e metadados de
 renderização. O backend ainda não está integrado à janela do jogo e não possui
-renderer GPU deferred. A última validação completa passou com 7 suítes CTest e
-68 testes Python (commit `44900f2`). Isso valida o renderer CPU, os pacotes
-de textura/tilemap e a montagem de cenas com calibração explícita; ainda não
-valida uma cena executando na janela do jogo.
+renderer GPU deferred. A última validação completa passou com 8 suítes CTest e
+74 testes Python (commit `3d74ed8`). Isso valida o renderer CPU, os pacotes
+de textura/tilemap, a montagem calibrada de cenas e a comparação de capturas;
+ainda não valida uma cena executando na janela do jogo.
 Veja **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
 
 Cada cena remasterizada deverá passar pelo validador de procedência antes de
@@ -355,6 +355,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `tools/render_gba_ui_capture.py` | Exporta tiles BG, tilemap capturada e texturas OBJ originais |
 | `tools/build_remaster_capture_manifest.py` | Registra assets e hashes de evidência para uma cena remaster |
 | `tools/pack_remaster_textures.py` | Empacota texturas `.snrtx` e tilemaps `.sntm` validadas |
+| `tools/compare_remaster_preview.py` | Compara captura GBA e prévia CPU lado a lado sem distorção |
 | `src/remaster/remaster_tilemap.*` | Valida tilemaps capturadas e constrói mesh plano com mapeamento calibrado |
 | `docs/MENU_ASSET_MAP.csv` | Inventário dos menus e campos para mapear cada asset |
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
