@@ -47,13 +47,18 @@ O modo experimental não substitui nem modifica o modo original. Inicialmente, o
 
 O seletor só será disponibilizado quando o remaster tiver um renderer funcional e testes de isolamento. Consulte **[docs/MODES_AND_ISOLATION.md](docs/MODES_AND_ISOLATION.md)** e **[docs/GRAPHICS_REMASTER.md](docs/GRAPHICS_REMASTER.md)** para as regras de separação e a direção gráfica.
 
-A base experimental agora inclui um rasterizador 3D de referência em C++:
-câmera superior alinhada aos eixos originais para exploração e câmera lateral
-para batalhas, com projeção ortográfica/perspectiva disponível. Os personagens
-são texturas RGBA em quads 3D, com UV, alpha, flips, âncora nos pés e amostragem
-nearest-neighbor. A textura não é desenhada em coordenadas fixas da tela.
-O blockout ainda usa modelos e texturas temporários; não está ligado ao jogo
-nem usa assets reais.
+A base experimental evolui para um pipeline 3D com perspectiva 2D,
+inspirado nas técnicas de produção descritas pela equipe de Eastward:
+assets de cenário separados em camadas naturais, geometria própria, albedo em
+pixel art e bump/normal maps pintados para responder à iluminação. A câmera e
+a lógica visual de cada tipo de cena continuam seguindo Summon Night. Os
+personagens permanecem texturas RGBA em planos 3D, com UV, alpha, flips,
+âncora nos pés e amostragem nearest-neighbor.
+
+O novo módulo `surface_shading.*` já avalia albedo, bump maps, luz direcional,
+até 64 luzes locais, emissão e neblina por distância; ainda é uma referência
+CPU isolada e não está ligado ao rasterizador. Veja
+**[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
 
 Para compilar a prova isolada, sem SDL ou dependência do motor:
 
