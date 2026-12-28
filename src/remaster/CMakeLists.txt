@@ -1,0 +1,32 @@
+cmake_minimum_required(VERSION 3.20)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    project(CraftknightExperimentalRemaster LANGUAGES CXX)
+endif()
+add_library(CraftknightRemasterPrototype STATIC remaster_contract.cpp software_renderer.cpp)
+target_include_directories(CraftknightRemasterPrototype PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(CraftknightRemasterPrototype PUBLIC cxx_std_20)
+add_executable(CraftknightRemasterContractTests "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/remaster_contract_test.cpp")
+target_link_libraries(CraftknightRemasterContractTests PRIVATE CraftknightRemasterPrototype)
+add_executable(CraftknightRemasterRendererTests "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/software_renderer_test.cpp")
+target_link_libraries(CraftknightRemasterRendererTests PRIVATE CraftknightRemasterPrototype)
+add_executable(CraftknightRemasterBlockout "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/remaster_blockout_demo.cpp")
+target_link_libraries(CraftknightRemasterBlockout PRIVATE CraftknightRemasterPrototype)
+foreach(target IN ITEMS CraftknightRemasterPrototype CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightRemasterBlockout)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endforeach()
+enable_testing()
+add_test(NAME CraftknightRemasterContractTests COMMAND CraftknightRemasterContractTests)
+add_test(NAME CraftknightRemasterRendererTests COMMAND CraftknightRemasterRendererTests)
+add_custom_target(CraftknightRemasterPrototypeCheck
+    COMMAND "${CMAKE_CTEST_COMMAND}" --output-on-failure
+    DEPENDS CraftknightRemasterContractTests CraftknightRemasterRendererTests
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    COMMENT "Running isolated remaster safety and software-renderer tests" VERBATIM)
+add_custom_target(CraftknightRemasterRenderBlockout
+    COMMAND $<TARGET_FILE:CraftknightRemasterBlockout> "${CMAKE_BINARY_DIR}/remaster-blockout.ppm"
+    DEPENDS CraftknightRemasterBlockout
+    COMMENT "Rendering experimental 2.5D blockout with placeholder assets" VERBATIM)
