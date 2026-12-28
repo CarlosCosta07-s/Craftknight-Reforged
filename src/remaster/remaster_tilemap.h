@@ -21,6 +21,7 @@ struct RemasterTileCell {
 struct RemasterTilemap {
     std::uint8_t background_index=0;
     std::uint8_t color_depth=4;
+    std::uint8_t priority=0;  // Captured GBA BG priority; lower values are in front.
     std::uint16_t width_tiles=0;
     std::uint16_t height_tiles=0;
     std::uint16_t scroll_x=0;
