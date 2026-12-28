@@ -27,7 +27,7 @@ for(int y=7;y<=12;++y)for(int x=2;x<=9;++x)set(x,y,line);for(int y=7;y<=11;++y)f
 for(int y=12;y<=14;++y){set(3,y,boots);set(4,y,boots);set(7,y,boots);set(8,y,boots);}return s;}
 }
 int main(int argc,char** argv){const std::string output=argc>1?argv[1]:"remaster-blockout.ppm";Scene scene;
-scene.camera.projection=CameraProjection::Orthographic;scene.camera.position={0,-14,15};scene.camera.target={0,1.2f,0};scene.camera.orthographic_height=15.5f;
+scene.camera.projection=CameraProjection::Orthographic;scene.camera.position={-6.5f,-13.5f,15.5f};scene.camera.target={0,1.2f,0};scene.camera.orthographic_height=14.0f;
 scene.light.direction={-.45f,-.55f,1};scene.light.ambient=.48f;scene.light.diffuse=.62f;scene.clear_color={117,169,191,255};Mesh town;
 for(int y=-5;y<8;++y)for(int x=-9;x<9;++x){const bool path=(y>=-1&&y<=1)||(x>=-1&&x<=1&&y<3);const bool variation=((x*7+y*11)&3)==0;
 tile(town,float(x),float(y),path?(variation?Rgba8{190,174,139,255}:Rgba8{207,191,156,255}):(variation?Rgba8{88,164,93,255}:Rgba8{101,177,99,255}));}
