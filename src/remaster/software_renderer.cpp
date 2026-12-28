@@ -105,7 +105,9 @@ bool valid_sprite(const PixelSprite& sprite) noexcept{
     return sprite.id!=0&&valid_texture(sprite.texture)&&finite(sprite.foot_position)&&
            std::isfinite(sprite.world_width)&&std::isfinite(sprite.world_height)&&
            sprite.world_width>0.001f&&sprite.world_width<=128.0f&&
-           sprite.world_height>0.001f&&sprite.world_height<=128.0f;
+           sprite.world_height>0.001f&&sprite.world_height<=128.0f&&
+           sprite.priority<=3&&
+           (sprite.oam_index==255||sprite.oam_index<128);
 }
 Rgba8 sample_nearest(const SpriteTexture& texture,float u,float v) noexcept{
     // Clamp to the last texel. UV interpolation never blends neighbouring colors.
@@ -125,6 +127,8 @@ bool raster_material_triangle(
     Vec3 face_normal,const SurfaceMaterial& material,
     const SurfaceLighting& lighting,
     Image* image,std::vector<float>* depth_buffer,
+    std::vector<std::uint32_t>* composition_buffer,
+    std::uint32_t composition_order,
     std::uint64_t* shaded_fragments,bool* drawn,std::string* error) {
     Projected a,b,c;
     if(!project(camera,basis,width,height,vertex0.position,&a)||
@@ -192,7 +196,11 @@ bool raster_material_triangle(
             depth=w0*a.depth+w1*b.depth+w2*c.depth;
         }
         const std::size_t index=static_cast<std::size_t>(y)*width+static_cast<std::size_t>(x);
-        if(depth>=(*depth_buffer)[index]-1.0e-7f)continue;
+        const float previous_depth=(*depth_buffer)[index];
+        const bool nearer=depth<previous_depth-1.0e-7f;
+        const bool equal_depth=std::abs(depth-previous_depth)<=1.0e-7f;
+        if(!nearer&&!(equal_depth&&
+             composition_order<(*composition_buffer)[index]))continue;
 
         const auto interpolate_vec3=[&](Vec3 v0,Vec3 v1,Vec3 v2) noexcept {
             if(perspective){
@@ -224,6 +232,7 @@ bool raster_material_triangle(
         if(shaded.a==0)continue;
         blend_pixel(&image->pixels[index],shaded);
         (*depth_buffer)[index]=depth;
+        (*composition_buffer)[index]=composition_order;
         *drawn=true;
         ++(*shaded_fragments);
     }
@@ -236,6 +245,8 @@ bool raster_textured_triangle(const Camera& camera,const CameraBasis& basis,
                               Vec2 uv0,Vec2 uv1,Vec2 uv2,
                               const SpriteTexture& texture,
                               Image* image,std::vector<float>* depth_buffer,
+                              std::vector<std::uint32_t>* composition_buffer,
+                              std::uint32_t composition_order,
                               std::uint64_t* fragments,bool* visible){
     Projected a,b,c;
     if(!project(camera,basis,width,height,p0,&a)||
@@ -278,6 +289,7 @@ bool raster_textured_triangle(const Camera& camera,const CameraBasis& basis,
         if(texel.a==0)continue;
         blend_pixel(&image->pixels[index],texel);
         (*depth_buffer)[index]=depth;
+        (*composition_buffer)[index]=composition_order;
         *visible=true;
         ++(*fragments);
     }
@@ -332,6 +344,8 @@ bool SoftwareRenderer::render(const Scene& scene,std::uint32_t width,std::uint32
     frame.width=width;frame.height=height;
     frame.pixels.assign(static_cast<std::size_t>(width)*height,scene.clear_color);
     std::vector<float> depth_buffer(frame.pixels.size(),std::numeric_limits<float>::infinity());
+    std::vector<std::uint32_t> composition_buffer(
+        frame.pixels.size(),kNoCompositionOrder);
     RenderStats local;
     for(const Mesh& mesh:scene.meshes)for(const Triangle& triangle:mesh.triangles){
         ++local.triangles_submitted;
@@ -358,6 +372,7 @@ bool SoftwareRenderer::render(const Scene& scene,std::uint32_t width,std::uint32
         bool drawn=false;
         if(!raster_material_triangle(scene.camera,basis,width,height,v0,v1,v2,
              face_normal,material,scene.lighting,&frame,&depth_buffer,
+             &composition_buffer,triangle.composition_order,
              &local.material_fragments_shaded,&drawn,error)){
             if(error&&error->empty())*error="failed to shade environment triangle";
             return false;
@@ -365,9 +380,10 @@ bool SoftwareRenderer::render(const Scene& scene,std::uint32_t width,std::uint32
         if(drawn)++local.triangles_drawn;
     }
 
-    // Lower GBA priority values are in front; lower OAM indices win ties.
-    // Equal-depth sprites are tested against the same z-buffer, so draw the
-    // front-most entry first and keep its texels when later sprites overlap.
+    // The depth buffer is paired with a GBA composition-order buffer.
+    // Camera depth wins first; at equal depth, smaller priority/order keys win:
+    // OBJ before BG, then OAM index, or BG index. This mirrors hardware rules
+    // without letting 2D priorities override genuine 3D wall/terrain occlusion.
     std::vector<const PixelSprite*> ordered_sprites;
     ordered_sprites.reserve(scene.sprites.size());
     for(const PixelSprite& sprite:scene.sprites)
@@ -375,8 +391,11 @@ bool SoftwareRenderer::render(const Scene& scene,std::uint32_t width,std::uint32
     std::stable_sort(
         ordered_sprites.begin(),ordered_sprites.end(),
         [](const PixelSprite* left,const PixelSprite* right) noexcept {
-            if(left->priority!=right->priority)
-                return left->priority<right->priority;
+            const std::uint32_t left_order=gba_obj_composition_order(
+                left->priority,left->oam_index);
+            const std::uint32_t right_order=gba_obj_composition_order(
+                right->priority,right->oam_index);
+            if(left_order!=right_order)return left_order<right_order;
             return left->id<right->id;
         });
 
@@ -401,12 +420,16 @@ bool SoftwareRenderer::render(const Scene& scene,std::uint32_t width,std::uint32
         const float v1=sprite.flip_y?0.0f:1.0f;
         const Vec2 uv_bl{u0,v1},uv_br{u1,v1},uv_tr{u1,v0},uv_tl{u0,v0};
         bool visible=false;
+        const std::uint32_t sprite_order=gba_obj_composition_order(
+            sprite.priority,sprite.oam_index);
         if(!raster_textured_triangle(scene.camera,basis,width,height,
              bottom_left,bottom_right,top_right,uv_bl,uv_br,uv_tr,
-             sprite.texture,&frame,&depth_buffer,&local.sprite_fragments_drawn,&visible)||
+             sprite.texture,&frame,&depth_buffer,&composition_buffer,sprite_order,
+             &local.sprite_fragments_drawn,&visible)||
            !raster_textured_triangle(scene.camera,basis,width,height,
              bottom_left,top_right,top_left,uv_bl,uv_tr,uv_tl,
-             sprite.texture,&frame,&depth_buffer,&local.sprite_fragments_drawn,&visible)){
+             sprite.texture,&frame,&depth_buffer,&composition_buffer,sprite_order,
+             &local.sprite_fragments_drawn,&visible)){
             if(error)*error="failed to rasterize sprite texture";
             return false;
         }
