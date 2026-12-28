@@ -214,8 +214,10 @@ cannot be verified, omit it or leave the scene in Original Mode.
 - Added: unified depth/composition testing. Camera-space 3D depth wins first;
   at equal depth the compositor follows GBA BG/OBJ priority, OBJ-over-BG tie,
   and OAM/BG index ordering.
+- Calibrated screen-to-ground mapping now permits anisotropic or oblique
+  screen axes, while sprite texels retain an independent uniform world scale.
 - The isolated implementation passed eight CTest suites and 68 Python
-  tests on commit `30d6ed3`. This validates the preview-config parser and
+  tests on commit `2f59582`. This validates the preview-config parser and
   executable build, not an actual captured-area render or game integration.
 - Synthetic blockout colors and debug sprites are test scaffolding only; they
   are not approved remaster art and must never appear in a representative
