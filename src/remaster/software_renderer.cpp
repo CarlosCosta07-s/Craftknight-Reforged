@@ -365,9 +365,25 @@ bool SoftwareRenderer::render(const Scene& scene,std::uint32_t width,std::uint32
         if(drawn)++local.triangles_drawn;
     }
 
+    // Lower GBA priority values are in front; lower OAM indices win ties.
+    // Equal-depth sprites are tested against the same z-buffer, so draw the
+    // front-most entry first and keep its texels when later sprites overlap.
+    std::vector<const PixelSprite*> ordered_sprites;
+    ordered_sprites.reserve(scene.sprites.size());
+    for(const PixelSprite& sprite:scene.sprites)
+        ordered_sprites.push_back(&sprite);
+    std::stable_sort(
+        ordered_sprites.begin(),ordered_sprites.end(),
+        [](const PixelSprite* left,const PixelSprite* right) noexcept {
+            if(left->priority!=right->priority)
+                return left->priority<right->priority;
+            return left->id<right->id;
+        });
+
     // Each sprite is a textured plane in world space, anchored at its feet.
     // The plane faces the original camera; its texture is sampled nearest-only.
-    for(const PixelSprite& sprite:scene.sprites){
+    for(const PixelSprite* sprite_pointer:ordered_sprites){
+        const PixelSprite& sprite=*sprite_pointer;
         ++local.sprites_submitted;
         if(!valid_sprite(sprite)){
             if(error)*error="sprite texture or world-space dimensions are invalid";
