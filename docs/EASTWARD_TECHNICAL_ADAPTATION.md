@@ -95,7 +95,7 @@ The current CPU reference module in \`surface_shading.*\` is the first testable
 piece of this pipeline. It provides nearest-sampled albedo and tangent-normal
 textures, directional light, up to 64 local point lights, emissive contribution,
 and distance fog. It is not yet connected to \`SoftwareRenderer::render\` or the
-game window. The accelerated G-buffer renderer remains a separate milestone.
+game window. The accelerated G-buffer renderer remains a separate milestone. The surface-shading reference implementation and its test executable were compiled and run in an isolated local C++20 harness with strict warnings and `-Werror`; the tests passed. This does not validate the full updated CMake subproject, GPU renderer, or in-game integration.
 
 ## Sprite integration
 
