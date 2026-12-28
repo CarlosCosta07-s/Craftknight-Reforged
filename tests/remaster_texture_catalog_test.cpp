@@ -38,6 +38,7 @@ struct Record {
     std::string id;
     std::uint8_t kind=1,source_index=0,color_depth=0,palette_bank=255;
     std::uint8_t priority=255,flags=0;
+    std::int16_t screen_x=0,screen_y=0;
     std::uint16_t width=1,height=1;
     std::vector<std::uint16_t> tiles{1};
     std::vector<std::uint8_t> rgba{255,255,255,255};
@@ -45,6 +46,8 @@ struct Record {
 void write_record(std::ostream& out,const Record& record) {
     u16(out,static_cast<std::uint16_t>(record.id.size()));
     u8(out,record.kind);u8(out,record.source_index);
+    u16(out,static_cast<std::uint16_t>(record.screen_x));
+    u16(out,static_cast<std::uint16_t>(record.screen_y));
     u16(out,record.width);u16(out,record.height);
     u8(out,record.color_depth);u8(out,record.palette_bank);
     u8(out,record.priority);u8(out,record.flags);
@@ -100,6 +103,7 @@ Record sprite_record() {
     Record record;
     record.id="obj_oam_009_frame0";
     record.kind=2;record.source_index=9;
+    record.screen_x=10;record.screen_y=20;
     record.width=2;record.height=1;
     record.color_depth=4;record.palette_bank=3;
     record.priority=1;record.flags=1;
@@ -134,6 +138,23 @@ int main() {
         check(tile_material.albedo.width==8&&tile_material.albedo.height==8&&
               tile_material.albedo.pixels.size()==64,
               "BG tile remains an 8x8 source texture");
+
+        check(catalog.assets[2].screen_x==10&&catalog.assets[2].screen_y==20,
+              "retains the captured signed OAM screen position");
+
+        PixelSprite mapped_sprite;
+        ScreenWorldMapping screen_mapping;
+        screen_mapping.world_at_screen_origin={0,0,0};
+        screen_mapping.world_per_screen_x={1,0,0};
+        screen_mapping.world_per_screen_y={0,-1,0};
+        screen_mapping.world_units_per_texture_texel=0.5f;
+        check(instantiate_remaster_sprite_from_capture(
+                  catalog.assets[2],43,screen_mapping,&mapped_sprite,&error),
+              "maps captured OAM coordinates through a calibrated screen-to-world basis");
+        check(mapped_sprite.foot_position.x==11.0f&&
+              mapped_sprite.foot_position.y==-21.0f&&
+              mapped_sprite.foot_position.z==0.0f,
+              "derives the original lower-center foot anchor from signed OAM coordinates");
 
         PixelSprite sprite;
         check(instantiate_remaster_sprite(catalog.assets[2],42,{1,2,3},0.5f,
@@ -184,6 +205,12 @@ int main() {
     write_catalog(path,{background_tile_record(),duplicate_tile});
     check(!load_remaster_texture_catalog(path,&catalog,&error),
           "rejects duplicate source BG tile/palette slots");
+
+    Record bad_position=sprite_record();
+    bad_position.screen_x=300;
+    write_catalog(path,{bad_position});
+    check(!load_remaster_texture_catalog(path,&catalog,&error),
+          "rejects a sprite with an impossible signed OAM X position");
 
     Record bad_sprite=sprite_record();
     bad_sprite.color_depth=8;bad_sprite.palette_bank=3;
