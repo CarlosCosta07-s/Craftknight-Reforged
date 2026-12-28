@@ -8,6 +8,7 @@
 // records, the registers and the ring contents agree; anything else (battles,
 // menus, cutscenes) is pillarboxed.
 #include "widescreen.h"
+#include "widescreen_validation.h"
 
 #include "gba_bus.h"
 #include "gba_ppu.h"
@@ -57,8 +58,12 @@ bool read_layer(int bg, const std::uint8_t* io, const std::uint8_t* ewram,
     out.width = u16(r + 4);
     out.height = u16(r + 6);
     if (out.width < 240 || out.height < 160 || out.width > 4096 || out.height > 4096 ||
-        (out.width & 7) || (out.height & 7) || map < 0x02000000u ||
-        map + out.width / 8u * (out.height / 8u) * 2u > 0x02040000u)
+        (out.width & 7) || (out.height & 7))
+        return false;
+    const std::uint64_t map_bytes =
+        static_cast<std::uint64_t>(out.width / 8) *
+        static_cast<std::uint64_t>(out.height / 8) * sizeof(std::uint16_t);
+    if (!craftknight::widescreen::valid_ewram_tilemap_range(map, map_bytes))
         return false;
     out.map = ewram + (map - 0x02000000u);
     out.x = displayed(u16(r + 8), u16(io + 0x10 + 4 * bg));
@@ -94,7 +99,6 @@ int margin_tile(int bg, int x, int y, std::uint16_t* entry) {
 }
 
 void frame(const gbarecomp::ExtendedViewFrameInfo* info) {
-    gba::g_ws_tilemap_provider = margin_tile;
     bool field = false;
     gba::GbaBus* bus = gbarecomp::active_bus();
     if (bus && info->io && info->io_size >= 0x20) {
@@ -104,10 +108,20 @@ void frame(const gbarecomp::ExtendedViewFrameInfo* info) {
                 read_layer(1, info->io, bus->ewram_ptr(), bus->iwram_ptr(), g_layers[1]) &&
                 read_layer(2, info->io, bus->ewram_ptr(), bus->iwram_ptr(), g_layers[2]);
     }
-    gba::g_ws_pillarbox = field ? 0 : 1;
+    const auto policy = craftknight::widescreen::make_margin_policy(g_requested, field);
+    gba::g_ws_tilemap_provider = policy.publish_tilemap_provider ? margin_tile : nullptr;
+    gba::g_ws_authored_margin_layers = policy.authored_layers ? 1 : 0;
+    gba::g_ws_pillarbox = policy.pillarbox ? 1 : 0;
 }
 
-void reset() { g_requested = false; }
+void reset() {
+    g_requested = false;
+    if (gba::g_ws_tilemap_provider == margin_tile) {
+        gba::g_ws_tilemap_provider = nullptr;
+        gba::g_ws_authored_margin_layers = 0;
+        gba::g_ws_pillarbox = 1;
+    }
+}
 void activate() {
     g_requested = true;
     gba_mod_set_view_width(kWidth);
