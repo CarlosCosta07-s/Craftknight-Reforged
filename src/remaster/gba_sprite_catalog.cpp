@@ -50,9 +50,26 @@ bool finite(Vec3 v) noexcept {
 }
 Vec3 add(Vec3 a,Vec3 b) noexcept {return {a.x+b.x,a.y+b.y,a.z+b.z};}
 Vec3 mul(Vec3 a,float s) noexcept {return {a.x*s,a.y*s,a.z*s};}
+float dot(Vec3 a,Vec3 b) noexcept {return a.x*b.x+a.y*b.y+a.z*b.z;}
+float length(Vec3 v) noexcept {return std::sqrt(dot(v,v));}
 float cross_length(Vec3 a,Vec3 b) noexcept {
     const Vec3 c{a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};
-    return std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z);
+    return length(c);
+}
+bool valid_screen_mapping(const ScreenWorldMapping& mapping) noexcept {
+    const Vec3 x=mapping.world_per_screen_x;
+    const Vec3 y=mapping.world_per_screen_y;
+    const float scale=mapping.world_units_per_texture_texel;
+    if(!std::isfinite(scale)||scale<=0.0f||scale>2.0f||
+       !finite(mapping.world_at_screen_origin)||!finite(x)||!finite(y))
+        return false;
+    const float x_length=length(x);
+    const float y_length=length(y);
+    const float tolerance=std::max(1.0e-5f,scale*1.0e-3f);
+    return std::abs(x_length-scale)<=tolerance&&
+           std::abs(y_length-scale)<=tolerance&&
+           std::abs(dot(x,y))<=scale*scale*1.0e-3f&&
+           cross_length(x,y)>=scale*scale*0.999f;
 }
 void set_error(std::string* error,const char* message) {
     if(error)*error=message;
@@ -173,12 +190,7 @@ bool instantiate_gba_sprite(const CapturedGbaSprite& captured,
         set_error(error,"output sprite pointer is null");
         return false;
     }
-    if(!finite(mapping.world_at_screen_origin)||
-       !finite(mapping.world_per_screen_x)||!finite(mapping.world_per_screen_y)||
-       cross_length(mapping.world_per_screen_x,mapping.world_per_screen_y)<1.0e-8f||
-       !std::isfinite(mapping.world_units_per_texture_texel)||
-       mapping.world_units_per_texture_texel<=0.0f||
-       mapping.world_units_per_texture_texel>128.0f) {
+    if(!valid_screen_mapping(mapping)) {
         set_error(error,"screen-to-world mapping is invalid or uncalibrated");
         return false;
     }
