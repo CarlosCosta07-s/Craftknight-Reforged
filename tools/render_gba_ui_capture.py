@@ -64,6 +64,43 @@ def _screen_entry_offset(screen_base: int, map_x: int, map_y: int,
     return screen_base + screen_block * 0x800 + in_block * 2
 
 
+def _decode_bg_tile(
+    vram: bytes,
+    palette: bytes,
+    char_base: int,
+    tile_number: int,
+    color_8bpp: bool,
+    palette_bank: int,
+) -> Image.Image | None:
+    """Decode one unflipped 8x8 BG tile with its exact captured palette."""
+    bytes_per_tile = 64 if color_8bpp else 32
+    tile_offset = char_base + tile_number * bytes_per_tile
+    if tile_offset < 0 or tile_offset + bytes_per_tile > len(vram):
+        return None
+
+    rgba = bytearray(8 * 8 * 4)
+    visible = False
+    for y in range(8):
+        for x in range(8):
+            if color_8bpp:
+                color_index = vram[tile_offset + y * 8 + x]
+                palette_index = color_index
+            else:
+                packed = vram[tile_offset + y * 4 + x // 2]
+                color_index = (packed >> 4) & 15 if x & 1 else packed & 15
+                palette_index = palette_bank * 16 + color_index
+            # GBA text BG color index zero is transparent.
+            if color_index == 0:
+                continue
+            r, g, b = bgr555(palette, palette_index)
+            dst = (y * 8 + x) * 4
+            rgba[dst:dst + 4] = bytes((r, g, b, 255))
+            visible = True
+    if not visible:
+        return None
+    return Image.frombytes("RGBA", (8, 8), bytes(rgba))
+
+
 def render_text_bg(
     vram: bytes,
     palette: bytes,
@@ -71,6 +108,7 @@ def render_text_bg(
     bg: int,
     width: int = SCREEN_W,
     height: int = SCREEN_H,
+    tile_texture_dir: Path | None = None,
 ) -> tuple[Image.Image, dict[str, Any]]:
     """Render one GBA text/tile BG with live tilemap, scroll, flips and palette."""
     if bg not in range(4):
@@ -145,6 +183,91 @@ def render_text_bg(
                 dst = (y * width + x) * 4
                 rgba[dst:dst + 4] = bytes((r, g, b, 255))
 
+    tilemap_info: dict[str, Any] | None = None
+    tile_texture_records: list[dict[str, Any]] = []
+    if tile_texture_dir is not None and bg_enabled:
+        tile_texture_dir.mkdir(parents=True, exist_ok=True)
+        cell_records: list[dict[str, Any]] = []
+        decoded_tiles: dict[tuple[int, int], Image.Image | None] = {}
+        texture_names: dict[tuple[int, int], str] = {}
+        usage_counts: dict[tuple[int, int], int] = {}
+
+        # Export the hardware BG tilemap, not just the 240x160 camera crop.
+        # This is still the currently loaded VRAM map/ring buffer, not proof of
+        # the game's complete world map; scroll and dimensions stay explicit.
+        for tile_y in range(bg_height // 8):
+            for tile_x in range(bg_width // 8):
+                map_x = tile_x * 8
+                map_y = tile_y * 8
+                entry_off = _screen_entry_offset(
+                    screen_base, map_x, map_y, bg_width // 8, bg_height // 8
+                )
+                if entry_off + 2 > len(vram):
+                    raise ValueError(f"BG{bg} tilemap entry is outside captured VRAM")
+                entry = u16(vram, entry_off)
+                tile_number = entry & 0x03FF
+                hflip = bool(entry & (1 << 10))
+                vflip = bool(entry & (1 << 11))
+                palette_bank = (entry >> 12) & 15 if not color_8bpp else 255
+                key = (tile_number, palette_bank)
+                if key not in decoded_tiles:
+                    decoded_tiles[key] = _decode_bg_tile(
+                        vram, palette, char_base, tile_number,
+                        color_8bpp, palette_bank if not color_8bpp else 0,
+                    )
+                tile_image = decoded_tiles[key]
+                texture_file = None
+                asset_id = None
+                if tile_image is not None:
+                    tile_numbers_in_use = used_tile_numbers
+                    tile_numbers_in_use.add(tile_number)
+                    usage_counts[key] = usage_counts.get(key, 0) + 1
+                    filename = (
+                        f"bg{bg}-tile-{tile_number:04d}-palette-{palette_bank:02d}.png"
+                    )
+                    texture_file = f"{tile_texture_dir.name}/{filename}"
+                    asset_id = f"bg{bg}_tile_{tile_number:04d}_pal_{palette_bank:02d}"
+                    texture_names[key] = texture_file
+                cell_records.append({
+                    "cell_x": tile_x,
+                    "cell_y": tile_y,
+                    "tile_number": tile_number,
+                    "palette_bank": palette_bank,
+                    "hflip": hflip,
+                    "vflip": vflip,
+                    "asset_id": asset_id,
+                    "texture_file": texture_file,
+                })
+
+        for key, tile_image in decoded_tiles.items():
+            if tile_image is None:
+                continue
+            filename = texture_names[key].split("/", 1)[1]
+            tile_image.save(tile_texture_dir / filename, format="PNG")
+            tile_number, palette_bank = key
+            tile_texture_records.append({
+                "asset_id": f"bg{bg}_tile_{tile_number:04d}_pal_{palette_bank:02d}",
+                "tile_number": tile_number,
+                "palette_bank": palette_bank,
+                "color_depth": "8bpp" if color_8bpp else "4bpp",
+                "file": texture_names[key],
+                "width": 8,
+                "height": 8,
+                "usage_count": usage_counts.get(key, 0),
+            })
+        tile_texture_records.sort(
+            key=lambda item: (item["tile_number"], item["palette_bank"])
+        )
+        tilemap_info = {
+            "width_tiles": bg_width // 8,
+            "height_tiles": bg_height // 8,
+            "scroll": [hofs, vofs],
+            "char_base": f"0x{char_base:05X}",
+            "screen_base": f"0x{screen_base:05X}",
+            "color_depth": "8bpp" if color_8bpp else "4bpp",
+            "cells": cell_records,
+        }
+
     image = Image.frombytes("RGBA", (width, height), bytes(rgba))
     info = {
         "bg": bg,
@@ -159,6 +282,9 @@ def render_text_bg(
         "map_size_code": size_code,
         "tile_numbers": sorted(used_tile_numbers),
     }
+    if tilemap_info is not None:
+        info["tilemap"] = tilemap_info
+        info["tile_textures"] = tile_texture_records
     return image, info
 
 
