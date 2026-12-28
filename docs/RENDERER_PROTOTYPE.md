@@ -56,13 +56,31 @@ horizontal/vertical flip flags, and raw RGBA texels. The source texture is not
 pre-flipped; the remaster applies OAM flips through its UVs.
 
 The C++ bridge in `gba_sprite_catalog.*` loads this file into
-`GbaSpriteCatalog`. `instantiate_gba_sprite` converts its screen-space foot
-anchor into a 3D world position using `ScreenWorldMapping` supplied by the
-scene. This mapping explicitly requires the world point corresponding to
-screen pixel (0,0), the world displacement per screen pixel on both axes, and
-world units per source sprite texel. It must be calibrated from the original
-scene/camera and map scroll; the importer never guesses it. Feeding raw OAM
-screen coordinates directly as map coordinates would misplace sprites.
+`GbaSpriteCatalog`. `instantiate_gba_sprites` converts all regular OBJ records
+into `PixelSprite` world-texture instances using an explicit
+`ScreenWorldMapping` supplied by the scene. The mapping requires the world
+point corresponding to screen pixel (0,0), the world displacement per screen
+pixel on both axes, and world units per source sprite texel. Calibrate it from
+the original scene/camera and map scroll; the importer never guesses it.
+Feeding raw OAM screen coordinates directly as map coordinates would misplace
+sprites.
+
+Integration shape (mapping values below are placeholders, not game calibration):
+
+```cpp
+GbaSpriteCatalog catalog;
+std::string error;
+if (!load_gba_sprite_catalog("build/ui-captures/town-player-idle-rendered/town-player-idle.objtex",
+                             &catalog, &error)) {
+    // Keep Original Mode; do not present a partially reconstructed scene.
+}
+
+ScreenWorldMapping mapping; // Fill from the validated scene/camera calibration.
+std::vector<PixelSprite> world_sprites;
+if (instantiate_gba_sprites(catalog, mapping, &world_sprites, &error)) {
+    scene.sprites.insert(scene.sprites.end(), world_sprites.begin(), world_sprites.end());
+}
+```
 
 Only normal regular OBJ are exported into the opaque RGBA catalog. Semi-
 transparent OBJ are skipped there until the original GBA blend coefficients
