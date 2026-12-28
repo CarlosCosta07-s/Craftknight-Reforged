@@ -152,7 +152,7 @@ documentar e capture seu estado:
 
 ```sh
 python tools/capture_gba_ui_state.py --label town-player-idle --include-ewram
-python tools/render_gba_ui_capture.py build/ui-captures/town-player-idle.json --export-obj-catalog --export-bg-tiles
+python tools/render_gba_ui_capture.py build/ui-captures/town-player-idle.json --export-obj-catalog --export-bg-tiles --export-bg-tiles
 python tools/build_remaster_capture_manifest.py \
   --capture build/ui-captures/town-player-idle.json \
   --render build/ui-captures/town-player-idle-rendered/town-player-idle.render.json \
