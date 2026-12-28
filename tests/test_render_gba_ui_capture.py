@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from tools.render_gba_ui_capture import bgr555, render_obj_layer, render_text_bg
+from tools.render_gba_ui_capture import bgr555, render_capture, render_obj_layer, render_text_bg
 
 
 def set16(buf, offset, value):
@@ -104,6 +104,58 @@ class GbaCaptureRendererTests(unittest.TestCase):
             path = tile_dir / "bg0-tile-0001-palette-255.png"
             with Image.open(path) as tile:
                 self.assertEqual(tile.getpixel((0, 0)), (0, 255, 0, 255))
+
+    def test_render_capture_exports_bg_tilemap_and_texture_manifest(self):
+        vram = bytearray(96 * 1024)
+        palette = bytearray(make_palette())
+        io = bytearray(0x400)
+        oam = bytearray(1024)
+        set16(io, 0, 1 << 8)  # Mode 0, BG0 visible.
+        set16(io, 0x08, 1 << 8)  # Screen base 1.
+        set16(vram, 0x800, 1)
+        vram[32:64] = bytes([0x11] * 32)
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            capture = root / "town.json"
+            regions = {
+                "vram": bytes(vram),
+                "palette": bytes(palette),
+                "oam": bytes(oam),
+                "io": bytes(io),
+            }
+            region_meta = {}
+            for name, data in regions.items():
+                filename = f"town.{name}.bin"
+                (root / filename).write_bytes(data)
+                region_meta[name] = {"file": filename, "bytes": len(data)}
+            capture.write_text(json.dumps({
+                "format_version": 1,
+                "label": "town",
+                "regions": region_meta,
+                "runtime_state": {},
+            }), encoding="utf-8")
+
+            output = root / "town-rendered"
+            result = render_capture(
+                capture, output, export_obj_catalog=True, export_bg_tiles=True
+            )
+            self.assertEqual(result["bg_tilemaps_exported"], 1)
+            self.assertEqual(result["bg_tile_textures_exported"], 1)
+            render_json = json.loads(
+                (output / "town.render.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(render_json["backgrounds"][0]["tilemap"]["width_tiles"], 32)
+            self.assertEqual(render_json["backgrounds"][0]["tilemap"]["height_tiles"], 32)
+            self.assertEqual(
+                render_json["backgrounds"][0]["tile_textures"][0]["asset_id"],
+                "bg0_tile_0001_pal_00",
+            )
+            self.assertTrue(
+                (output / "town.bg0-tiles" /
+                 "bg0-tile-0001-palette-00.png").is_file()
+            )
+            self.assertTrue((output / "town.objtex").is_file())
 
     def test_render_disabled_bg_is_transparent(self):
         vram = bytes(96 * 1024)
