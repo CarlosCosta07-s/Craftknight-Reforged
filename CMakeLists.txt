@@ -55,7 +55,7 @@ add_custom_target(CraftknightAssetToolTests
 # Full CPU reference renderer and test harness for the experimental remaster.
 # OFF by default. This subproject is never linked into CraftknightReforged.
 option(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER
-    "Build the isolated experimental 2.5D renderer, tests, and blockout demo"
+    "Build the isolated experimental 2.5D renderer, tests, and debug-only placeholder blockout"
     OFF)
 
 # Isolated presentation contract for the experimental 2.5D remaster.
