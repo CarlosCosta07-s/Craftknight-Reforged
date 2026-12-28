@@ -16,11 +16,15 @@ struct PixelSprite {
     Vec3 foot_position{};
     std::vector<Rgba8> pixels;
 };
+enum class CameraProjection : std::uint8_t { Perspective, Orthographic };
 struct Camera {
     Vec3 position{0.0f,-8.0f,7.0f};
     Vec3 target{0.0f,0.0f,0.0f};
     Vec3 world_up{0.0f,0.0f,1.0f};
-    float vertical_fov_degrees=45.0f,near_plane=0.05f;
+    CameraProjection projection=CameraProjection::Orthographic;
+    float vertical_fov_degrees=45.0f;
+    float orthographic_height=10.0f;
+    float near_plane=0.05f;
 };
 struct DirectionalLight { Vec3 direction{-0.4f,-0.5f,1.0f}; float ambient=0.38f,diffuse=0.72f; };
 struct Scene {
