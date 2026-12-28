@@ -199,16 +199,21 @@ cannot be verified, omit it or leave the scene in Original Mode.
 - Added: `SurfaceMaterial`, albedo/normal texture sampling, tangent-space bump
   evaluation, directional and local point lighting, emissive contribution,
   distance fog, validation, and tests.
-- Added: `SNRTX001` texture packer/reader for provenance-checked original BG
-  albedo, palette-specific BG tiles and regular OBJ RGBA pixels.
+- Added: `SNRTX001 v2` texture packer/reader for provenance-checked original
+  BG albedo, palette-specific BG tiles, regular OBJ RGBA pixels and captured
+  signed OAM screen positions.
 - Added: BG tilemap export from captured VRAM, a manifest binding each cell to
-  its original tile/palette texture, and the `SNTMAP01` companion catalog.
-- Added: a C++ tilemap reader and flat grid-mesh builder. It requires explicit
-  calibrated world origin, one-tile X/Y vectors and front normal. It does not
-  assume screen coordinates are world coordinates or invent terrain height.
-- The isolated implementation passed six CTest suites and 65 Python tests on
-  commit `573ab97`. This does not prove in-game integration or reconstruction
-  of a complete area.
+  its original tile/palette texture, and the `SNTMAP01 v2` companion catalog
+  with BG priority.
+- Added: a C++ tilemap reader and flat grid-mesh builder, plus a scene builder
+  that assembles calibrated BG meshes and captured OAM sprites into one CPU
+  `Scene`. World transforms remain explicit scene inputs.
+- Added: unified depth/composition testing. Camera-space 3D depth wins first;
+  at equal depth the compositor follows GBA BG/OBJ priority, OBJ-over-BG tie,
+  and OAM/BG index ordering.
+- The isolated implementation passed seven CTest suites and 68 Python tests
+  on commit `44900f2`. This does not prove in-game integration or full-area
+  reconstruction.
 - Synthetic blockout colors and debug sprites are test scaffolding only; they
   are not approved remaster art and must never appear in a representative
   remaster screenshot or release.
