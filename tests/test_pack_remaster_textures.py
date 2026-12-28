@@ -141,6 +141,107 @@ class PackRemasterTexturesTests(unittest.TestCase):
         report = validate_manifest(self.manifest_path, self.root)
         self.assertIn("assets: 2 (all original or derived from original)", report)
 
+    def test_packs_palette_specific_bg_tile_as_kind_three(self) -> None:
+        tile_path = self.root / "build/assets/bg0-tile-0004-pal-02.png"
+        Image.new("RGBA", (8, 8), (0, 0, 255, 255)).save(tile_path)
+        tile_id = "bg0_tile_0004_pal_02"
+        self.manifest["assets"].append({
+            "id": tile_id,
+            "kind": "tile_texture",
+            "path": "build/assets/bg0-tile-0004-pal-02.png",
+            "sha256": hashlib.sha256(tile_path.read_bytes()).hexdigest(),
+            "source": {
+                "kind": "gba_bg_capture",
+                "capture_id": "town_capture",
+                "background_index": 0,
+                "tile_numbers": [4],
+                "color_depth": "4bpp",
+                "palette_bank": 2,
+            },
+        })
+        self.manifest["materials"].append({
+            "id": f"{tile_id}_material",
+            "albedo_asset_id": tile_id,
+        })
+        self.manifest["tilemaps"] = [{
+            "id": "bg0_tilemap",
+            "background_index": 0,
+            "width_tiles": 1,
+            "height_tiles": 1,
+            "scroll": [0, 0],
+            "color_depth": "4bpp",
+            "cells": [{
+                "cell_x": 0, "cell_y": 0,
+                "tile_number": 4, "palette_bank": 2,
+                "hflip": True, "vflip": False,
+                "tile_asset_id": tile_id,
+            }],
+        }]
+        self.manifest_path.write_text(json.dumps(self.manifest), encoding="utf-8")
+
+        result = pack_remaster_textures(
+            self.manifest_path, self.output_path, self.root
+        )
+        packed = (self.root / result["path"]).read_bytes()
+        magic, version, count = struct.unpack_from("<8sHH", packed, 0)
+        self.assertEqual((magic, version, count), (b"SNRTX001", 1, 3))
+        self.assertEqual(result["environment_albedo_count"], 1)
+        self.assertEqual(result["sprite_texture_count"], 1)
+        self.assertEqual(result["background_tile_count"], 1)
+
+        offset = 32
+        record_format = "<HBBHHBBBBHI"
+        found = None
+        for _ in range(count):
+            fields = struct.unpack_from(record_format, packed, offset)
+            id_length, kind, source_index, width, height = fields[:5]
+            depth, bank, priority, flags, tile_count, pixel_bytes = fields[5:]
+            offset += struct.calcsize(record_format)
+            asset_id = packed[offset:offset + id_length].decode("ascii")
+            offset += id_length
+            tiles = list(struct.unpack_from(f"<{tile_count}H", packed, offset))
+            offset += tile_count * 2
+            pixels = packed[offset:offset + pixel_bytes]
+            offset += pixel_bytes
+            if asset_id == tile_id:
+                found = (kind, source_index, width, height, depth, bank,
+                         priority, flags, tiles, len(pixels), pixels[:4])
+        self.assertEqual(
+            found,
+            (3, 0, 8, 8, 4, 2, 255, 0, [4], 8 * 8 * 4, bytes((0, 0, 255, 255))),
+        )
+
+    def test_rejects_bg_tile_texture_with_non_eight_by_eight_png(self) -> None:
+        tile_path = self.root / "build/assets/bg0-tile-invalid.png"
+        Image.new("RGBA", (16, 8), (0, 0, 255, 255)).save(tile_path)
+        self.manifest["assets"].append({
+            "id": "bg0_tile_invalid",
+            "kind": "tile_texture",
+            "path": "build/assets/bg0-tile-invalid.png",
+            "sha256": hashlib.sha256(tile_path.read_bytes()).hexdigest(),
+            "source": {
+                "kind": "gba_bg_capture",
+                "capture_id": "town_capture",
+                "background_index": 0,
+                "tile_numbers": [4],
+                "color_depth": "4bpp",
+                "palette_bank": 2,
+            },
+        })
+        self.manifest["tilemaps"] = [{
+            "id": "bg0_tilemap", "background_index": 0,
+            "width_tiles": 1, "height_tiles": 1, "scroll": [0, 0],
+            "color_depth": "4bpp",
+            "cells": [{
+                "cell_x": 0, "cell_y": 0, "tile_number": 4,
+                "palette_bank": 2, "hflip": False, "vflip": False,
+                "tile_asset_id": "bg0_tile_invalid",
+            }],
+        }]
+        self.manifest_path.write_text(json.dumps(self.manifest), encoding="utf-8")
+        with self.assertRaisesRegex(TexturePackError, "exactly 8x8"):
+            pack_remaster_textures(self.manifest_path, self.output_path, self.root)
+
     def test_skips_derived_surface_maps_but_keeps_original_albedo(self) -> None:
         normal = self.root / "build/assets/bg0-normal.png"
         Image.new("RGBA", (16, 16), (128, 128, 255, 255)).save(normal)
