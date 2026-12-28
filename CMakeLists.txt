@@ -52,13 +52,19 @@ add_custom_target(CraftknightAssetToolTests
     VERBATIM)
 
 
+# Full CPU reference renderer and test harness for the experimental remaster.
+# OFF by default. This subproject is never linked into CraftknightReforged.
+option(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER
+    "Build the isolated experimental 2.5D renderer, tests, and blockout demo"
+    OFF)
+
 # Isolated presentation contract for the experimental 2.5D remaster.
 # OFF by default: the stable game target never compiles or links this module.
 option(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_CONTRACT
     "Build the isolated experimental remaster presentation contract and tests"
     OFF)
 
-if(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_CONTRACT)
+if(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_CONTRACT AND NOT CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER)
     add_library(CraftknightRemasterContract STATIC
         src/remaster/remaster_contract.cpp)
     target_include_directories(CraftknightRemasterContract
@@ -86,4 +92,8 @@ if(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_CONTRACT)
         DEPENDS CraftknightRemasterContractTests
         COMMENT "Checking experimental remaster fallback and scene-validation rules"
         VERBATIM)
+endif()
+
+if(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER)
+    add_subdirectory(src/remaster)
 endif()
