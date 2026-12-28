@@ -69,6 +69,12 @@ class CaptureGbaAnimationSequenceTests(unittest.TestCase):
         screenshot_bytes = (self.out_dir / first["screenshot"]).read_bytes()
         self.assertEqual(first["capture_manifest_sha256"], hashlib.sha256(capture_bytes).hexdigest())
         self.assertEqual(first["screenshot_sha256"], hashlib.sha256(screenshot_bytes).hexdigest())
+        raw_vram = next(region for region in first["raw_regions"] if region["name"] == "vram")
+        self.assertEqual(
+            raw_vram["sha256"],
+            hashlib.sha256((self.out_dir / raw_vram["file"]).read_bytes()).hexdigest(),
+        )
+        self.assertEqual(raw_vram["bytes"], 4)
         sequence_path = self.out_dir / "walk-cycle.sequence.json"
         self.assertTrue(sequence_path.is_file())
         self.assertEqual(json.loads(sequence_path.read_text())["frame_count_requested"], 3)
