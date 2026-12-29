@@ -5,7 +5,7 @@
 // the combatant at *(0x03006808)+0x55C. A function hook cannot change r1, so it
 // pre-adjusts HP by the difference and lets the original routine run.
 #include "port_features.h"
-#include "mod_function_hooks.h"
+#include "title_function_hooks.h"
 #include "runtime_arm.h"
 
 #include <cstring>
