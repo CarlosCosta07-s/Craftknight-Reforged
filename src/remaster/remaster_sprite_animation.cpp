@@ -430,4 +430,60 @@ bool update_remaster_sprite_animation_actor(
     return true;
 }
 
+bool apply_remaster_sprite_animation_actor_pose(
+    Scene* scene,
+    const RemasterSpriteAnimationActorPose& pose,
+    std::string* error) {
+    if(scene==nullptr) {
+        set_error(error,"animated actor scene pointer is null");
+        return false;
+    }
+    if(pose.actor_id==0||pose.sprites.empty()||pose.sprites.size()>128) {
+        set_error(error,"animated actor pose identity or sprite count is invalid");
+        return false;
+    }
+
+    std::set<std::uint32_t> seen_pose_ids;
+    for(const PixelSprite& sprite:pose.sprites) {
+        const std::uint64_t pixels=
+            static_cast<std::uint64_t>(sprite.texture.width)*sprite.texture.height;
+        if(sprite.id==0||!seen_pose_ids.insert(sprite.id).second||
+           sprite.texture.width==0||sprite.texture.height==0||
+           pixels!=sprite.texture.texels.size()||pixels>4096||
+           !finite(sprite.foot_position)||
+           !std::isfinite(sprite.world_width)||!std::isfinite(sprite.world_height)||
+           sprite.world_width<=0.001f||sprite.world_width>128.0f||
+           sprite.world_height<=0.001f||sprite.world_height>128.0f||
+           sprite.priority>3||(sprite.oam_index!=255&&sprite.oam_index>=128)) {
+            set_error(error,"animated actor pose contains an invalid or duplicate pixel sprite");
+            return false;
+        }
+    }
+
+    std::set<std::uint32_t> existing_ids;
+    for(const PixelSprite& sprite:scene->sprites) {
+        if(!existing_ids.insert(sprite.id).second) {
+            set_error(error,"CPU scene contains duplicate sprite IDs");
+            return false;
+        }
+    }
+
+    std::vector<PixelSprite> updated=scene->sprites;
+    for(const PixelSprite& pose_sprite:pose.sprites) {
+        const auto found=std::find_if(
+            updated.begin(),updated.end(),
+            [&](const PixelSprite& current) {
+                return current.id==pose_sprite.id;
+            });
+        if(found==updated.end()) {
+            updated.push_back(pose_sprite);
+        } else {
+            *found=pose_sprite;
+        }
+    }
+    scene->sprites=std::move(updated);
+    if(error)error->clear();
+    return true;
+}
+
 }  // namespace craftknight::remaster
