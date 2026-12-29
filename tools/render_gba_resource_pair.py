@@ -264,6 +264,16 @@ def render_pair(
     matches = json.loads(matches_path.read_text(encoding="utf-8"))
     if index.get("format_version") != 2 or matches.get("format_version") != 2:
         raise ResourcePairError("scanner index and capture matcher report must both be format version 2")
+    source_identity = index.get("source_rom")
+    capture_identity = matches.get("rom_identity")
+    if not isinstance(source_identity, dict) or not isinstance(capture_identity, dict):
+        raise ResourcePairError("scanner index or capture report is missing ROM identity")
+    if (
+        source_identity.get("sha1") != capture_identity.get("sha1")
+        or str(source_identity.get("crc32", "")).upper()
+        != str(capture_identity.get("crc32", "")).upper()
+    ):
+        raise ResourcePairError("scanner index and capture report refer to different ROM images")
 
     candidates = [
         item for item in matches.get("same_bg_resource_candidates", [])
