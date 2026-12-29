@@ -99,7 +99,7 @@ class RemasterAreaValidationTests(unittest.TestCase):
             validate_area_config(profile)
 
     def test_camera_pitch_changes_both_projection_factors(self):
-        from tools.build_field_scene import camera_pitch_basis
+        from tools.remaster_camera import camera_pitch_basis
 
         stretch_40, rise_40 = camera_pitch_basis(40.0)
         stretch_60, rise_60 = camera_pitch_basis(60.0)
@@ -107,7 +107,7 @@ class RemasterAreaValidationTests(unittest.TestCase):
         self.assertNotAlmostEqual(rise_40, rise_60)
 
     def test_camera_pitch_rejects_singular_or_non_finite_values(self):
-        from tools.build_field_scene import camera_pitch_basis
+        from tools.remaster_camera import camera_pitch_basis
 
         for pitch in (0.0, 90.0, float("nan"), float("inf")):
             with self.subTest(pitch=pitch):
