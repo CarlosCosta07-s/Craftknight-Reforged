@@ -83,7 +83,7 @@ class CaptureHelpersTests(unittest.TestCase):
                 address = int(fields["addr"], 16)
                 count = fields["len"]
                 value = (address >> 24) & 0xFF
-                return {"ok": True, "data": bytes([value]) * count}
+                return {"ok": True, "data": (bytes([value]) * count).hex()}
 
             def close(self):
                 self.closed = True
