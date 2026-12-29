@@ -15,10 +15,8 @@
 #include "ui_kit.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <iomanip>
-#include <limits>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -451,17 +449,32 @@ void edit_option(const FeatureInfo& feature, int option_index, int direction) {
             g_status = "This numeric option has an invalid range.";
             return;
         }
-        const long double minimum = static_cast<long double>(option.min_value);
-        const long double maximum = static_cast<long double>(option.max_value);
-        const long double step = static_cast<long double>(option.step);
-        const long double aligned_maximum =
-            minimum + std::floor((maximum - minimum) / step) * step;
-        const long double candidate =
-            static_cast<long double>(current) +
-            step * static_cast<long double>(direction >= 0 ? 1 : -1);
-        const long double bounded = std::clamp(
-            candidate, minimum, aligned_maximum);
-        const std::int64_t next = static_cast<std::int64_t>(bounded);
+        if (current < option.min_value || current > option.max_value) {
+            g_status = "The current numeric value is outside its declared range.";
+            return;
+        }
+        const std::uint64_t span =
+            static_cast<std::uint64_t>(option.max_value) -
+            static_cast<std::uint64_t>(option.min_value);
+        const std::uint64_t step = static_cast<std::uint64_t>(option.step);
+        const std::int64_t aligned_maximum =
+            option.max_value - static_cast<std::int64_t>(span % step);
+        if (current > aligned_maximum) {
+            g_status = "The current numeric value does not match its declared step.";
+            return;
+        }
+        std::int64_t next = current;
+        if (direction >= 0) {
+            const std::uint64_t remaining =
+                static_cast<std::uint64_t>(aligned_maximum) -
+                static_cast<std::uint64_t>(current);
+            next = step > remaining ? aligned_maximum : current + option.step;
+        } else {
+            const std::uint64_t remaining =
+                static_cast<std::uint64_t>(current) -
+                static_cast<std::uint64_t>(option.min_value);
+            next = step > remaining ? option.min_value : current - option.step;
+        }
         if (next == current) {
             g_status = "The option is already at its limit.";
             return;
