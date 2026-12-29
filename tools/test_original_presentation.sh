@@ -120,4 +120,12 @@ fi
     -o "$BUILD_DIR/widescreen_validation_test"
 "$BUILD_DIR/widescreen_validation_test"
 
+"$CXX" -std=c++20 -Wall -Wextra -Wpedantic \
+    -I"$ENGINE_DIR/src/runtime" \
+    -I"$ENGINE_DIR/src/armv4t" \
+    "$ROOT_DIR/tests/native_title_hook_registry_test.cpp" \
+    "$ENGINE_DIR/src/runtime/mod_function_hooks.cpp" \
+    -o "$BUILD_DIR/native_title_hook_registry_test"
+"$BUILD_DIR/native_title_hook_registry_test"
+
 echo "Original Mode presentation and community package checks: PASS"
