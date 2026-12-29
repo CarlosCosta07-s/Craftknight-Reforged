@@ -50,10 +50,35 @@ sample. If a later TCP read fails, the index is written with status
 The interval is a delay after each complete snapshot, not a fixed sampling
 frequency and not synchronization to the GBA's refresh cycle. The full
 memory read takes time, so do not infer exact animation frame durations from
-the interval value. Render each frame manifest separately and compare OAM
-index, tile number, palette, dimensions and screen position before associating
-the resulting textures as animation frames. All outputs stay in ignored
-`build/`; the helper refuses to overwrite existing sequence files.
+the interval value. All outputs stay in ignored `build/`; the helper refuses
+to overwrite existing sequence files.
+
+Render every completed sample and build conservative OAM-slot tracks:
+
+```sh
+for capture in build/ui-captures/remaster-town-player-walk-*.json; do
+  python tools/render_gba_ui_capture.py "$capture" --export-obj-catalog --export-bg-tiles
+done
+python tools/analyze_gba_animation_sequence.py \
+  build/ui-captures/remaster-town-player-walk.sequence.json
+```
+
+The analyzer verifies the sequence index, every capture manifest, screenshots,
+raw memory dumps, render manifests and exported RGBA textures using their
+recorded hashes and dimensions. Its output
+`remaster-town-player-walk.animation-tracks.json` stores per-frame OAM index,
+tile number, color depth, palette bank, dimensions, position, priority and
+flips, together with texture paths and hashes when the OBJ is supported.
+
+A track means only that the same OAM hardware slot was present in consecutive
+snapshots. Tile/palette/position changes are retained as frame data rather
+than used to guess identity. A missing slot breaks the track into a new
+segment. This does not identify a semantic character: a character assembled
+from multiple OAM entries remains multiple tracks, and no merge is attempted
+by visual similarity or proximity. Affine OBJ are absent from the upstream
+renderer; semitransparent OBJ metadata is retained, but its texture is not
+exported. The report does not infer exact animation timing or interpolate
+missing frames.
 
 ## Sprite texture bridge
 
@@ -71,9 +96,9 @@ coordinates. The mapping is a per-scene/per-camera calibration.
 The initial catalog exports only normal regular OBJ. Semi-transparent OBJ
 require correct GBA blend settings; affine OBJ require their matrix transform.
 Both remain excluded instead of being approximated incorrectly. A single
-capture is one animation instant. Use the ordered animation capture helper
-above to collect successive snapshots, then associate decoded textures only
-when their OAM/tile/palette identities match.
+capture is one animation instant. Use the ordered capture and OAM-track
+analysis steps above to collect and index successive snapshots; do not infer
+semantic character identity from an OAM slot alone.
 
 ## BG tilemap bridge and flat ground mesh
 
