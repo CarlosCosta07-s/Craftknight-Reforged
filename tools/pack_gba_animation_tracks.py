@@ -261,7 +261,10 @@ def _pack_track(
         flags = (1 if observation["hflip"] else 0) | (2 if observation["vflip"] else 0)
         if observation.get("catalog_supported") is not True or observation.get("object_mode") != 0:
             raise AnimationPackError("only regular opaque OBJ frames can be packed")
-        if source_sprite.get("texture_file") != observation.get("texture", {}).get("file"):
+        texture_metadata = observation.get("texture")
+        if not isinstance(texture_metadata, dict):
+            raise AnimationPackError(f"{frame_label} OAM {oam_index} texture metadata is missing")
+        if source_sprite.get("texture_file") != texture_metadata.get("file"):
             raise AnimationPackError(f"{frame_label} OAM {oam_index} texture path disagrees with the render manifest")
         payload = _texture_payload(sequence_dir, observation, width, height, frame_label)
         out.extend(FRAME_HEADER.pack(
