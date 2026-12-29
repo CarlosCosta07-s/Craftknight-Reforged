@@ -17,8 +17,10 @@ from pathlib import Path
 
 try:  # supports both direct script execution and "tools.build_field_scene" imports
     from .remaster_area_validation import load_area_config
+    from .remaster_camera import camera_pitch_basis
 except ImportError:  # pragma: no cover - direct "python tools/..." entry point
     from remaster_area_validation import load_area_config
+    from remaster_camera import camera_pitch_basis
 
 import numpy as np
 from PIL import Image
@@ -26,14 +28,6 @@ from PIL import Image
 DEFAULT_PITCH_DEGREES = 40.0      # original view, measured from straight down
 SKY = (31, 123, 255)
 CARD_BIAS = 13.0                  # clears the highest raised ground
-
-
-def camera_pitch_basis(pitch_degrees: float) -> tuple[float, float]:
-    """Return projection stretch/rise factors for the selected camera pitch."""
-    if not math.isfinite(pitch_degrees) or not 1.0 <= pitch_degrees <= 89.0:
-        raise ValueError("camera pitch must be finite and between 1 and 89 degrees")
-    pitch = math.radians(pitch_degrees)
-    return 1.0 / math.cos(pitch), 1.0 / math.sin(pitch)
 
 
 def save(image: Image.Image, path: Path) -> None:
