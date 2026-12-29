@@ -67,9 +67,9 @@ label = "Very hard (take 200%, deal 60%)"
 [[feature]]
 id = "widescreen"
 name = "Widescreen 16:9"
-description = "Shows more of the map in field scenes. Battles and menus keep black side bars."
+description = "Uses the wider 16:9 field view by default when the scene has verified map margins."
 group = "Graphics"
-default_enabled = false
+default_enabled = true
 
 [[plugin]]
 feature = "widescreen"
@@ -92,6 +92,7 @@ name = "PC Command Menu"
 description = "Replaces the field COMMAND menu with a PC layout built from the game's own art."
 group = "Menus"
 default_enabled = true
+mandatory = true
 
 [[feature]]
 id = "settings-menu"
@@ -99,6 +100,7 @@ name = "PC Options Screen"
 description = "Replaces the Options screen with game, video, controls and difficulty settings."
 group = "Menus"
 default_enabled = true
+mandatory = true
 
 [[plugin]]
 feature = "settings-menu"
