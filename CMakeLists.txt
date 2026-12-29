@@ -17,6 +17,43 @@ gbarecomp_add_game(CraftknightReforged
     SOURCES src/main.cpp src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp src/command_menu.cpp
             src/settings_menu.cpp src/ui/ui_kit.cpp)
 
+# The shared launcher remains the source of truth for ROM, controller, settings,
+# Mods, and Play behavior. Compile a generated copy of its ImGui translation
+# unit with a Craftknight-only dashboard composition; never modify the git
+# submodule checkout in place.
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+set(CRAFTKNIGHT_UPSTREAM_LAUNCHER_UI
+    "${RECOMP_UI_ROOT}/src/common/backends/imgui/launcher_imgui.cpp")
+if(NOT TARGET CraftknightReforged_launcher OR
+   NOT EXISTS "${CRAFTKNIGHT_UPSTREAM_LAUNCHER_UI}")
+    message(FATAL_ERROR
+        "Craftknight's launcher customization requires the pinned recomp-ui ImGui backend")
+endif()
+
+set(CRAFTKNIGHT_GENERATED_LAUNCHER_UI
+    "${CMAKE_CURRENT_BINARY_DIR}/craftknight-launcher/launcher_imgui.cpp")
+set_source_files_properties("${CRAFTKNIGHT_UPSTREAM_LAUNCHER_UI}"
+    PROPERTIES HEADER_FILE_ONLY TRUE)
+add_custom_command(
+    OUTPUT "${CRAFTKNIGHT_GENERATED_LAUNCHER_UI}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory
+            "${CMAKE_CURRENT_BINARY_DIR}/craftknight-launcher"
+    COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/patch_launcher_ui.py"
+            --source "${CRAFTKNIGHT_UPSTREAM_LAUNCHER_UI}"
+            --output "${CRAFTKNIGHT_GENERATED_LAUNCHER_UI}"
+    DEPENDS "${CRAFTKNIGHT_UPSTREAM_LAUNCHER_UI}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/patch_launcher_ui.py"
+    COMMENT "Generating Craftknight's console-style game page layout"
+    VERBATIM)
+target_sources(CraftknightReforged_launcher PRIVATE
+    "${CRAFTKNIGHT_GENERATED_LAUNCHER_UI}")
+target_include_directories(CraftknightReforged_launcher PRIVATE
+    "${RECOMP_UI_ROOT}/src/common/backends/imgui")
+target_compile_definitions(CraftknightReforged_launcher PRIVATE
+    CRAFTKNIGHT_GAME_HUB_LAYOUT=1)
+
+
 # Per-game launcher skin. recomp-ui reads the theme from assets/theme_game.ini.
 # Optional art stays local to the build; no copyrighted game images are bundled.
 set(CRAFTKNIGHT_LAUNCHER_THEME
@@ -24,6 +61,15 @@ set(CRAFTKNIGHT_LAUNCHER_THEME
     CACHE FILEPATH "Per-game launcher color overrides")
 set(CRAFTKNIGHT_LAUNCHER_BOXART "" CACHE FILEPATH
     "Optional local 24-bit/32-bit TGA for the launcher game card")
+# Drop the supplied cover here to have CMake pick it up automatically. The
+# artwork itself is deliberately not bundled in the public repository.
+if("${CRAFTKNIGHT_LAUNCHER_BOXART}" STREQUAL "")
+    set(_craftknight_default_boxart
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/launcher/SummonNight2_BoxArt.tga")
+    if(EXISTS "${_craftknight_default_boxart}")
+        set(CRAFTKNIGHT_LAUNCHER_BOXART "${_craftknight_default_boxart}")
+    endif()
+endif()
 set(CRAFTKNIGHT_LAUNCHER_BRAND "" CACHE FILEPATH
     "Optional local 32-bit TGA for the launcher game mark")
 
