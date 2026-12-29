@@ -320,13 +320,7 @@ identidade da ROM e procura valores de 8, 16 e 32 bits constantes dentro de
 cada grupo e diferentes entre grupos:
 
 ```bash
-python tools/analyze_gba_gameplay_state_candidates.py \\
-  --sample idle=build/ui-captures/idle-0000.json \\
-  --sample idle=build/ui-captures/idle-0001.json \\
-  --sample walk=build/ui-captures/walk-0000.json \\
-  --sample walk=build/ui-captures/walk-0001.json \\
-  --sample attack=build/ui-captures/attack-0000.json \\
-  --sample attack=build/ui-captures/attack-0001.json
+python tools/analyze_gba_gameplay_state_candidates.py --sample idle=build/ui-captures/idle-0000.json --sample idle=build/ui-captures/idle-0001.json --sample walk=build/ui-captures/walk-0000.json --sample walk=build/ui-captures/walk-0001.json --sample attack=build/ui-captures/attack-0000.json --sample attack=build/ui-captures/attack-0001.json
 ```
 
 O relatório `build/gameplay-state-candidates.json` inclui região, endereço,
