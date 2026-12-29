@@ -295,13 +295,19 @@ savestate para invalidar cursores do sampler. O script `build.sh` aplica o
 patch automaticamente à revisão fixada do submódulo, e o CI verifica que ele
 continua aplicável.
 
-A ponte de animação ainda não está ligada a um detector de movimento/ação:
-não temos um perfil validado de endereços e condições para identificar os
-estados reais de Swordcraft Story 2. O callback oferece agora o ponto seguro
-para um sampler específico do jogo, mas não inventa esses estados. Até que
-cada condição seja verificada por capturas e comportamento observável, a
-seleção automática de `idle`, `walk` ou `attack` continua desativada. O
-remaster permanece isolado da simulação original e dos saves.
+O módulo `remaster_gameplay_memory_state.*` é o avaliador genérico
+desse sampler: permite declarar regras ordenadas, cada uma com condições AND
+sobre campos de 8, 16 ou 32 bits em EWRAM, IWRAM ou IO. Máscaras e offsets são
+validados, leituras fora dos spans fornecidos são recusadas e um estado de
+fallback é usado quando nenhuma regra corresponde. Nenhum endereço ou valor
+de Swordcraft Story 2 vem preenchido como suposição.
+
+A ponte de animação ainda não está ligada a um detector de movimento/ação
+específico: faltam regras validadas para identificar os estados reais de
+Swordcraft Story 2. O callback oferece o ponto seguro e o avaliador oferece o
+mecanismo, mas a seleção automática de `idle`, `walk` ou `attack` continua
+desativada até cada condição ser verificada por capturas e comportamento
+observável. O remaster permanece isolado da simulação original e dos saves.
 
 
 O importador C++ em `src/remaster/gba_sprite_catalog.*` lê o catálogo OBJ e
@@ -506,6 +512,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `src/remaster/remaster_tilemap.*` | Valida tilemaps capturadas e constrói mesh plano com mapeamento calibrado |
 | `src/remaster/remaster_sprite_animation.*` | Lê e reproduz trilhas OAM `SNANIM01` com duração explícita por frame |
 | `src/remaster/remaster_gameplay_animation_bridge.*` | Liga estados de gameplay verificados a clipes capturados, com fallback e relógio transacional |
+| `src/remaster/remaster_gameplay_memory_state.*` | Avalia regras explícitas e somente leitura em EWRAM/IWRAM/IO, sem adivinhar endereços do jogo |
 | `docs/MENU_ASSET_MAP.csv` | Inventário dos menus e campos para mapear cada asset |
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
 | `tests/` | Testes do scanner, captura TCP e renderização de BG/OBJ |
