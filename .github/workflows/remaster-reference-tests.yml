@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "src/remaster/**"
+      - "patches/**"
+      - "build.sh"
+      - ".gitmodules"
       - "tests/**"
       - "tools/**"
       - "requirements-asset-audit.txt"
@@ -46,3 +49,17 @@ jobs:
         run: cmake --build build/remaster-ci --parallel 2
       - name: Run C++ reference tests
         run: ctest --test-dir build/remaster-ci --output-on-failure
+
+  engine-presentation-hook:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout the pinned engine submodule
+        run: git submodule update --init gbarecomp
+      - name: Verify the engine revision expected by the patch
+        run: test "$(git -C gbarecomp rev-parse HEAD)" = "d637d9897f52bfefa9525e0d200229de6e3ee63f"
+      - name: Check and apply the title presentation observer patch
+        run: |
+          git -C gbarecomp apply --check patches/0004-title-presentation-frame-observer.patch
+          git -C gbarecomp apply patches/0004-title-presentation-frame-observer.patch
+          git -C gbarecomp apply --reverse --check patches/0004-title-presentation-frame-observer.patch
