@@ -53,35 +53,64 @@ diff --git a/src/runtime/runtime.cpp b/src/runtime/runtime.cpp
 +            }
 +        }
          // The game's per-scene presentation request (battles and other
-diff --git a/src/runtime/mod_function_hooks.h b/src/runtime/mod_function_hooks.h
---- a/src/runtime/mod_function_hooks.h
-+++ b/src/runtime/mod_function_hooks.h
-@@ -27,11 +27,15 @@
- typedef int (*GBAModFunctionEntryCallback)(uint32_t addr, int thumb,
-                                            ArmCpuState* cpu);
-+typedef GBAModFunctionEntryCallback GBATitleFunctionEntryCallback;
- 
- int gba_mod_register_function_entry_plugin(const char* id, uint32_t addr,
-                                            int thumb,
-                                            GBAModFunctionEntryCallback cb);
- int gba_mod_set_function_hook_enabled(const char* id, int enabled);
- void gba_mod_disable_all_function_hooks(void);
- int gba_mod_function_hook_enabled(const char* id);
+diff --git a/tools/gba_recompile/config.cpp b/tools/gba_recompile/config.cpp
+--- a/tools/gba_recompile/config.cpp
++++ b/tools/gba_recompile/config.cpp
+@@ -508,12 +508,16 @@
+     if (auto imm = tbl.at_path("alu_immediate_override").as_array()) {
+         if (!parse_alu_immediate_overrides(
+                 *imm, out.alu_immediate_overrides)) return false;
+     }
+     if (auto hooks = tbl.at_path("mod_function_hook").as_array()) {
+         if (!parse_mod_function_hooks(*hooks, out.mod_function_hooks))
+             return false;
+     }
++    if (auto hooks = tbl.at_path("title_function_hook").as_array()) {
++        if (!parse_mod_function_hooks(*hooks, out.mod_function_hooks))
++            return false;
++    }
+     if (auto dr = tbl.at_path("data_range").as_array()) {
+         if (!parse_data_ranges(*dr, out.data_ranges)) return false;
+     }
+diff --git a/src/runtime/title_function_hooks.h b/src/runtime/title_function_hooks.h
+new file mode 100644
+--- /dev/null
++++ b/src/runtime/title_function_hooks.h
+@@ -0,0 +1,19 @@
++#pragma once
++
++#include <stdint.h>
++
++#include "runtime_arm_types.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++typedef int (*GBATitleFunctionEntryCallback)(uint32_t addr, int thumb,
++                                             ArmCpuState* cpu);
 +int gba_title_register_function_hook(const char* id, uint32_t addr, int thumb,
 +                                     GBATitleFunctionEntryCallback cb);
 +int gba_title_set_function_hook_enabled(const char* id, int enabled);
- 
- // Called only by generated/interpretive entry paths. Non-zero means the
++int gba_title_function_entry(uint32_t addr, int thumb, ArmCpuState* cpu);
++
++#ifdef __cplusplus
++}
++#endif
 diff --git a/src/runtime/mod_function_hooks.cpp b/src/runtime/mod_function_hooks.cpp
 --- a/src/runtime/mod_function_hooks.cpp
 +++ b/src/runtime/mod_function_hooks.cpp
-@@ -98,3 +98,13 @@
+@@ -1,3 +1,4 @@
+ // mod_function_hooks.cpp -- always-on registry for trusted entry hooks.
+ 
+ #include "mod_function_hooks.h"
++#include "title_function_hooks.h"
+@@ -98,3 +99,17 @@
  extern "C" uint64_t gba_mod_function_hook_hits(void) {
      return g_hits.load(std::memory_order_relaxed);
  }
 +
-+// Built-in title features use this stable API; the registry is statically
-+// linked and remains available when the optional package catalog is disabled.
++// Built-in title systems use the always-linked registry through this native API.
 +extern "C" int gba_title_register_function_hook(
 +    const char* id, uint32_t addr, int thumb, GBATitleFunctionEntryCallback cb) {
 +    return gba_mod_register_function_entry_plugin(id, addr, thumb, cb);
@@ -89,13 +118,52 @@ diff --git a/src/runtime/mod_function_hooks.cpp b/src/runtime/mod_function_hooks
 +extern "C" int gba_title_set_function_hook_enabled(const char* id, int enabled) {
 +    return gba_mod_set_function_hook_enabled(id, enabled);
 +}
++extern "C" int gba_title_function_entry(uint32_t addr, int thumb, ArmCpuState* cpu) {
++    return gba_mod_function_entry(addr, thumb, cpu);
++}
+diff --git a/src/armv4t/runtime_arm.h b/src/armv4t/runtime_arm.h
+--- a/src/armv4t/runtime_arm.h
++++ b/src/armv4t/runtime_arm.h
+@@ -439,5 +439,5 @@
+-// Trusted mod replacement hook. Unlike g_runtime_fn_entry_hook (which is
++// Reviewed native title hook. Unlike g_runtime_fn_entry_hook (which is
+ // observability-only), a non-zero result means the callback authored g_cpu's
+ // post-call state and the generated body must return immediately. Only reviewed
+ // [[mod_function_hook]] entries emit this call.
+-int gba_mod_function_entry(uint32_t entry_pc, int thumb, ArmCpuState* cpu);
++int gba_title_function_entry(uint32_t entry_pc, int thumb, ArmCpuState* cpu);
+ 
+diff --git a/src/recompile/emit_function.cpp b/src/recompile/emit_function.cpp
+--- a/src/recompile/emit_function.cpp
++++ b/src/recompile/emit_function.cpp
+@@ -680,11 +680,11 @@
+     // IRQ/SWI resume is not a fresh guest call. A handled callback owns the
+     // complete guest call and leaves g_cpu in its return-to-caller state.
+     const uint64_t mod_hook_key =
+         (static_cast<uint64_t>(fn.addr) << 1u) |
+         (fn.mode == CpuMode::Thumb ? 1u : 0u);
+     if (!runtime_ram_placement && mod_function_hook_keys &&
+         mod_function_hook_keys->count(mod_hook_key) != 0) {
+         appendf(out,
+-            "    if (gba_mod_function_entry(0x%08Xu, %du, &g_cpu)) return;\n",
++            "    if (gba_title_function_entry(0x%08Xu, %du, &g_cpu)) return;\n",
+             fn.addr, fn.mode == CpuMode::Thumb ? 1 : 0);
+     }
+ 
 diff --git a/cmake/GbaGame.cmake b/cmake/GbaGame.cmake
 --- a/cmake/GbaGame.cmake
 +++ b/cmake/GbaGame.cmake
-@@ -15,1 +15,1 @@
+@@ -12,6 +12,6 @@
+ set(GBARECOMP_BIOS "" CACHE FILEPATH "Optional original BIOS; required for LLE/online")
+ set(GBARECOMP_RECOMPILER "" CACHE FILEPATH "Runnable host gba_recompile; bootstrapped if empty")
+ set(GBARECOMP_BUILD_JOBS 2 CACHE STRING "Maximum compile parallelism")
+ set(GBARECOMP_HOST_BUILD_DIR "${CMAKE_BINARY_DIR}/host-tools" CACHE PATH "Reusable native tool build")
 -set(GBARECOMP_ENABLE_MODS ON CACHE BOOL "Shared game launcher includes Mods" FORCE)
 +set(GBARECOMP_ENABLE_MODS OFF CACHE BOOL "Built-in PC port does not require the Mods catalog" FORCE)
-@@ -151,4 +151,6 @@
+ include("${RECOMP_UI_ROOT}/recomp_ui.cmake")
+@@ -149,7 +149,9 @@
+     gbarecomp_target_runtime(${target})
+     gbarecomp_stage_mingw_runtime(${target})
      add_library(${target}_launcher STATIC "${GBARECOMP_ROOT}/src/runtime/game_launcher_boot.cpp")
      target_include_directories(${target}_launcher PRIVATE "${GBARECOMP_ROOT}/src/runtime" "${GBARECOMP_ROOT}/src/gba")
 -    target_compile_definitions(${target}_launcher PRIVATE GBARECOMP_ENABLE_MODS=1)
