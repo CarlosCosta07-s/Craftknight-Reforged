@@ -17,6 +17,7 @@ done
 # Fetch only the engine and the exact presentation core used by its pinned commit.
 git -C "$ROOT_DIR" submodule update --init gbarecomp
 git -C "$ENGINE_DIR" submodule update --init external/shared-cores/recomp-presentation-core
+git -C "$ENGINE_DIR" submodule update --init external/arm-recomp-core
 
 # Apply the same local engine patches used by build.sh, without changing the
 # pinned submodule commit. Re-running this script is safe.
