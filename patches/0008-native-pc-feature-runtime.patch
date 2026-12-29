@@ -145,14 +145,3 @@ diff --git a/src/recompile/emit_function.cpp b/src/recompile/emit_function.cpp
              fn.addr, fn.mode == CpuMode::Thumb ? 1 : 0);
      }
  
-diff --git a/cmake/GbaGame.cmake b/cmake/GbaGame.cmake
---- a/cmake/GbaGame.cmake
-+++ b/cmake/GbaGame.cmake
-@@ -15,1 +15,1 @@
--set(GBARECOMP_ENABLE_MODS ON CACHE BOOL "Shared game launcher includes Mods" FORCE)
-+set(GBARECOMP_ENABLE_MODS OFF CACHE BOOL "Built-in PC port does not require the Mods catalog" FORCE)
-@@ -153,1 +153,3 @@
--    target_compile_definitions(${target}_launcher PRIVATE GBARECOMP_ENABLE_MODS=1)
-+    if(GBARECOMP_ENABLE_MODS)
-+        target_compile_definitions(${target}_launcher PRIVATE GBARECOMP_ENABLE_MODS=1)
-+    endif()
