@@ -136,6 +136,47 @@ class GbaResourcePairRenderTests(unittest.TestCase):
                 screen_raw, screen, graphics_raw, graphics, match, candidate
             )
 
+    def test_render_pair_rejects_capture_report_from_another_rom(self):
+        screen_raw, screen = make_screen_resource()
+        graphics_raw, graphics, graphics_match = make_graphics_resource()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            blocks = root / "blocks"
+            blocks.mkdir()
+            (blocks / f"rom_000100_{len(screen_raw):06X}.bin").write_bytes(screen_raw)
+            (blocks / f"rom_000200_{len(graphics_raw):06X}.bin").write_bytes(graphics_raw)
+            index = {
+                "format_version": 2,
+                "source_rom": {"sha1": "a" * 40, "crc32": "1EAC1F48"},
+                "blocks": [
+                    {"rom_offset": "0x000100", "expanded_size": len(screen_raw),
+                     "resource": screen},
+                    {"rom_offset": "0x000200", "expanded_size": len(graphics_raw),
+                     "resource": graphics},
+                ],
+            }
+            matches = {
+                "format_version": 2,
+                "rom_identity": {"sha1": "b" * 40, "crc32": "1EAC1F48"},
+                "same_bg_resource_candidates": [{
+                    "screen_rom_offset": "0x000100",
+                    "graphics_rom_offset": "0x000200",
+                    "bg": 0,
+                    "graphics_tile_range": [0, 0],
+                    "tile_index_range_coverage": 1.0,
+                }],
+                "matched_character_graphics": [graphics_match],
+            }
+            index_path = root / "index.json"
+            matches_path = root / "matches.json"
+            index_path.write_text(json.dumps(index), encoding="utf-8")
+            matches_path.write_text(json.dumps(matches), encoding="utf-8")
+            with self.assertRaisesRegex(ResourcePairError, "different ROM"):
+                render_pair(
+                    index_path, blocks, matches_path, "0x000100", "0x000200",
+                    root / "preview.png", bg=0,
+                )
+
     def test_render_pair_requires_capture_report_candidate(self):
         screen_raw, screen = make_screen_resource()
         graphics_raw, graphics, graphics_match = make_graphics_resource()
@@ -147,6 +188,7 @@ class GbaResourcePairRenderTests(unittest.TestCase):
             (blocks / f"rom_000200_{len(graphics_raw):06X}.bin").write_bytes(graphics_raw)
             index = {
                 "format_version": 2,
+                "source_rom": {"sha1": "a" * 40, "crc32": "1EAC1F48"},
                 "blocks": [
                     {"rom_offset": "0x000100", "expanded_size": len(screen_raw),
                      "resource": screen},
@@ -156,6 +198,7 @@ class GbaResourcePairRenderTests(unittest.TestCase):
             }
             matches = {
                 "format_version": 2,
+                "rom_identity": {"sha1": "a" * 40, "crc32": "1EAC1F48"},
                 "capture_label": "title",
                 "same_bg_resource_candidates": [{
                     "screen_rom_offset": "0x000100",
