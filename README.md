@@ -260,16 +260,26 @@ identificados pelo projeto (`idle`, `walk` ou `attack`). Cada clipe
 aponta para seu próprio catálogo `SNANIM01`, mantém a mesma lista de IDs
 estáveis das partes e declara se repete em loop. A seleção de outro clipe
 reinicia sua posição; selecionar o clipe ativo com `restart=false` preserva
-o tempo atual. `advance_remaster_sprite_animation_actor_player` recebe o delta
-de tempo do chamador e mantém um one-shot no último quadro. Não há cross-fade:
-a troca é direta entre amostras capturadas.
+o tempo atual. Não há cross-fade: a troca é direta entre amostras capturadas.
+
+Antes do loop de apresentação, chame
+`prepare_remaster_sprite_animation_actor_clip_library` uma única vez e
+mantenha o `RemasterSpriteAnimationActorClipLibrary` resultante. A preparação
+valida os clipes e calcula suas durações; os overloads que recebem essa
+biblioteca evitam revalidar toda a lista a cada quadro. Use essa API preparada
+para selecionar clipes, avançar o ator e atualizar a cena CPU. As sobrecargas
+que recebem diretamente um vetor permanecem disponíveis para ferramentas e
+testes, mas são menos eficientes porque preparam os dados novamente.
 
 A função `update_remaster_sprite_animation_actor_scene` reúne avanço e aplicação
 na cena CPU. Ela só confirma o novo relógio quando a pose também foi aplicada
-com sucesso. Isso cria uma fronteira simples para o futuro loop do jogo, mas
-ainda não liga o controlador à janela, à lógica de movimento ou aos eventos
-reais de personagem; as bibliotecas de clipes e associações continuam sendo
-fornecidas explicitamente pelo chamador.
+com sucesso.
+
+O executável principal delega a simulação ao submódulo `gbarecomp`; o código
+local ainda não fornece um evento confiável de movimento ou ação do personagem.
+Por isso, o adaptador de estado do gameplay não está conectado à janela ou ao
+loop principal. Os clipes e suas associações continuam sendo fornecidos
+explicitamente, e o remaster permanece isolado da simulação e dos saves.
 
 O importador C++ em `src/remaster/gba_sprite_catalog.*` lê o catálogo OBJ e
 converte a âncora inferior central em posição 3D somente com uma transformação
