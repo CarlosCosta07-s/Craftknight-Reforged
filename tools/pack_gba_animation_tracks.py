@@ -139,7 +139,47 @@ def verify_source_report(
         verify_hash(capture_path, source.get("capture_manifest_sha256"), f"frame {index} capture manifest")
         if analysed.get("capture_manifest_sha256") != source.get("capture_manifest_sha256"):
             raise AnimationPackError(f"frame {index} analysis does not reference the same capture manifest")
-        render_dir = sequence_path.parent / f"{source['label']}-rendered"
+        capture = read_json(capture_path, f"frame {index} capture manifest")
+        frame_label = source.get("label")
+        if capture.get("format_version") != 1 or capture.get("label") != frame_label:
+            raise AnimationPackError(f"frame {index} capture manifest identity is inconsistent")
+        screenshot_meta = capture.get("screenshot")
+        if not isinstance(screenshot_meta, dict):
+            raise AnimationPackError(f"frame {index} capture manifest has no screenshot")
+        screenshot_path = safe_child(sequence_path.parent, source.get("screenshot"), f"frame {index} original screenshot")
+        if (screenshot_path.name != screenshot_meta.get("file") or
+                source.get("screenshot") != analysed.get("screenshot") or
+                source.get("screenshot_sha256") != analysed.get("screenshot_sha256")):
+            raise AnimationPackError(f"frame {index} screenshot reference is inconsistent")
+        verify_hash(screenshot_path, source.get("screenshot_sha256"), f"frame {index} screenshot")
+        width = integer(screenshot_meta.get("width"), 1, 8192, f"frame {index} screenshot width")
+        height = integer(screenshot_meta.get("height"), 1, 8192, f"frame {index} screenshot height")
+        if (source.get("width"), source.get("height")) != (width, height) or (analysed.get("width"), analysed.get("height")) != (width, height):
+            raise AnimationPackError(f"frame {index} screenshot dimensions are inconsistent")
+        regions = capture.get("regions")
+        indexed_regions = source.get("raw_regions")
+        if not isinstance(regions, dict) or not isinstance(indexed_regions, list):
+            raise AnimationPackError(f"frame {index} raw capture-region metadata is missing")
+        seen_regions: set[str] = set()
+        required_regions = ("vram", "palette", "oam", "io")
+        for item in indexed_regions:
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                raise AnimationPackError(f"frame {index} contains malformed raw-region metadata")
+            region_name = item["name"]
+            if region_name in seen_regions:
+                raise AnimationPackError(f"frame {index} duplicates raw region {region_name}")
+            seen_regions.add(region_name)
+            metadata = regions.get(region_name)
+            if not isinstance(metadata, dict) or metadata.get("file") != item.get("file"):
+                raise AnimationPackError(f"frame {index} raw {region_name} metadata is inconsistent")
+            region_path = safe_child(sequence_path.parent, item.get("file"), f"frame {index} raw {region_name} dump")
+            byte_count = integer(item.get("bytes"), 0, 10_000_000, f"frame {index} raw {region_name} byte count")
+            if metadata.get("bytes") != byte_count or region_path.stat().st_size != byte_count:
+                raise AnimationPackError(f"frame {index} raw {region_name} byte count is inconsistent")
+            verify_hash(region_path, item.get("sha256"), f"frame {index} raw {region_name} dump")
+        if any(name not in seen_regions for name in required_regions):
+            raise AnimationPackError(f"frame {index} is missing required raw GBA regions")
+        render_dir = sequence_path.parent / f"{frame_label}-rendered"
         render_path = safe_child(render_dir, analysed.get("render_manifest"), f"frame {index} render manifest")
         verify_hash(render_path, analysed.get("render_manifest_sha256"), f"frame {index} render manifest")
         rendered = read_json(render_path, f"frame {index} render manifest")
