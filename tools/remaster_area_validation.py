@@ -74,7 +74,7 @@ def validate_area_config(config: Any) -> dict[str, Any]:
             raise AreaValidationError(f"{label}.name must be a short identifier")
         if name in by_name:
             raise AreaValidationError(f"duplicate height region name: {name}")
-        if kind not in _REGION_FIELDS:
+        if not isinstance(kind, str) or kind not in _REGION_FIELDS:
             raise AreaValidationError(f"{label}.kind must be one of cliff, ramp, hanging, blend")
         missing = _REGION_FIELDS[kind] - region.keys()
         unexpected = region.keys() - _REGION_FIELDS[kind]
