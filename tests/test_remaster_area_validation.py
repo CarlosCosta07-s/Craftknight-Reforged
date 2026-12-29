@@ -84,9 +84,29 @@ class RemasterAreaValidationTests(unittest.TestCase):
 
     def test_rejects_cyclic_blend_dependencies(self):
         profile = valid_profile()
-        profile["heights"][2]["from"] = "side"
+        profile["heights"][2]["to"] = "side2"
+        profile["heights"].append({
+            "name": "side2", "x": [30, 40], "y": [0, 20],
+            "kind": "blend", "from": "side", "to": "ramp",
+        })
         with self.assertRaisesRegex(AreaValidationError, "cyclic"):
             validate_area_config(profile)
+
+    def test_camera_pitch_changes_both_projection_factors(self):
+        from tools.build_field_scene import camera_pitch_basis
+
+        stretch_40, rise_40 = camera_pitch_basis(40.0)
+        stretch_60, rise_60 = camera_pitch_basis(60.0)
+        self.assertNotAlmostEqual(stretch_40, stretch_60)
+        self.assertNotAlmostEqual(rise_40, rise_60)
+
+    def test_camera_pitch_rejects_singular_or_non_finite_values(self):
+        from tools.build_field_scene import camera_pitch_basis
+
+        for pitch in (0.0, 90.0, float("nan"), float("inf")):
+            with self.subTest(pitch=pitch):
+                with self.assertRaisesRegex(ValueError, "between 1 and 89"):
+                    camera_pitch_basis(pitch)
 
     def test_rejects_non_finite_values(self):
         profile = valid_profile()
