@@ -126,6 +126,14 @@ captura da primeira área em **[docs/REMSTER_FIRST_SLICE.md](docs/REMSTER_FIRST_
 e a pesquisa de integração gráfica em **[docs/RENDER_BACKEND_RESEARCH.md](docs/RENDER_BACKEND_RESEARCH.md)**.
 
 
+### Launcher para PC
+
+A janela inicial está sendo reformulada como uma página do jogo, com fundo preto/grafite, azul para seleção e navegação e verde para a ação principal. A primeira etapa usa uma composição responsiva: capa e informações do jogo à esquerda; controle do jogador e painéis disponíveis à direita. Em janelas menores, o launcher mantém o layout compartilhado original.
+
+A composição é gerada a partir do renderer da versão fixada de `recomp-ui`; o submódulo não é alterado no checkout. O comportamento original de seleção/verificação da ROM, controles, Settings, Mods, Assist Tools, pular launcher e iniciar o jogo continua sendo fornecido pelo modelo compartilhado.
+
+Consulte **[docs/LAUNCHER_REDESIGN.md](docs/LAUNCHER_REDESIGN.md)**. A capa pode ser colocada localmente em `assets/launcher/SummonNight2_BoxArt.tga`; ela não é incluída no repositório público.
+
 ### Modernização de menus
 
 A modernização completa dos menus será feita com os tiles, sprites, paletas,
