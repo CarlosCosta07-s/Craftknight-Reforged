@@ -1,16 +1,19 @@
+import struct
 import unittest
 
-from tools.scan_gba_graphics import decompress_lz77
+from tools.scan_gba_graphics import (
+    decompress_lz77,
+    find_pointer_references,
+    inspect_game_resource,
+)
 
 
 class GbaLz77Tests(unittest.TestCase):
     def test_literal_stream(self):
-        # Header (size 4), one flag byte, four literal bytes.
         stream = bytes([0x10, 0x04, 0x00, 0x00, 0x00]) + b"GBA!"
         self.assertEqual(decompress_lz77(stream, 0, 1024), (b"GBA!", len(stream)))
 
     def test_back_reference_stream(self):
-        # Three literals followed by a length-3 back-reference at distance 3.
         stream = bytes([0x10, 0x06, 0x00, 0x00, 0x10]) + b"ABC" + bytes([0x00, 0x02])
         self.assertEqual(decompress_lz77(stream, 0, 1024), (b"ABCABC", len(stream)))
 
@@ -25,6 +28,76 @@ class GbaLz77Tests(unittest.TestCase):
     def test_respects_expansion_limit(self):
         stream = bytes([0x10, 0x10, 0x00, 0x00])
         self.assertIsNone(decompress_lz77(stream, 0, 8))
+
+
+class GameResourceContainerTests(unittest.TestCase):
+    @staticmethod
+    def sc4_fixture():
+        payload = bytes(range(64))
+        header = bytearray(32)
+        header[:4] = b"SC4 "
+        struct.pack_into("<I", header, 4, 0x504)
+        struct.pack_into("<HH", header, 0x14, 64, 32)
+        struct.pack_into("<HHI", header, 0x18, len(payload), len(payload), 32)
+        return bytes(header) + payload
+
+    @staticmethod
+    def cg4_fixture():
+        tile_bytes = bytes(2 * 32)
+        palette = struct.pack("<16H", *range(16))
+        header = bytearray(32)
+        header[:4] = b"CG4 "
+        struct.pack_into("<I", header, 4, 0x504)
+        struct.pack_into("<III", header, 0x14, len(tile_bytes), len(palette), 2)
+        # Observed title layout includes a 16-byte auxiliary segment between
+        # the tiled character bytes and the BGR555 palette.
+        return bytes(header) + tile_bytes + bytes(16) + palette
+
+    def test_sc4_screen_container_has_consistent_duplicate_payload_sizes(self):
+        resource = inspect_game_resource(self.sc4_fixture())
+        self.assertIsNotNone(resource)
+        self.assertEqual(resource["container_magic"], "SC4")
+        self.assertEqual(resource["container_family"], "screen-data")
+        self.assertEqual(resource["width_field"], 64)
+        self.assertEqual(resource["height_field"], 32)
+        self.assertTrue(resource["container_header_valid"])
+
+    def test_sc4_rejects_mismatched_duplicate_payload_size(self):
+        fixture = bytearray(self.sc4_fixture())
+        struct.pack_into("<H", fixture, 0x1A, 63)
+        resource = inspect_game_resource(bytes(fixture))
+        self.assertFalse(resource["container_header_valid"])
+
+    def test_cg4_character_container_checks_tile_and_palette_bounds(self):
+        resource = inspect_game_resource(self.cg4_fixture())
+        self.assertIsNotNone(resource)
+        self.assertEqual(resource["container_magic"], "CG4")
+        self.assertEqual(resource["container_family"], "character-graphics")
+        self.assertEqual(resource["bits_per_pixel"], 4)
+        self.assertEqual(resource["tile_count"], 2)
+        self.assertEqual(resource["palette_data_size"], 32)
+        self.assertEqual(resource["palette_offset"], 32 + 64 + 16)
+        self.assertTrue(resource["container_header_valid"])
+
+    def test_cg4_rejects_tile_count_mismatch(self):
+        fixture = bytearray(self.cg4_fixture())
+        struct.pack_into("<I", fixture, 0x1C, 3)
+        resource = inspect_game_resource(bytes(fixture))
+        self.assertFalse(resource["container_header_valid"])
+
+    def test_unrecognized_data_is_not_misclassified(self):
+        self.assertIsNone(inspect_game_resource(b"DATA" + bytes(100)))
+
+    def test_pointer_scan_ignores_matches_inside_compressed_streams(self):
+        target = 0x200
+        data = bytearray(0x240)
+        pointer = struct.pack("<I", 0x08000000 + target)
+        data[0xC0:0xC4] = pointer
+        data[0xD0:0xD4] = pointer
+        refs = find_pointer_references(
+            bytes(data), {target}, excluded_ranges=[(0xD0, 0xE0)]
+        )
+        self.assertEqual(refs[target], [0xC0])
 
 
 if __name__ == "__main__":
