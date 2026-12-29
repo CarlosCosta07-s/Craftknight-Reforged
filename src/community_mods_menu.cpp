@@ -5,6 +5,7 @@
 
 #include "mod_runtime.h"
 #include "recomp_launcher.h"
+#include "common/launcher_files.h"
 
 #include "gba_bus.h"
 #include "gba_io.h"
@@ -22,6 +23,7 @@
 namespace {
 constexpr std::uint16_t kA = 1, kB = 2, kSelect = 4, kStart = 8;
 constexpr std::uint16_t kUp = 1 << 6, kDown = 1 << 7;
+constexpr int kInstallPackageScancode = 12; // SDL_SCANCODE_I
 constexpr int kFirstRowY = 154, kRowStep = 60, kVisibleRows = 7;
 
 struct FeatureDiagnostic {
@@ -329,6 +331,88 @@ void apply_changes() {
     g_status = "Community mod selections saved and applied to this session.";
 }
 
+void import_package() {
+    if (g_dirty) {
+        g_status = "Apply or discard pending changes before importing a package.";
+        return;
+    }
+    const auto* p = provider();
+    if (!p || !p->install_archive || !p->commit || !p->feature_enable) {
+        g_status = "Community package installation is not available in this build.";
+        return;
+    }
+
+    const char* const patterns[] = {"*.zip", "*.gbamod"};
+    char archive_path[4096]{};
+    const int picked = launcher_try_pick_file(
+        "Install community package", patterns, 2,
+        "Community packages (*.zip, *.gbamod)",
+        archive_path, sizeof(archive_path));
+    if (picked == 0) {
+        g_status = "Package import cancelled.";
+        return;
+    }
+    if (picked < 0) {
+        g_status = "No native file picker is available. On Linux, install zenity or kdialog.";
+        return;
+    }
+
+    const std::vector<FeatureInfo> before = read_features();
+    if (!p->install_archive(p->ctx, archive_path)) {
+        set_error_from_provider("The selected community package could not be installed.");
+        return;
+    }
+
+    const std::vector<FeatureInfo> after_install = read_features();
+    std::vector<FeatureInfo> imported_features;
+    for (const FeatureInfo& feature : after_install) {
+        const bool existed = std::any_of(before.begin(), before.end(),
+            [&](const FeatureInfo& old) {
+                return old.package_id == feature.package_id &&
+                       old.package_version == feature.package_version;
+            });
+        if (!existed) imported_features.push_back(feature);
+    }
+
+    // A community package is inert when imported. Explicitly stage every new
+    // feature OFF even if a hand-authored manifest requests a different default.
+    for (const FeatureInfo& feature : imported_features) {
+        if (!p->feature_enable(p->ctx, feature.package_id.c_str(),
+                               feature.id.c_str(), 0)) {
+            set_error_from_provider(
+                "The package was installed, but one of its features could not be disabled.");
+            capture_original();
+            return;
+        }
+    }
+
+    if (!p->commit(p->ctx, "")) {
+        set_error_from_provider(
+            "The package was installed, but its disabled selection could not be saved.");
+        capture_original();
+        return;
+    }
+
+    gba_mod_runtime_activate_plugins_c();
+    capture_original();
+    const std::vector<FeatureInfo> installed = read_features();
+    for (std::size_t i = 0; i < installed.size(); ++i) {
+        const bool is_new = std::any_of(imported_features.begin(), imported_features.end(),
+            [&](const FeatureInfo& feature) {
+                return feature.package_id == installed[i].package_id &&
+                       feature.package_version == installed[i].package_version;
+            });
+        if (is_new) {
+            g_selected = static_cast<int>(i);
+            break;
+        }
+    }
+    keep_selection_visible(installed.size());
+    g_status = imported_features.empty()
+        ? "Package installed. No toggleable features were found."
+        : "Package installed. Its features remain disabled until you enable them.";
+}
+
 void remove_package(const std::string& package_id, const std::string& version) {
     PackageInfo current;
     if (g_dirty || !read_package(package_id, current) ||
@@ -435,6 +519,10 @@ std::uint16_t input() {
     const std::vector<FeatureInfo> features = read_features();
     keep_selection_visible(features.size());
     const ui::Input& mouse = ui::input();
+    if (mouse.key == kInstallPackageScancode) {
+        import_package();
+        return 0x03FF;
+    }
 
     // Save-changing features expose an engine-owned warning. Require an
     // explicit confirmation before staging the requested activation.
@@ -471,7 +559,9 @@ std::uint16_t input() {
     } else if ((down & kB) || mouse.right) {
         request_discard();
     } else if (mouse.left && pointed) {
-        if (x >= 830 && x < 1220 && y >= 548 && y < 598) {
+        if (x >= 1020 && x < 1214 && y >= 104 && y < 148) {
+            import_package();
+        } else if (x >= 830 && x < 1220 && y >= 548 && y < 598) {
             request_remove_package();
         } else if (y >= 626 && y < 694) {
             if (x >= 820 && x < 1018) apply_changes();
@@ -538,6 +628,8 @@ void compose() {
     }
 
     ui::text(842, 126, 32, "Feature details", ui::kRed);
+    ui::framed(1020, 104, 194, 44, ui::kCream, ui::kEdge);
+    ui::text(1117, 126, 18, "I / Import ZIP", ui::kRed, Align::Center);
     if (!features.empty()) {
         const FeatureInfo& feature = features[static_cast<std::size_t>(g_selected)];
         ui::text(842, 176, 30, fit_text(feature.name, 30, 354), ui::kInk);
