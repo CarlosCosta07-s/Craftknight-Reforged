@@ -43,6 +43,7 @@ bool g_visible = false;
 bool g_dirty = false;
 bool g_confirm_open = false;
 bool g_confirm_enable = false;
+bool g_confirm_discard = false;
 int g_selected = 0, g_scroll = 0;
 std::uint16_t g_host_before = 0x03FF, g_resume_block = 0;
 std::string g_status, g_confirm_package, g_confirm_feature, g_confirm_warning;
@@ -144,6 +145,7 @@ void set_feature_enabled(const std::string& package_id,
 void clear_toggle_confirmation() {
     g_confirm_open = false;
     g_confirm_enable = false;
+    g_confirm_discard = false;
     g_confirm_package.clear();
     g_confirm_feature.clear();
     g_confirm_warning.clear();
@@ -167,6 +169,15 @@ void toggle_feature(int index) {
 
 void resolve_toggle_confirmation(bool accept) {
     if (!g_confirm_open) return;
+    if (g_confirm_discard) {
+        clear_toggle_confirmation();
+        if (accept) {
+            discard_changes();
+        } else {
+            g_status = "Pending community mod changes were kept.";
+        }
+        return;
+    }
     if (accept) {
         set_feature_enabled(g_confirm_package, g_confirm_feature, g_confirm_enable);
     } else {
@@ -201,6 +212,18 @@ void discard_changes() {
     g_visible = false;
     g_resume_block = 0x03FF;
     g_status.clear();
+}
+
+void request_discard() {
+    if (!g_dirty) {
+        discard_changes();
+        return;
+    }
+    g_confirm_open = true;
+    g_confirm_discard = true;
+    g_confirm_warning =
+        "You have community mod changes that have not been applied. "
+        "Discard them and return to COMMAND?";
 }
 
 void move_selection(int direction, std::size_t count) {
@@ -255,11 +278,11 @@ std::uint16_t input() {
     } else if (down & kStart) {
         apply_changes();
     } else if ((down & kB) || mouse.right) {
-        discard_changes();
+        request_discard();
     } else if (mouse.left && pointed) {
         if (y >= 626 && y < 694) {
             if (x >= 820 && x < 1018) apply_changes();
-            else if (x >= 1028 && x < 1228) discard_changes();
+            else if (x >= 1028 && x < 1228) request_discard();
         } else if (x >= 48 && x < 772 && y >= 128 && y < 560) {
             const int row = (y - kFirstRowY + kRowStep / 2) / kRowStep;
             const int index = g_scroll + row;
@@ -380,10 +403,12 @@ void compose() {
     if (g_confirm_open) {
         ui::fill(0, 0, 1280, 720, 0xB020160Du);
         ui::framed(172, 204, 936, 318, ui::kCream, ui::kRim);
-        ui::title(212, 244, "CONFIRM COMMUNITY MOD");
+        ui::title(212, 244, g_confirm_discard
+            ? "DISCARD UNSAVED CHANGES" : "CONFIRM COMMUNITY MOD");
         ui::paragraph(218, 300, 844, 25, 34, g_confirm_warning, ui::kInk);
         ui::framed(650, 444, 270, 58, ui::kLight, ui::kEdge);
-        ui::text(785, 473, 28, "Confirm", ui::kInk, Align::Center);
+        ui::text(785, 473, 26, g_confirm_discard ? "Discard changes" : "Confirm",
+                 ui::kInk, Align::Center);
         ui::framed(950, 444, 250, 58, ui::kGold, ui::kEdge);
         ui::text(1075, 473, 28, "Cancel", ui::kInk, Align::Center);
         ui::hint(610, 473, ui::key_name(0), "Confirm");

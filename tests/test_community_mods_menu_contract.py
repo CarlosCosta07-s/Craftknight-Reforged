@@ -41,6 +41,14 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertIn("g_confirm_warning", self.menu)
         self.assertIn("if (g_confirm_open)", self.menu)
 
+    def test_discarding_unapplied_changes_requires_confirmation(self):
+        self.assertIn("void request_discard()", self.menu)
+        self.assertIn("if (!g_dirty)", self.menu)
+        self.assertIn("g_confirm_discard = true;", self.menu)
+        self.assertIn("DISCARD UNSAVED CHANGES", self.menu)
+        self.assertIn("Pending community mod changes were kept.", self.menu)
+        self.assertIn("request_discard();", self.menu)
+
     def test_pending_changes_can_be_discarded(self):
         self.assertIn("void discard_changes()", self.menu)
         self.assertIn("g_original", self.menu)
