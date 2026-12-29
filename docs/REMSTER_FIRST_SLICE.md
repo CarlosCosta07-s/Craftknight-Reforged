@@ -85,13 +85,13 @@ missing frames.
 
 Pack the verified tracks for the isolated C++ renderer:
 
-\`\`\`sh
+```sh
 python tools/pack_gba_animation_tracks.py \
   build/ui-captures/remaster-town-player-walk.animation-tracks.json \
   --rom /path/to/your/SummonNight2.gba \
   --out build/remaster-scenes/remaster-town-player-walk.sna \
   --frame-duration-ms 120
-\`\`\`
+```
 
 The packer requires a complete source sequence and rechecks the USA ROM
 SHA-1, capture manifests, screenshots, raw VRAM/palette/OAM/IO dumps, render
@@ -101,15 +101,15 @@ palette, flips and texture path. Only consecutive regular opaque OBJ tracks
 with a texture for every observation are included. Unsupported semitransparent
 or affine records are skipped; partial sequences are rejected.
 
-The \`--frame-duration-ms\` value is supplied explicitly for playback. It is
-not copied from \`--interval-ms\` and must not be interpreted as measured GBA
-animation timing. The local binary format is \`SNANIM01 v1\`; the ROM identity
+The `--frame-duration-ms` value is supplied explicitly for playback. It is
+not copied from `--interval-ms` and must not be interpreted as measured GBA
+animation timing. The local binary format is `SNANIM01 v1`; the ROM identity
 is embedded and checked again by the C++ loader. Keep the pack under ignored
-\`build/\`.
+`build/`.
 
-\`src/remaster/remaster_sprite_animation.*\` loads the pack, selects an original
-sample from elapsed milliseconds, and instantiates a \`PixelSprite\` through
-the caller's calibrated \`ScreenWorldMapping\`. The helper supports looping or
+`src/remaster/remaster_sprite_animation.*` loads the pack, selects an original
+sample from elapsed milliseconds, and instantiates a `PixelSprite` through
+the caller's calibrated `ScreenWorldMapping`. The helper supports looping or
 holding the final sample, preserves RGBA texels, OAM flips, priority and slot
 index, and bypasses surface lighting/fog. It does not interpolate between
 frames. This is a tested CPU-runtime bridge only: it is not connected to the
