@@ -4,6 +4,7 @@
 // is combatant+0xB0, the combo damage counter combatant+0xC0, and the player is
 // the combatant at *(0x03006808)+0x55C. A function hook cannot change r1, so it
 // pre-adjusts HP by the difference and lets the original routine run.
+#include "hard_mode.h"
 #include "port_features.h"
 #include "title_function_hooks.h"
 #include "runtime_arm.h"
@@ -42,7 +43,7 @@ struct RegisterDifficultyHook {
 } g_register_difficulty_hook;
 }  // namespace
 
-void configure_hard_mode() {
+void craftknight::configure_hard_mode() {
     g_level = 0;
     use_level(g_level);
 }

@@ -47,7 +47,7 @@ int watch(void*, SDL_Event* e) {
             if (e->button.button == SDL_BUTTON_RIGHT) g_input.right = true;
             break;
         case SDL_MOUSEWHEEL: {
-            const int direction = e->direction == SDL_MOUSEWHEEL_FLIPPED ? -1 : 1;
+            const int direction = e->wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1 : 1;
             g_input.wheel += direction * e->wheel.y;
             break;
         }

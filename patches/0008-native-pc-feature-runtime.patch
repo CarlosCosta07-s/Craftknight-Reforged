@@ -197,13 +197,13 @@ diff --git a/src/runtime/mod_function_hooks.cpp b/src/runtime/mod_function_hooks
 diff --git a/src/armv4t/runtime_arm.h b/src/armv4t/runtime_arm.h
 --- a/src/armv4t/runtime_arm.h
 +++ b/src/armv4t/runtime_arm.h
-@@ -439,6 +439,6 @@
+@@ -439,6 +439,7 @@
 -// Trusted mod replacement hook. Unlike g_runtime_fn_entry_hook (which is
 +// Reviewed native title hook. Unlike g_runtime_fn_entry_hook (which is
  // observability-only), a non-zero result means the callback authored g_cpu's
  // post-call state and the generated body must return immediately. Only reviewed
  // [[mod_function_hook]] entries emit this call.
--int gba_mod_function_entry(uint32_t entry_pc, int thumb, ArmCpuState* cpu);
+ int gba_mod_function_entry(uint32_t entry_pc, int thumb, ArmCpuState* cpu);
 +int gba_title_function_entry(uint32_t entry_pc, int thumb, ArmCpuState* cpu);
  
 diff --git a/src/recompile/emit_function.cpp b/src/recompile/emit_function.cpp

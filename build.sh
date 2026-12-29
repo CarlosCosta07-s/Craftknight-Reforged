@@ -25,8 +25,8 @@ STAMP=build/engine-patches.stamp
 WANT="$(cat "${PATCHES[@]}" | sha1sum)"
 if [ "$(cat "$STAMP" 2>/dev/null)" != "$WANT" ] ||
    ! git -C gbarecomp apply --reverse --check "${PATCHES[-1]}" 2>/dev/null; then
-    git -C gbarecomp checkout -q -- src
-    git -C gbarecomp clean -qfd -- src
+    git -C gbarecomp checkout -q -- src tools
+    git -C gbarecomp clean -qfd -- src tools
     for p in "${PATCHES[@]}"; do git -C gbarecomp apply "$p"; done
     mkdir -p build
     echo "$WANT" > "$STAMP"
