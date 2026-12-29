@@ -38,7 +38,7 @@ void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {
 
     def test_missing_panel_contract_fails_closed(self):
         incompatible = self.source.replace(
-            '    const LauncherPanel* ctrl_p = nullptr;\\n', ''
+            "    const LauncherPanel* ctrl_p = nullptr;", ""
         )
         with self.assertRaises(PatchError):
             patch_source_text(incompatible)
