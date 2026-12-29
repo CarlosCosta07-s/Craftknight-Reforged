@@ -1,0 +1,63 @@
+diff --git a/src/runtime/mod_runtime.cpp b/src/runtime/mod_runtime.cpp
+--- a/src/runtime/mod_runtime.cpp
++++ b/src/runtime/mod_runtime.cpp
+@@ -94,6 +94,7 @@ struct Feature {
+     std::string description;
+     std::string group = "General";
+     bool default_enabled = false;
++    bool mandatory = false;  // built-in title features cannot be disabled
+     std::vector<std::string> plugins;
+ };
+@@ -573,6 +574,10 @@
+                 else if (key == "default_enabled") {
+                     parsed = parse_bool(value, bool_value);
+                     if (parsed) feature->default_enabled = bool_value;
++                } else if (key == "mandatory") {
++                    parsed = parse_bool(value, bool_value);
++                    if (parsed) feature->mandatory = bool_value;
+                 } else known = false;
+                 break;
+@@ -764,9 +769,10 @@ bool feature_enabled(Runtime& runtime, const Package& package,
+     PackageSelection& package_state = package_selection(runtime, package);
+     FeatureSelection& selection = package_state.features[feature.id];
+-    return selection.has_enabled ? selection.enabled :
+-                                   feature.default_enabled;
++    // A mandatory built-in feature wins over stale selections written by an
++    // older launcher or a previously disabled package.
++    return feature.mandatory || (selection.has_enabled ? selection.enabled :
++                                                         feature.default_enabled);
+ }
+@@ -1528,6 +1534,13 @@ int provider_enable(void*, const char* package_id, int enabled) {
+     const Package* package = selected_package(state(), package_id);
+     if (!package) return 0;
++    if (!enabled && std::any_of(package->features.begin(), package->features.end(),
++                                [](const Feature& feature) { return feature.mandatory; })) {
++        state().error = "This package contains built-in features required by the PC port.";
++        return 0;
++    }
+     for (const Feature& feature : package->features) {
+         FeatureSelection& selection =
+             package_selection(state(), *package).features[feature.id];
+@@ -1718,10 +1731,18 @@ int provider_feature_enable(void*, const char* package_id,
+     const Package* package = selected_package(state(), package_id);
+     if (!package || !find_feature(*package, feature_id)) return 0;
++    const Feature* feature = find_feature(*package, feature_id);
++    if (feature->mandatory && !enabled) {
++        state().error = "This feature is part of the built-in PC interface and cannot be disabled.";
++        return 0;
++    }
+     FeatureSelection& selection =
+         package_selection(state(), *package).features[feature_id];
+     selection.enabled = enabled != 0;
+@@ -1660,6 +1681,12 @@ int provider_feature_get(void*, int index,
+     } else {
+         copy_text(out->description, feature.description);
+     }
++    if (feature.mandatory) {
++        std::string description = out->description;
++        if (!description.empty()) description += "\n\n";
++        description += "Built-in PC interface component. Required and cannot be disabled.";
++        copy_text(out->description, description);
++    }
+     copy_text(out->group, feature.group);
+     out->enabled = feature_enabled(state(), package, feature);
