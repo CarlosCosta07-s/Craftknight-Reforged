@@ -70,8 +70,11 @@ normal maps em nearest-neighbor, aplicando luz direcional/local, emissão e
 neblina. Sprites ficam em uma passagem separada, sem receber essas alterações
 de cor. O fluxo de captura também registra BGs e sprites OBJ originais em um
 manifesto com hashes do screenshot, VRAM, paleta, OAM, IO e metadados de
-renderização. O backend ainda não está integrado à janela do jogo e não possui
-renderer GPU deferred. A última validação completa passou com 9 suítes CTest e
+renderização. O rasterizador CPU também recorta triângulos de cenário contra o plano próximo
+da câmera antes da projeção, preservando as partes visíveis de paredes e
+terreno que atravessam o limite de profundidade. Sprites continuam em uma
+passagem separada, com planos voltados para a câmera. O backend ainda não está
+integrado à janela do jogo e não possui renderer GPU deferred. A última validação completa passou com 9 suítes CTest e
 111 testes Python (commit `01cfa4f`). Isso valida o renderer CPU, os pacotes
 de textura/tilemap, a montagem calibrada de cenas e a comparação de capturas;
 ainda não valida uma cena executando na janela do jogo.

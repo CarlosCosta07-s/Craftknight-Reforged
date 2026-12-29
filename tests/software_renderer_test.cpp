@@ -125,6 +125,53 @@ int main(){
     check(renderer.render(occlusion,320,240,&image,&stats,&error),"renders environment occlusion");
     check(stats.sprites_drawn==0,"nearer environment geometry occludes the textured billboard");
 
+    // Perspective geometry crossing the near plane must be clipped rather
+    // than discarded as a whole triangle. UV/material interpolation remains
+    // valid at the generated intersections.
+    Scene near_plane_scene;
+    near_plane_scene.camera.position={0,0,0};
+    near_plane_scene.camera.target={0,0,1};
+    near_plane_scene.camera.world_up={0,1,0};
+    near_plane_scene.camera.projection=CameraProjection::Perspective;
+    near_plane_scene.camera.vertical_fov_degrees=90.0f;
+    near_plane_scene.camera.near_plane=1.0f;
+    near_plane_scene.lighting.directional.ambient=1.0f;
+    near_plane_scene.lighting.directional.diffuse=0.0f;
+    SurfaceMaterial near_material;
+    near_material.albedo.width=1;
+    near_material.albedo.height=1;
+    near_material.albedo.pixels={{220,80,40,255}};
+    near_plane_scene.materials.push_back(near_material);
+    Mesh crossing_triangle;
+    crossing_triangle.vertices={
+        {{-0.5f,-0.5f,0.5f},{0,0,-1},{1,0,0},{0,1,0},0.0f,1.0f},
+        {{0.8f,-0.6f,2.0f},{0,0,-1},{1,0,0},{0,1,0},1.0f,1.0f},
+        {{0.0f,0.8f,2.0f},{0,0,-1},{1,0,0},{0,1,0},0.5f,0.0f}
+    };
+    crossing_triangle.triangles={{0,1,2,{255,255,255,255},0}};
+    near_plane_scene.meshes.push_back(crossing_triangle);
+    check(renderer.render(near_plane_scene,64,64,&image,&stats,&error),
+          "renders a perspective triangle crossing the camera near plane");
+    check(stats.triangles_drawn==1&&stats.material_fragments_shaded>0,
+          "near-plane clipping retains the visible portion of crossing geometry");
+    bool clipped_color_visible=false;
+    for(const Rgba8& pixel:image.pixels) {
+        if(pixel.r==220&&pixel.g==80&&pixel.b==40) {
+            clipped_color_visible=true;
+            break;
+        }
+    }
+    check(clipped_color_visible,
+          "clipped triangle keeps its original material on the visible region");
+
+    Scene fully_behind_near_plane=near_plane_scene;
+    for(Vertex& vertex:fully_behind_near_plane.meshes[0].vertices)
+        vertex.position.z=0.25f;
+    check(renderer.render(fully_behind_near_plane,64,64,&image,&stats,&error),
+          "accepts a triangle fully behind the near plane without rasterizing it");
+    check(stats.material_fragments_shaded==0,
+          "fully hidden near-plane geometry produces no fragments");
+
     Scene invalid;
     configure_original_camera(invalid.camera,CameraProfile::OriginalOverworldTopDown,{0,0,0},20.0f);
     PixelSprite bad_texture=four_color_sprite();

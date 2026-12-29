@@ -1,6 +1,7 @@
 #include "software_renderer.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -21,6 +22,8 @@ Vec3 cross(Vec3 a,Vec3 b) noexcept{return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b
 float length(Vec3 v) noexcept{return std::sqrt(dot(v,v));}
 bool finite(Vec3 v) noexcept{return std::isfinite(v.x)&&std::isfinite(v.y)&&std::isfinite(v.z);}
 Vec3 normalize(Vec3 v) noexcept{const float n=length(v);return n>kEpsilon?mul(v,1.0f/n):Vec3{};}
+Vec3 lerp(Vec3 a,Vec3 b,float t) noexcept{return add(a,mul(sub(b,a),t));}
+float lerp(float a,float b,float t) noexcept{return a+(b-a)*t;}
 
 struct CameraBasis{Vec3 right,up,forward;float focal=0,pixels_per_unit=0;};
 struct Projected{float x=0,y=0,depth=0,inverse_depth=0;};
@@ -130,6 +133,69 @@ bool raster_material_triangle(
     std::vector<std::uint32_t>* composition_buffer,
     std::uint32_t composition_order,
     std::uint64_t* shaded_fragments,bool* drawn,std::string* error) {
+    // Clip the triangle against the camera near plane before projection.
+    // Dropping a whole triangle when only one vertex is behind the camera
+    // creates visible holes in walls and terrain crossing the camera.
+    const std::array<Vertex,3> source={vertex0,vertex1,vertex2};
+    std::array<Vertex,4> clipped{};
+    std::size_t clipped_count=0;
+    const float clip_depth=camera.near_plane+
+        std::max(1.0e-4f,camera.near_plane*1.0e-4f);
+    const auto vertex_depth=[&](const Vertex& vertex) noexcept {
+        return dot(sub(vertex.position,camera.position),basis.forward);
+    };
+    const auto interpolate_vertex=[](
+        const Vertex& left,const Vertex& right,float t) noexcept {
+        Vertex result;
+        result.position=lerp(left.position,right.position,t);
+        result.normal=lerp(left.normal,right.normal,t);
+        result.tangent=lerp(left.tangent,right.tangent,t);
+        result.bitangent=lerp(left.bitangent,right.bitangent,t);
+        result.u=lerp(left.u,right.u,t);
+        result.v=lerp(left.v,right.v,t);
+        return result;
+    };
+    bool clipped_any=false;
+    for(std::size_t i=0;i<source.size();++i) {
+        const Vertex& current=source[i];
+        const Vertex& previous=source[(i+source.size()-1u)%source.size()];
+        const float current_depth=vertex_depth(current);
+        const float previous_depth=vertex_depth(previous);
+        const bool current_inside=current_depth>=clip_depth;
+        const bool previous_inside=previous_depth>=clip_depth;
+        if(current_inside!=previous_inside) {
+            const float denominator=current_depth-previous_depth;
+            if(std::abs(denominator)>kEpsilon&&clipped_count<clipped.size()) {
+                const float t=std::clamp(
+                    (clip_depth-previous_depth)/denominator,0.0f,1.0f);
+                clipped[clipped_count++]=interpolate_vertex(previous,current,t);
+            }
+            clipped_any=true;
+        }
+        if(current_inside) {
+            if(clipped_count<clipped.size())clipped[clipped_count++]=current;
+        } else {
+            clipped_any=true;
+        }
+    }
+    if(clipped_count<3u)return true;
+    if(clipped_any) {
+        // A clipped triangle becomes a triangle or quad. Fan triangulation
+        // preserves winding and interpolated UV/normal data along cut edges.
+        for(std::size_t i=1;i+1u<clipped_count;++i) {
+            const Vec3 clipped_normal=cross(
+                sub(clipped[i].position,clipped[0].position),
+                sub(clipped[i+1u].position,clipped[0].position));
+            if(length(clipped_normal)<kEpsilon)continue;
+            if(!raster_material_triangle(
+                camera,basis,width,height,clipped[0],clipped[i],clipped[i+1u],
+                clipped_normal,material,lighting,image,depth_buffer,
+                composition_buffer,composition_order,shaded_fragments,
+                drawn,error))return false;
+        }
+        return true;
+    }
+
     Projected a,b,c;
     if(!project(camera,basis,width,height,vertex0.position,&a)||
        !project(camera,basis,width,height,vertex1.position,&b)||
