@@ -133,7 +133,7 @@ project option CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER defaults to OFF.
 ## Integrated validation
 
 The dedicated GitHub Actions reference-test workflow passed on commit
-`b9372a9693a08c7d7c89e6e9d65d8edc685b666a`:
+`01cfa4f36687f40add030e3a2f2ae362b5e54932`:
 
 - The isolated C++20 CMake project configured and built successfully.
 - All nine CTest suites passed, including the calibrated preview-config
