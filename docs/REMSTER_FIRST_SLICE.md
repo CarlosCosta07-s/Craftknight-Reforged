@@ -404,17 +404,20 @@ platforms. A point raised L pixels is also placed L pixels further south, so the
 original camera angle reproduces the game's composition for any L, while other
 angles show real walls.
 
-**Solids.** Every copy of the area's tree (one sample point in the area file) is
-found by exact pixel match. Each becomes a volume inflated from its silhouette;
-wooden arches and posts are extruded. Depth is added along the original camera's
-view, so that view stays the same. The floating stones get real side faces from
-their painted dark edge. Ground hidden under trees is filled with neighbouring
-grass only. Characters remain sprites.
+**Models.** `tools/field_models.py` builds low-polygon geometry shaped and
+textured by the sprites. A tree is a trunk, four root ridges and a crown of leaf
+clumps (`tree_model` in the area file places them in sprite pixels). Arches,
+posts and fences are their sprite on the front plus walls along a simplified
+outline. A floating stone is its painted top plus walls down the painted sides.
+Faces the camera can never show are not built. Every front vertex is textured
+with the pixel it covers, so the original angle keeps the game's picture. Ground
+hidden under trees is filled with neighbouring grass only. Characters remain
+sprites.
 
 **Clouds.** The game's sky layer supplies cloud shapes, placement and colours.
 Each bank is ray-marched as a soft volume at its own depth.
 
-Status: offline images of one area only. The back of a solid repeats its front
-texture, trees look taller when the camera turns far, there is no scene lighting
+Status: offline images of one area only. The models are made for a camera that
+turns up to about 45 degrees, not all the way round, there is no scene lighting
 or shadow, and nothing is connected to the game window. The CPU renderer is far
 too slow for play; the game needs a GPU version.

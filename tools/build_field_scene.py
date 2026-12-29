@@ -22,12 +22,16 @@ except ImportError:  # pragma: no cover - direct "python tools/..." entry point
     from remaster_area_validation import load_area_config
     from remaster_camera import camera_pitch_basis
 
+try:
+    from . import field_models
+except ImportError:  # pragma: no cover
+    import field_models
+
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 
 DEFAULT_PITCH_DEGREES = 40.0      # original view, measured from straight down
-TREE_LEAN = math.radians(20)      # away from the original camera
 SKY = (255, 0, 255)               # key replaced by the cloud pass
 
 
@@ -176,21 +180,6 @@ def split_trees(objects: Image.Image, sample: tuple[int, int]):
     return card, positions, Image.fromarray(rest[pad:-pad, pad:-pad], "RGBA")
 
 
-def half_thickness(image: Image.Image, radius: float, scale: float) -> np.ndarray:
-    """Depth of the volume at every pixel corner, from the silhouette alone.
-
-    Round near the outline, flat once further than `radius` from it.
-    """
-    opaque = np.pad(np.array(image)[..., 3] > 0, 1)
-    inside = ndimage.distance_transform_edt(opaque)[1:-1, 1:-1]
-    # A corner is on the outline if any pixel touching it is empty.
-    around = np.pad(inside, 1)
-    corners = np.minimum.reduce([around[:-1, :-1], around[1:, :-1],
-                                 around[:-1, 1:], around[1:, 1:]])
-    d = np.minimum(corners, radius)
-    return scale * np.sqrt(d * (2 * radius - d))
-
-
 def stone_faces(ground: Image.Image, area: list[int]):
     """Stone pixels, and per column run the length of its painted dark side."""
     pixels = np.array(ground).astype(int)
@@ -285,26 +274,43 @@ def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
     flat = np.array(ground)
     flat[stones] = 0
     ground = Image.fromarray(flat, "RGBA")
-    save(Image.fromarray(stone_pixels, "RGBA"), out / "stone.rgba")
+    triangles = 0
 
-    def shared(x: int, end: int, run: int) -> tuple[float, float]:
-        """Bottom row and face height where this run meets column x."""
-        for _, other_end, other_run in columns.get(x, []):
-            if abs(other_end - end) <= 5:
-                return (end + other_end) / 2, (run + other_run) / 2
-        return end, run
+    def emit(textures, name_prefix):
+        """Face callback for a model; textures maps a role to (file, image)."""
+        def face(role, tint, corners):
+            nonlocal triangles
+            name, image = textures[role]
+            triangles += 1 if len({c[0] for c in corners}) == 3 else 2
+            quad(name, tint, [(p, u / image.width, v / image.height) for p, u, v in corners])
+        return face
 
+    runs = np.zeros(stones.shape)
+    painted_top = stones.copy()
     for x, column in columns.items():
         for start, end, run in column:
-            (left_end, left_run), (right_end, right_run) = (shared(x - 1, end, run),
-                                                            shared(x + 1, end, run))
-            edges = ((x, left_end, left_run), (x + 1, right_end, right_run))
-            top = [(world(px, start), px / width, start / height) for px, _, _ in edges]
-            lip = [(world(px, e - n), px / width, (e - n) / height) for px, e, n in edges]
-            quad("stone.rgba", 1.0, [top[0], top[1], lip[1], lip[0]])
-            if left_run or right_run:
-                foot = [(world(px, e, -n), px / width, (e - 0.5) / height) for px, e, n in edges]
-                quad("stone.rgba", 0.8, [lip[0], lip[1], foot[1], foot[0]])
+            if run:
+                painted_top[end - run:end, x] = False
+                runs[max(end - run - 6, start):end, x] = run
+    stone_image = Image.fromarray(stone_pixels, "RGBA")
+    top_pixels = stone_pixels.copy()
+    top_pixels[~painted_top] = 0
+    side_pixels = stone_pixels.copy()
+    side_pixels[painted_top] = 0
+    rock_side = field_models.swatch(Image.fromarray(side_pixels, "RGBA"), 24, 8)
+    stone_textures = {"top": ("stone-top.rgba", Image.fromarray(top_pixels, "RGBA")),
+                      "painted": ("stone.rgba", stone_image),
+                      "side": ("stone-side.rgba", rock_side)}
+    if stones.any():
+        shown = field_models.slab_model(
+            painted_top, runs, rock_side.size,
+            lambda sx, sy, drop: world(sx, sy, -drop), emit(stone_textures, "stone"))
+        # Painted pixels no wall covers stay on top, so nothing goes missing.
+        top_pixels = stone_pixels.copy()
+        top_pixels[shown & ~painted_top] = 0
+        stone_textures["top"] = ("stone-top.rgba", Image.fromarray(top_pixels, "RGBA"))
+    for name, image in stone_textures.values():
+        save(image, out / name)
 
     save(ground, out / "ground.rgba")
     for top in range(0, height, 8):
@@ -352,64 +358,53 @@ def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
                           (world(run, y, first, -depth), u0, 1)])
                 run = x if edge else None
 
-    # Trees and wooden pieces are solids standing on their lowest row. The
-    # front view from the original camera is still the original graphic: depth
-    # is added along that camera's view, which does not move anything on screen.
+    # Trees and wooden pieces are low-polygon models standing on their lowest row.
     reference = math.radians(shape)      # the pitch the shapes are built for
     view = (0.0, -math.sin(reference), math.cos(reference))
+    camera_up = (0.0, math.cos(reference), math.sin(reference))
 
-    def solid(name: str, image: Image.Image, left: int, top: int,
-              depth: np.ndarray, rim: float, lean: float = 0.0) -> None:
-        # Screen rows become height along a slightly leaning axis: fully upright
-        # solids come out half as tall again when seen from the side.
-        axis = (0.0, math.sin(lean), math.cos(lean))
-        foot_row = top + image.height
-        level = heights.at(left + image.width / 2, min(foot_row, height - 1))
-        _, base_y, base_z = world(width / 2, foot_row, level)
-        alpha = np.array(image)[..., 3] > 0
+    class Frame:
+        """Where a sprite's pixels sit in the world, for one placed model."""
 
-        def point(x: int, y: int, offset: float):
-            up = (image.height - y) / 8 / math.sin(reference + lean)
-            return ((left + x - width / 2) / 8 + view[0] * offset,
-                    base_y + axis[1] * up + view[1] * offset,
-                    base_z + axis[2] * up + view[2] * offset)
+        def __init__(self, left: int, top: int, size: tuple[int, int]):
+            self.left, self.top, (self.w, self.h) = left, top, size
+            row = top + self.h
+            self.level = heights.at(left + self.w / 2, min(row, height - 1))
+            _, self.y, self.z = world(width / 2, row, self.level)
 
-        step = 2
-        for y in range(0, image.height, step):
-            for x in range(0, image.width, step):
-                if not alpha[y:y + step, x:x + step].any():
-                    continue
-                x1, y1 = min(x + step, image.width), min(y + step, image.height)
-                corners = ((x, y), (x1, y), (x1, y1), (x, y1))
-                for side, tint in ((1, 1.0), (-1, 0.72)):
-                    quad(name, tint, [
-                        (point(cx, cy, side * (depth[cy, cx] + rim) / 8),
-                         cx / image.width, cy / image.height) for cx, cy in corners])
-        if not rim:
-            return
-        # Extruded pieces need walls along their outline.
-        padded = np.pad(alpha, 1)
-        for y, x in zip(*np.nonzero(alpha)):
-            u, v = (x + 0.5) / image.width, (y + 0.5) / image.height
-            for dx, dy, edge in ((-1, 0, ((0, 0), (0, 1))), (1, 0, ((1, 0), (1, 1))),
-                                 (0, -1, ((0, 0), (1, 0))), (0, 1, ((0, 1), (1, 1)))):
-                if padded[y + 1 + dy, x + 1 + dx]:
-                    continue
-                (ax, ay), (bx, by) = edge
-                quad(name, 0.62, [(point(x + cx, y + cy, side * rim / 8), u, v)
-                                  for cx, cy, side in ((ax, ay, 1), (bx, by, 1),
-                                                       (bx, by, -1), (ax, ay, -1))])
+        def upright(self, sx, sy, d):
+            """A vertical object, d pixels toward the original camera."""
+            up = (self.h - sy) / 8 / math.sin(reference)
+            return ((self.left + sx - width / 2) / 8 + view[0] * d / 8,
+                    self.y + view[1] * d / 8, self.z + up + view[2] * d / 8)
 
-    save(tree, out / "tree.rgba")
-    canopy_depth = half_thickness(tree, 26, 0.8)
+        def facing(self, sx, sy, d, centre_row):
+            """A rounded volume around a centre, keeping its own proportions."""
+            _, y, z = self.upright(sx, centre_row, 0)
+            up = (centre_row - sy) / 8
+            return ((self.left + sx - width / 2) / 8,
+                    y + camera_up[1] * up + view[1] * d / 8,
+                    z + camera_up[2] * up + view[2] * d / 8)
+
+        def ground(self, sx, sy, lift):
+            return world(self.left + sx, self.top + sy, self.level, lift)
+
+    leaves, bark = field_models.split_trunk(tree)
+    tree_textures = {"leaves": ("leaves.rgba", leaves), "bark": ("bark.rgba", bark)}
+    for name, image in tree_textures.values():
+        save(image, out / name)
     for left, top in trees:
-        solid("tree.rgba", tree, left, top, canopy_depth, 0.0, TREE_LEAN)
+        field_models.tree_model(config["tree_model"], tree.width, tree.height,
+                                Frame(left, top, tree.size), emit(tree_textures, "tree"))
     for index, (left, top, card) in enumerate(standing):
-        save(card, out / f"card{index}.rgba")
-        solid(f"card{index}.rgba", card, left, top,
-              np.zeros((card.height + 1, card.width + 1)), 4.0)
+        side = field_models.swatch(card, 6, 16)
+        wood = {"front": (f"card{index}.rgba", card), "side": (f"card{index}-side.rgba", side)}
+        for name, image in wood.values():
+            save(image, out / name)
+        field_models.beam_model(card, min(8.0, card.width / 2 + 2), side.size,
+                                Frame(left, top, card.size), emit(wood, "wood"))
     print(f"{len(trees)} trees, {len(standing)} wooden pieces, "
-          f"{int(stones.sum())} stone pixels")
+          f"{int(stones.sum())} stone pixels, {triangles} model triangles")
 
     record = json.loads(render.read_text())
     for sprite in record["sprites"]:

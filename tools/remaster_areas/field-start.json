@@ -2,6 +2,14 @@
   "comment": "Hand-authored relief for one area. Coordinates are map pixels; no game assets.",
   "tree_sample": [256, 300],
   "stone_area": [176, 0, 330, 440],
+  "tree_model": {
+    "crown": [40, 31, 38, 32, 30],
+    "clumps": [[41, 13, 17, 13], [23, 21, 13, 11], [46, 29, 16, 11], [62, 18, 9, 9],
+               [64, 34, 13, 10], [21, 33, 15, 10], [45, 40, 13, 8], [15, 46, 13, 9],
+               [61, 49, 13, 10], [37, 49, 13, 9], [68, 55, 6, 7], [18, 56, 7, 5]],
+    "trunk": [41, 72, 10, 7],
+    "roots": [[28, 75], [36, 77], [54, 72], [51, 79]]
+  },
   "heights": [
     {"name": "terrace",      "x": [0, 96],    "y": [0, 144],   "kind": "cliff",  "top": 96,  "bottom": 144},
     {"name": "terrace-side", "x": [96, 120],  "y": [0, 152],   "kind": "blend",  "from": "terrace", "to": "stair-ramp"},
