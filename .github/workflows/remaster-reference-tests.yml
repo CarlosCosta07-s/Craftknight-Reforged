@@ -60,6 +60,6 @@ jobs:
         run: test "$(git -C gbarecomp rev-parse HEAD)" = "d637d9897f52bfefa9525e0d200229de6e3ee63f"
       - name: Check and apply the title presentation observer patch
         run: |
-          git -C gbarecomp apply --check patches/0004-title-presentation-frame-observer.patch
-          git -C gbarecomp apply patches/0004-title-presentation-frame-observer.patch
-          git -C gbarecomp apply --reverse --check patches/0004-title-presentation-frame-observer.patch
+          git -C gbarecomp apply --check ../patches/0004-title-presentation-frame-observer.patch
+          git -C gbarecomp apply ../patches/0004-title-presentation-frame-observer.patch
+          git -C gbarecomp apply --reverse --check ../patches/0004-title-presentation-frame-observer.patch
