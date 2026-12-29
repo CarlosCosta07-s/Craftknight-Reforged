@@ -20,7 +20,7 @@
 #include <vector>
 
 namespace {
-constexpr std::uint16_t kA = 1, kB = 2, kStart = 8;
+constexpr std::uint16_t kA = 1, kB = 2, kSelect = 4, kStart = 8;
 constexpr std::uint16_t kUp = 1 << 6, kDown = 1 << 7;
 constexpr int kFirstRowY = 154, kRowStep = 60, kVisibleRows = 7;
 
@@ -462,7 +462,9 @@ std::uint16_t input() {
 
     int x = 0, y = 0;
     const bool pointed = ui::pointer(x, y);
-    if ((down & kA) && !features.empty()) {
+    if (down & kSelect) {
+        request_remove_package();
+    } else if ((down & kA) && !features.empty()) {
         toggle_feature(g_selected);
     } else if (down & kStart) {
         apply_changes();
@@ -587,7 +589,8 @@ void compose() {
                      "Apply or discard pending changes before removal.", ui::kFaint);
         ui::framed(842, 548, 354, 42, ui::kCream,
                    can_remove ? ui::kEdge : ui::kRim);
-        ui::text(1019, 569, 19, "Remove package",
+        ui::text(1019, 569, 17,
+                 ui::key_name(2) + " / Remove package",
                  can_remove ? ui::kRed : ui::kFaint, Align::Center);
     } else {
         ui::paragraph(842, 214, 354, 25, 32,
