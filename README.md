@@ -493,7 +493,7 @@ do controle ou clique:
 | Game | Opções originais: volumes (BGM, SE, VOICE), andar/correr, cor, brilho e restaurar |
 | Video & Audio | Janela/tela cheia, 3:2 ou 16:9, escala inteira, suavização, scanlines, FPS, volume geral |
 | Controls | Remapear A, B, L, R, Start e Select (teclado e controle), velocidade do avanço rápido, mouse nos menus, restaurar controles |
-| Gameplay | Dificuldade (Normal, Hard, Very Hard) e menu COMMAND para PC |
+| Gameplay | Dificuldade (Normal, Hard, Very Hard) |
 
 As opções da aba Game são alteradas pelos botões do próprio jogo e continuam no
 salvamento dele. As do PC valem na hora e ficam em `craftknight-settings.ini`; as
@@ -605,7 +605,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `src/command_menu.cpp` | Menu COMMAND para PC |
 | `src/settings_menu.cpp` | Menu Options para PC |
 | `src/ui/` | Desenho e ponteiro compartilhados pelos menus PC |
-| `src/title_function_hooks.h` | Pontos de extensão internos do jogo recompilado |
+| `patches/0008-native-pc-feature-runtime.patch` | Integração dos sistemas nativos do título ao runtime |
 
 ## Licenças
 
