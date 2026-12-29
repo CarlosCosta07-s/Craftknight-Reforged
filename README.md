@@ -22,9 +22,13 @@ numéricas, aplicar e remover pacotes. As opções nativas de PC continuam em
 A ferramenta `tools/build_community_mod.py` cria pacotes ZIP validados. Nesta
 primeira versão, o empacotador aceita mods de cheats CodeBreaker Advance e
 documentação do pacote. Substituição de sprites, áudio e tabelas ainda depende
-de adaptadores de recursos que serão adicionados ao runtime. Veja
-**[docs/COMMUNITY_MODS.md](docs/COMMUNITY_MODS.md)** para o formato e as
-limitações atuais.
+de adaptadores de recursos que serão adicionados ao runtime. A ferramenta
+`tools/encode_gba_sprite.py` já prepara PNGs em dados OBJ 4bpp/8bpp
+(`.gbaobj`), mas esse formato é apenas uma etapa técnica offline: ainda não é
+carregado pelo jogo nem aceito nos pacotes comunitários. Veja
+**[docs/COMMUNITY_MODS.md](docs/COMMUNITY_MODS.md)** e
+**[docs/GBA_OBJ_ASSET_FORMAT.md](docs/GBA_OBJ_ASSET_FORMAT.md)** para o formato
+e as limitações atuais.
 
 ## Apresentação HD com pixel art nítida
 
