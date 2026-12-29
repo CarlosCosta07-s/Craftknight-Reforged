@@ -102,7 +102,9 @@ def verify_hash(path: Path, expected: Any, label: str) -> None:
         raise AnimationPackError(f"{label} SHA-256 does not match the analysis report")
 
 
-def verify_source_report(root: Path, analysis_path: Path, report: dict[str, Any]) -> tuple[Path, dict[str, Any]]:
+def verify_source_report(
+    root: Path, analysis_path: Path, report: dict[str, Any]
+) -> tuple[Path, dict[str, Any], dict[int, dict[str, Any]]]:
     if report.get("format_version") != 1 or report.get("kind") != "gba_animation_oam_tracks":
         raise AnimationPackError("unsupported animation track analysis report")
     if report.get("sequence_status") != "complete":
@@ -125,6 +127,7 @@ def verify_source_report(root: Path, analysis_path: Path, report: dict[str, Any]
     if not isinstance(report_frames, list) or len(report_frames) != len(sequence_frames):
         raise AnimationPackError("analysis report does not describe every source capture")
 
+    rendered_frames: dict[int, dict[str, Any]] = {}
     for index, (source, analysed) in enumerate(zip(sequence_frames, report_frames)):
         if not isinstance(source, dict) or not isinstance(analysed, dict):
             raise AnimationPackError(f"frame {index} index records are invalid")
@@ -139,7 +142,14 @@ def verify_source_report(root: Path, analysis_path: Path, report: dict[str, Any]
         render_dir = sequence_path.parent / f"{source['label']}-rendered"
         render_path = safe_child(render_dir, analysed.get("render_manifest"), f"frame {index} render manifest")
         verify_hash(render_path, analysed.get("render_manifest_sha256"), f"frame {index} render manifest")
-    return sequence_path, sequence
+        rendered = read_json(render_path, f"frame {index} render manifest")
+        frame_label = source.get("label")
+        if (rendered.get("format_version") != 1 or rendered.get("label") != frame_label
+                or rendered.get("source_capture") != capture_path.name
+                or rendered.get("obj_texture_catalog_format") != "SNOBJTX1"):
+            raise AnimationPackError(f"frame {index} render manifest identity/OBJ catalog is inconsistent")
+        rendered_frames[index] = rendered
+    return sequence_path, sequence, rendered_frames
 
 
 def _texture_payload(
@@ -171,6 +181,8 @@ def _texture_payload(
 
 def _pack_track(
     sequence_dir: Path,
+    sequence_label: str,
+    rendered_frames: dict[int, dict[str, Any]],
     track: dict[str, Any],
     frame_duration_ms: int,
 ) -> bytes:
@@ -195,6 +207,39 @@ def _pack_track(
         previous_frame = frame_index
         if observation.get("oam_index") != oam_index:
             raise AnimationPackError("track observation changes OAM index")
+        frame_label = f"{sequence_label}-{frame_index:04d}"
+        if observation.get("frame_label") != frame_label or observation.get("render_manifest") != f"{frame_label}.render.json":
+            raise AnimationPackError("track observation does not reference its matching source frame")
+        rendered = rendered_frames.get(frame_index)
+        if rendered is None:
+            raise AnimationPackError(f"{frame_label} has no verified render manifest")
+        render_sprites = rendered.get("sprites")
+        if not isinstance(render_sprites, list):
+            raise AnimationPackError(f"{frame_label} render manifest has no sprite records")
+        matches = [item for item in render_sprites
+                   if isinstance(item, dict) and item.get("oam_index") == oam_index]
+        if len(matches) != 1:
+            raise AnimationPackError(f"{frame_label} does not contain exactly one matching OAM sprite")
+        source_sprite = matches[0]
+        source_fields = {
+            "x": observation.get("x"),
+            "y": observation.get("y"),
+            "width": observation.get("width"),
+            "height": observation.get("height"),
+            "tile_number": observation.get("tile_number"),
+            "priority": observation.get("priority"),
+            "color_depth": observation.get("color_depth"),
+            "palette_bank": observation.get("palette_bank"),
+            "object_mode": observation.get("object_mode"),
+            "hflip": observation.get("hflip"),
+            "vflip": observation.get("vflip"),
+            "catalog_supported": observation.get("catalog_supported"),
+            "screen_foot_anchor": observation.get("screen_foot_anchor"),
+        }
+        if any(source_sprite.get(key) != value for key, value in source_fields.items()):
+            raise AnimationPackError(f"{frame_label} OAM {oam_index} observation disagrees with its render manifest")
+        if observation.get("render_manifest") != f"{frame_label}.render.json":
+            raise AnimationPackError("track observation render-manifest reference is inconsistent")
         x = integer(observation.get("x"), -256, 255, "sprite screen X")
         y = integer(observation.get("y"), -96, 159, "sprite screen Y")
         width = integer(observation.get("width"), 1, 64, "sprite width")
@@ -216,7 +261,9 @@ def _pack_track(
         flags = (1 if observation["hflip"] else 0) | (2 if observation["vflip"] else 0)
         if observation.get("catalog_supported") is not True or observation.get("object_mode") != 0:
             raise AnimationPackError("only regular opaque OBJ frames can be packed")
-        payload = _texture_payload(sequence_dir, observation, width, height, observation.get("frame_label"))
+        if source_sprite.get("texture_file") != observation.get("texture", {}).get("file"):
+            raise AnimationPackError(f"{frame_label} OAM {oam_index} texture path disagrees with the render manifest")
+        payload = _texture_payload(sequence_dir, observation, width, height, frame_label)
         out.extend(FRAME_HEADER.pack(
             frame_index, frame_duration_ms, x, y, width, height, tile,
             priority, color_depth, palette_bank, flags, len(payload),
@@ -245,7 +292,7 @@ def pack_animation_tracks(
         raise AnimationPackError("local ROM SHA-1 does not match the pinned USA game")
 
     report = read_json(analysis_path, "animation analysis report")
-    sequence_path, _ = verify_source_report(repo_root, analysis_path, report)
+    sequence_path, _, rendered_frames = verify_source_report(repo_root, analysis_path, report)
     tracks = report.get("tracks")
     if not isinstance(tracks, list) or not tracks:
         raise AnimationPackError("analysis report contains no OAM tracks")
@@ -264,7 +311,10 @@ def pack_animation_tracks(
                 "reason": "not a consecutive track with exported textures on every frame",
             })
             continue
-        packed_tracks.append(_pack_track(sequence_path.parent, track, frame_duration_ms))
+        packed_tracks.append(_pack_track(
+            sequence_path.parent, report["sequence_label"], rendered_frames,
+            track, frame_duration_ms,
+        ))
         total_frames += track["frame_count"]
         if len(packed_tracks) > MAX_TRACKS or total_frames > MAX_TOTAL_FRAMES:
             raise AnimationPackError("animation pack exceeds track/frame count limits")
