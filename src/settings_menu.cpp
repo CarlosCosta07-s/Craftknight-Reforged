@@ -409,7 +409,6 @@ std::uint16_t input() {
     gba::GbaBus* bus = gbarecomp::active_bus();
     if (!bus) return 0x03FF;
     apply_saved();
-    feature::apply_difficulty();
     const std::uint16_t now = bus->io().host_keyinput() & 0x03FF;
     const std::uint16_t held = static_cast<std::uint16_t>(~now & 0x03FF);
     const std::uint16_t down = static_cast<std::uint16_t>(g_before & ~now);
