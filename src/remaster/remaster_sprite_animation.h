@@ -141,11 +141,8 @@ bool advance_remaster_sprite_animation_actor_player(
     RemasterSpriteAnimationActorPose* output,
     std::string* error=nullptr);
 
-// Replaces sprite IDs belonging to the actor pose in an isolated CPU Scene,
-// preserving unrelated scene sprites. Part sprite IDs must remain stable.
-
- // Advances the selected clip and applies its complete pose to the isolated
- // CPU scene. Player state is committed only when scene application succeeds.
+// Advances the selected clip and applies its complete pose to the isolated
+// CPU scene. Player state is committed only when scene application succeeds.
 bool update_remaster_sprite_animation_actor_scene(
     const std::vector<RemasterSpriteAnimationActorClip>& clips,
     std::uint64_t delta_ms,
@@ -154,6 +151,8 @@ bool update_remaster_sprite_animation_actor_scene(
     Scene* scene,
     std::string* error=nullptr);
 
+// Replaces sprite IDs belonging to the actor pose in an isolated CPU Scene,
+// preserving unrelated scene sprites. Part sprite IDs must remain stable.
 bool apply_remaster_sprite_animation_actor_pose(
     Scene* scene,
     const RemasterSpriteAnimationActorPose& pose,
