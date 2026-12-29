@@ -56,7 +56,7 @@ diff --git a/src/runtime/runtime.cpp b/src/runtime/runtime.cpp
 diff --git a/tools/gba_recompile/config.cpp b/tools/gba_recompile/config.cpp
 --- a/tools/gba_recompile/config.cpp
 +++ b/tools/gba_recompile/config.cpp
-@@ -508,12 +508,16 @@
+@@ -508,11 +508,15 @@
      if (auto imm = tbl.at_path("alu_immediate_override").as_array()) {
          if (!parse_alu_immediate_overrides(
                  *imm, out.alu_immediate_overrides)) return false;
@@ -76,7 +76,7 @@ diff --git a/src/runtime/title_function_hooks.h b/src/runtime/title_function_hoo
 new file mode 100644
 --- /dev/null
 +++ b/src/runtime/title_function_hooks.h
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,20 @@
 +#pragma once
 +
 +#include <stdint.h>
@@ -105,7 +105,7 @@ diff --git a/src/runtime/mod_function_hooks.cpp b/src/runtime/mod_function_hooks
  
  #include "mod_function_hooks.h"
 +#include "title_function_hooks.h"
-@@ -98,3 +99,17 @@
+@@ -98,3 +99,15 @@
  extern "C" uint64_t gba_mod_function_hook_hits(void) {
      return g_hits.load(std::memory_order_relaxed);
  }
@@ -124,7 +124,7 @@ diff --git a/src/runtime/mod_function_hooks.cpp b/src/runtime/mod_function_hooks
 diff --git a/src/armv4t/runtime_arm.h b/src/armv4t/runtime_arm.h
 --- a/src/armv4t/runtime_arm.h
 +++ b/src/armv4t/runtime_arm.h
-@@ -439,5 +439,5 @@
+@@ -439,6 +439,6 @@
 -// Trusted mod replacement hook. Unlike g_runtime_fn_entry_hook (which is
 +// Reviewed native title hook. Unlike g_runtime_fn_entry_hook (which is
  // observability-only), a non-zero result means the callback authored g_cpu's
@@ -136,7 +136,7 @@ diff --git a/src/armv4t/runtime_arm.h b/src/armv4t/runtime_arm.h
 diff --git a/src/recompile/emit_function.cpp b/src/recompile/emit_function.cpp
 --- a/src/recompile/emit_function.cpp
 +++ b/src/recompile/emit_function.cpp
-@@ -680,11 +680,11 @@
+@@ -680,12 +680,12 @@
      // IRQ/SWI resume is not a fresh guest call. A handled callback owns the
      // complete guest call and leaves g_cpu in its return-to-caller state.
      const uint64_t mod_hook_key =
@@ -161,7 +161,7 @@ diff --git a/cmake/GbaGame.cmake b/cmake/GbaGame.cmake
 -set(GBARECOMP_ENABLE_MODS ON CACHE BOOL "Shared game launcher includes Mods" FORCE)
 +set(GBARECOMP_ENABLE_MODS OFF CACHE BOOL "Built-in PC port does not require the Mods catalog" FORCE)
  include("${RECOMP_UI_ROOT}/recomp_ui.cmake")
-@@ -149,7 +149,9 @@
+@@ -149,6 +149,8 @@
      gbarecomp_target_runtime(${target})
      gbarecomp_stage_mingw_runtime(${target})
      add_library(${target}_launcher STATIC "${GBARECOMP_ROOT}/src/runtime/game_launcher_boot.cpp")
