@@ -50,7 +50,17 @@ The archive loader validates ZIP structure and CRCs, rejects encrypted entries a
 
 ## File types and current limitations
 
-**Usable now:** `.zip` package archives, `.toml` manifests, and the declarative features currently supported by the shared engine. A creator can use ordinary ZIP tools and a text editor; no project-specific packer is required for a basic package.
+**Usable now:** `.zip` package archives and `.toml` manifests for CodeBreaker Advance cheat features. The repository includes a package template and a validator/ZIP builder, so creators do not need a custom archiver. The current builder intentionally accepts only cheat packages and optional documentation files; it rejects PNG/audio folders and unsupported manifest sections instead of silently packaging files that the game will not load.
+
+Create a package by copying `templates/community-mod`, editing `manifest.toml` and adding only the supported cheat feature, then run:
+
+```sh
+python tools/build_community_mod.py \
+  --source path/to/your-mod-folder \
+  --output dist/your-mod.zip
+```
+
+The builder checks the package identity against the supported USA game image, requires every cheat feature to default to disabled, checks CodeBreaker line shape, and creates a standard ZIP with `manifest.toml` at its root. The game runtime still performs the authoritative CodeBreaker validation before activation.
 
 **Not yet wired as automatic game-asset replacements:** `.png` sprites/backgrounds, `.wav` or `.ogg` audio, and standalone `.json` data tables. These are the preferred common formats for later resource adapters, but placing them inside a ZIP does not make the game load them today. The port still needs to map each supported resource to a verified game asset and validate dimensions, palette/format constraints, and provenance where applicable.
 

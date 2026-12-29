@@ -1,0 +1,26 @@
+format_version = 1
+id = "community.example"
+version = "1.0.0"
+name = "Example Community Cheat Pack"
+author = "Your name or community"
+description = "Describe what this package changes."
+license = "MIT"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "swordcraft2"
+rom_sha1 = "cbc4382b1fff2e1b2d3112ae8fbf290aec662121"
+
+[[feature]]
+id = "example-cheat"
+name = "Example cheat"
+description = "Replace the placeholder with a documented CodeBreaker code."
+group = "Cheats"
+default_enabled = false
+
+[[cheat]]
+feature = "example-cheat"
+format = "codebreaker"
+# Replace the placeholder with valid CodeBreaker Advance lines before building.
+codes = []

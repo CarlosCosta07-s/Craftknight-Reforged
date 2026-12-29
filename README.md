@@ -151,8 +151,8 @@ sem mudar a lógica do jogo ou os dados do salvamento. COMMAND, Options,
 widescreen, dificuldade e navegação por mouse são recursos compilados no port:
 não exigem pacote, mod ou plugin instalado. A página Mods instala apenas
 conteúdo comunitário compatível; ela não ativa nem substitui esses recursos
-nativos. Consulte **[docs/COMMUNITY_MODS.md](docs/COMMUNITY_MODS.md)** para o
-contrato atual e os próximos formatos de conteúdo.
+nativos. Consulte **[docs/COMMUNITY_MODS.md](docs/COMMUNITY_MODS.md)** e use
+`tools/build_community_mod.py` para validar e empacotar mods da comunidade.
 
 A auditoria tem três partes: scanner LZ77, pré-visualização de tiles em
 4bpp/8bpp e captura do estado gráfico ao vivo pelo TCP de diagnóstico do runtime.
