@@ -20,7 +20,7 @@ MAX_DOC_BYTES = 4 * 1024 * 1024
 ALLOWED_FILES = {"manifest.toml", "README.md", "LICENSE", "LICENSE.txt", "CHANGELOG.md"}
 ID_RE = re.compile(r"^[a-z0-9._-]{1,96}$")
 SHA1_RE = re.compile(r"^[0-9a-f]{40}$")
-CODE_RE = re.compile(r"^[0-9A-Fa-f]{8}\\s+[0-9A-Fa-f]{4}$")
+CODE_RE = re.compile(r"^[0-9A-Fa-f]{8}\s+[0-9A-Fa-f]{4}$")
 
 class ModBuildError(ValueError):
     """A package is not valid for the currently supported community format."""

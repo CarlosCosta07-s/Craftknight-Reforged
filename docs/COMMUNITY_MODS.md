@@ -16,8 +16,9 @@ The launcher exposes the engine's community Mods page for this title. A package 
 ```text
 my-community-mod.zip
 ├── manifest.toml
-├── README.md
-└── (optional package data)
+├── README.md (optional)
+├── LICENSE (optional)
+└── CHANGELOG.md (optional)
 ```
 
 The manifest is plain TOML. The package identity must target this game and the supported USA ROM:
@@ -38,13 +39,20 @@ game_id = "swordcraft2"
 rom_sha1 = "cbc4382b1fff2e1b2d3112ae8fbf290aec662121"
 
 [[feature]]
-id = "example"
-name = "Example feature"
-description = "An optional community feature."
+id = "example-cheat"
+name = "Example cheat"
+description = "An optional community cheat."
+group = "Cheats"
 default_enabled = false
+
+[[cheat]]
+feature = "example-cheat"
+format = "codebreaker"
+# Replace this placeholder with valid CodeBreaker Advance code lines.
+codes = []
 ```
 
-A package can use only data-driven features already understood by the shared engine. This includes the declarative CodeBreaker Advance cheat record. A package that requests a trusted game-owned plugin will only resolve if that exact plugin was deliberately built into the title; the package itself cannot smuggle executable code into the game.
+The engine understands declarative CodeBreaker Advance cheat records. The community builder in this repository currently accepts only those cheat features and optional documentation files; plugin declarations and required-asset declarations are rejected until Craftknight has a real, reviewed resource/event adapter. Packages cannot smuggle executable code into the game.
 
 The archive loader validates ZIP structure and CRCs, rejects encrypted entries and unsafe paths, limits archives to 4,096 entries and 256 MiB expanded data, stages extraction, and publishes an installed version only after validation succeeds. Packages are selected and committed before Play. The active ROM's game ID and SHA-1 are checked against each package target.
 
@@ -52,7 +60,7 @@ The archive loader validates ZIP structure and CRCs, rejects encrypted entries a
 
 **Usable now:** `.zip` package archives and `.toml` manifests for CodeBreaker Advance cheat features. The repository includes a package template and a validator/ZIP builder, so creators do not need a custom archiver. The current builder intentionally accepts only cheat packages and optional documentation files; it rejects PNG/audio folders and unsupported manifest sections instead of silently packaging files that the game will not load.
 
-Create a package by copying `templates/community-mod`, editing `manifest.toml` and adding only the supported cheat feature, then run:
+Create a package by copying `templates/community-mod`, editing `manifest.toml` and adding valid CodeBreaker Advance codes to its `[[cheat]]` record, then run:
 
 ```sh
 python tools/build_community_mod.py \
@@ -62,7 +70,7 @@ python tools/build_community_mod.py \
 
 The builder checks the package identity against the supported USA game image, requires every cheat feature to default to disabled, checks CodeBreaker line shape, and creates a standard ZIP with `manifest.toml` at its root. The game runtime still performs the authoritative CodeBreaker validation before activation.
 
-**Not yet wired as automatic game-asset replacements:** `.png` sprites/backgrounds, `.wav` or `.ogg` audio, and standalone `.json` data tables. These are the preferred common formats for later resource adapters, but placing them inside a ZIP does not make the game load them today. The port still needs to map each supported resource to a verified game asset and validate dimensions, palette/format constraints, and provenance where applicable.
+**Not yet supported as community overrides:** `.png` sprites/backgrounds, `.wav` or `.ogg` audio, `.json` data tables, and IPS-style patch files. They are good candidates for later resource adapters, but the current builder rejects them and the game will not load them merely because they are inside a ZIP. The port still needs a verified asset map, safe runtime replacement points, format/dimension validation, conflict handling, and rollback to original assets.
 
 The initial package surface is intentionally data-only. Packages cannot contain or load `.dll`, `.so`, `.exe`, native symbols, or arbitrary library paths. That boundary protects the executable and keeps mods portable. A later scripting/event API can provide more expressive gameplay mods without handing downloaded packages unrestricted native execution.
 
@@ -73,7 +81,7 @@ The initial package surface is intentionally data-only. Packages cannot contain 
 3. Review its description and features, then enable only the feature you intend to use.
 4. Press **Play** to validate the selected package set and commit it for that session.
 
-A package is not automatically trusted merely because it is a ZIP. It must pass the manifest, target, feature, and archive checks. Save-changing mods must declare their compatibility policy; the engine supports backup-required features.
+A package is not automatically trusted merely because it is a ZIP. It must pass the manifest, target, feature, cheat-interpreter, and archive checks. Cheat features are always off by default. The engine also supports backup-required save compatibility declarations; creators must document whether a cheat can affect a save.
 
 The launcher manager is the first management surface. An in-game **Mod Manager** is a separate planned slice: it should live within the game's own menu flow, show installed community packages, and explain that package changes take effect on the next launch. It must not expose native PC options as removable mods.
 
