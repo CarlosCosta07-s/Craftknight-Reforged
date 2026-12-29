@@ -141,6 +141,92 @@ int main() {
               sprite.foot_position.y==-14.25f&&sprite.flip_x&&sprite.flip_y&&
               sprite.texture.texels[0].r==70,
               "updates per-frame position, flips and texture without interpolation");
+
+        RemasterSpriteAnimationTrack second_track=track;
+        second_track.oam_index=9;
+        second_track.frames[0].screen_x=30;
+        second_track.frames[1].screen_x=32;
+        second_track.frames[0].texture.texels[0].r=130;
+        second_track.frames[1].texture.texels[0].r=170;
+        RemasterSpriteAnimationCatalog actor_catalog=catalog;
+        actor_catalog.tracks.push_back(second_track);
+        RemasterSpriteAnimationActorDefinition actor_definition;
+        actor_definition.actor_id=400;
+        actor_definition.parts={{0,77},{1,78}};
+        RemasterSpriteAnimationActorPose pose;
+        check(update_remaster_sprite_animation_actor(
+                  actor_catalog,actor_definition,0,false,mapping,&pose,&error),
+              "updates all explicitly bound actor OAM parts together");
+        check(pose.actor_id==400&&pose.source_frame_index==0&&
+              pose.sprites.size()==2,
+              "returns a single actor pose with both captured parts");
+        if(pose.sprites.size()==2) {
+            check(pose.sprites[0].id==77&&pose.sprites[1].id==78&&
+                  pose.sprites[0].oam_index==5&&pose.sprites[1].oam_index==9,
+                  "keeps explicit actor part IDs and original OAM slot identities");
+            check(pose.sprites[0].texture.texels[0].r==10&&
+                  pose.sprites[1].texture.texels[0].r==130,
+                  "preserves separate source textures for each assembled actor part");
+        }
+        check(update_remaster_sprite_animation_actor(
+                  actor_catalog,actor_definition,100,false,mapping,&pose,&error),
+              "advances every actor part on the same elapsed-time timeline");
+        check(pose.source_frame_index==1&&pose.sprites.size()==2&&
+              pose.sprites[0].texture.texels[0].r==70&&
+              pose.sprites[1].texture.texels[0].r==170,
+              "selects matching captured sample indices for all actor parts");
+        check(update_remaster_sprite_animation_actor(
+                  actor_catalog,actor_definition,300,true,mapping,&pose,&error)&&
+              pose.source_frame_index==0,
+              "loops the complete actor assembly as one synchronized unit");
+
+        RemasterSpriteAnimationActorDefinition duplicate_part=actor_definition;
+        duplicate_part.parts[1].sprite_id=duplicate_part.parts[0].sprite_id;
+        check(!update_remaster_sprite_animation_actor(
+                  actor_catalog,duplicate_part,0,false,mapping,&pose,&error),
+              "rejects duplicate sprite IDs in an actor definition");
+        duplicate_part=actor_definition;
+        duplicate_part.parts[1].track_index=duplicate_part.parts[0].track_index;
+        check(!update_remaster_sprite_animation_actor(
+                  actor_catalog,duplicate_part,0,false,mapping,&pose,&error),
+              "rejects binding the same animation track twice");
+        duplicate_part=actor_definition;
+        duplicate_part.actor_id=0;
+        check(!update_remaster_sprite_animation_actor(
+                  actor_catalog,duplicate_part,0,false,mapping,&pose,&error),
+              "rejects an actor definition without a stable ID");
+        duplicate_part=actor_definition;
+        duplicate_part.parts[1].track_index=2;
+        check(!update_remaster_sprite_animation_actor(
+                  actor_catalog,duplicate_part,0,false,mapping,&pose,&error),
+              "rejects an actor binding outside the animation catalog");
+
+        RemasterSpriteAnimationCatalog mismatched_duration=actor_catalog;
+        mismatched_duration.tracks[1].frames[1].duration_ms=201;
+        RemasterSpriteAnimationActorDefinition two_parts=actor_definition;
+        check(!update_remaster_sprite_animation_actor(
+                  mismatched_duration,two_parts,0,false,mapping,&pose,&error),
+              "rejects actor tracks with different per-frame durations");
+        RemasterSpriteAnimationCatalog mismatched_source=actor_catalog;
+        mismatched_source.tracks[1].frames[0].source_frame_index=10;
+        mismatched_source.tracks[1].frames[1].source_frame_index=11;
+        check(!update_remaster_sprite_animation_actor(
+                  mismatched_source,two_parts,0,false,mapping,&pose,&error),
+              "rejects actor tracks from different captured source-frame ranges");
+        RemasterSpriteAnimationCatalog duplicate_oam=actor_catalog;
+        duplicate_oam.tracks[1].oam_index=5;
+        check(!update_remaster_sprite_animation_actor(
+                  duplicate_oam,two_parts,0,false,mapping,&pose,&error),
+              "rejects binding two segments that claim the same OAM slot");
+        RemasterSpriteAnimationCatalog wrong_identity=actor_catalog;
+        wrong_identity.source_rom_sha1="0000000000000000000000000000000000000000";
+        check(!update_remaster_sprite_animation_actor(
+                  wrong_identity,two_parts,0,false,mapping,&pose,&error),
+              "rejects actor catalogs from another ROM identity");
+        check(!update_remaster_sprite_animation_actor(
+                  actor_catalog,actor_definition,0,false,mapping,nullptr,&error),
+              "rejects a null actor pose output");
+
         check(!select_remaster_sprite_animation_frame(track,0,false,nullptr,&error),
               "rejects a null frame-index output pointer");
         check(!instantiate_remaster_animated_sprite(
