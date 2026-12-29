@@ -284,12 +284,24 @@ fora de ordem são recusados. A alteração do jogador e o cursor de observaçã
 só são confirmados quando a cena CPU aceita a pose. Essa ponte não deduz estado
 a partir de teclas, proximidade OAM, pixels ou endereços de RAM não verificados.
 
-A integração ao vivo ainda não está ativa: nesta revisão do submódulo
-`gbarecomp`, o PPU possui um observador de apresentação somente leitura, mas
-ele não é exposto ao port por `RunOptions`. O executável local também não
-fornece um evento confiável de movimento ou ação do personagem. Portanto, a
-ponte recebe estados de um sampler externo validado e ainda não é chamada pelo
-loop principal. O remaster permanece isolado da simulação original e dos saves.
+O patch versionado
+`patches/0004-title-presentation-frame-observer.patch` expõe esse observador
+ao port por `RunOptions::presentation_frame`. O callback recebe uma
+`PresentationFrameInfo` com frame do PPU e ponteiros `const` para EWRAM,
+IWRAM, IO, VRAM, OAM e paleta. Os ponteiros são emprestados e só podem ser lidos
+durante a chamada; o callback não pode guardá-los, bloquear ou alterar a
+memória do jogo. `presentation_restored` informa reset ou restauração de
+savestate para invalidar cursores do sampler. O script `build.sh` aplica o
+patch automaticamente à revisão fixada do submódulo, e o CI verifica que ele
+continua aplicável.
+
+A ponte de animação ainda não está ligada a um detector de movimento/ação:
+não temos um perfil validado de endereços e condições para identificar os
+estados reais de Swordcraft Story 2. O callback oferece agora o ponto seguro
+para um sampler específico do jogo, mas não inventa esses estados. Até que
+cada condição seja verificada por capturas e comportamento observável, a
+seleção automática de `idle`, `walk` ou `attack` continua desativada. O
+remaster permanece isolado da simulação original e dos saves.
 
 
 O importador C++ em `src/remaster/gba_sprite_catalog.*` lê o catálogo OBJ e
@@ -498,7 +510,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
 | `tests/` | Testes do scanner, captura TCP e renderização de BG/OBJ |
 | `build.sh`, `BUILD-WINDOWS.bat` | Compilação |
-| `patches/` | Correção no motor (CpuSet com ponteiro desalinhado) |
+| `patches/` | Correções locais no motor: CpuSet alinhado, escala inteira e callback de apresentação somente leitura |
 | `src/main.cpp` | Identificação do jogo e configuração do runtime |
 | `src/hard_mode.cpp` | Modo difícil |
 | `src/widescreen.cpp` | Tela 16:9 |
