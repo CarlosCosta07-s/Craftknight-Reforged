@@ -316,19 +316,34 @@ void hammer(int x, int centre_y) {
 
 void cutout(int sx, int sy, int w, int h, int dx, int dy, int scale,
             const std::unordered_set<std::uint32_t>& behind) {
-    std::vector<char> gone(w * h, 0);
-    std::vector<int> todo;
-    for (int i = 0; i < w; ++i) { todo.push_back(i); todo.push_back((h - 1) * w + i); }
-    for (int j = 0; j < h; ++j) { todo.push_back(j * w); todo.push_back(j * w + w - 1); }
+    // Reuse the flood-fill workspace between frames. The original version
+    // allocated two vectors and could enqueue the same border pixel many
+    // times on every render of the COMMAND page.
+    static std::vector<char> gone;
+    static std::vector<int> todo;
+    gone.assign(static_cast<std::size_t>(w) * h, 0);
+    todo.clear();
+    todo.reserve(static_cast<std::size_t>(w) * h);
+    const auto add = [&](int p) {
+        if (gone[p] || !behind.count(game(sx + p % w, sy + p / w))) return;
+        gone[p] = 1;
+        todo.push_back(p);
+    };
+    for (int i = 0; i < w; ++i) {
+        add(i);
+        add((h - 1) * w + i);
+    }
+    for (int j = 0; j < h; ++j) {
+        add(j * w);
+        add(j * w + w - 1);
+    }
     while (!todo.empty()) {
         const int p = todo.back();
         todo.pop_back();
-        if (gone[p] || !behind.count(game(sx + p % w, sy + p / w))) continue;
-        gone[p] = 1;
-        if (p % w > 0) todo.push_back(p - 1);
-        if (p % w < w - 1) todo.push_back(p + 1);
-        if (p >= w) todo.push_back(p - w);
-        if (p < w * (h - 1)) todo.push_back(p + w);
+        if (p % w > 0) add(p - 1);
+        if (p % w < w - 1) add(p + 1);
+        if (p >= w) add(p - w);
+        if (p < w * (h - 1)) add(p + w);
     }
     for (int j = 0; j < h; ++j)
         for (int i = 0; i < w; ++i)
