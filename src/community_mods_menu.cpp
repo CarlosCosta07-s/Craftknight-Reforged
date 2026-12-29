@@ -598,8 +598,9 @@ void compose() {
     if (features.empty()) {
         ui::text(80, 206, 34, "No community mods installed.", ui::kInk);
         ui::paragraph(80, 260, 650, 27, 36,
-            "Install a community .zip from the PC launcher's Mods page, then "
-            "start the game again. Native game options are not mods.", ui::kInk);
+            "Use Import ZIP to install a community package here, or use the PC "
+            "launcher's Mods page. Native game options are built into the game.",
+            ui::kInk);
     } else {
         const int end = std::min<int>(static_cast<int>(features.size()),
                                       g_scroll + kVisibleRows);
