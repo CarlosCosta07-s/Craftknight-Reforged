@@ -36,6 +36,18 @@ void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {
         with self.assertRaises(PatchError):
             patch_source_text("void draw_dashboard() { /* upstream changed */ }")
 
+    def test_missing_panel_contract_fails_closed(self):
+        incompatible = self.source.replace(
+            '    const LauncherPanel* ctrl_p = nullptr;\\n', ''
+        )
+        with self.assertRaises(PatchError):
+            patch_source_text(incompatible)
+
+    def test_dashboard_children_fill_available_height(self):
+        patched = patch_source_text(self.source)
+        self.assertIn('ImVec2(hero_w, 0.0f)', patched)
+        self.assertIn('ImVec2(0, 0.0f)', patched)
+
 
 if __name__ == "__main__":
     unittest.main()
