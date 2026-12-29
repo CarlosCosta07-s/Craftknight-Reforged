@@ -99,9 +99,6 @@ def validate_area_config(config: Any) -> dict[str, Any]:
             top = _finite_number(region["top"], f"{label}.top")
             if not y0 <= top < y1:
                 raise AreaValidationError(f"{label}.top must be inside the region's y range")
-        elif kind == "ramp":
-            # Kept explicit below for readability if the supported kinds grow.
-            pass
 
         if kind == "ramp":
             height = _finite_number(region["height"], f"{label}.height")
