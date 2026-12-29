@@ -88,15 +88,20 @@ jobs:
             --output "$RUNNER_TEMP/craftknight-launcher-imgui.cpp"
           test "$(grep -c 'CRAFTKNIGHT_GAME_HUB_LAYOUT_BEGIN' "$RUNNER_TEMP/craftknight-launcher-imgui.cpp")" -eq 1
           grep -q 'logical_w >= 980' "$RUNNER_TEMP/craftknight-launcher-imgui.cpp"
-      - name: Compile the native in-game menu integration
+      - name: Install SDL2 headers for native PC hook checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libsdl2-dev
+      - name: Compile native PC gameplay and menu hooks
         run: |
           git -C gbarecomp submodule update --init external/arm-recomp-core
           git -C gbarecomp submodule update --init external/shared-cores/recomp-presentation-core
           c++ -std=c++20 -Wall -Wextra -Wpedantic -fsyntax-only \
-            -I src -I src/ui \
+            -I/usr/include/SDL2 -I src -I src/ui \
             -I gbarecomp/src/runtime -I gbarecomp/src/armv4t \
             -I gbarecomp/src/gba -I gbarecomp/src \
             -I gbarecomp/external/arm-recomp-core/profiles/armv4t_gba \
             -I gbarecomp/external/shared-cores/recomp-presentation-core/include \
             -I recomp-ui/src \
-            src/community_mods_menu.cpp src/command_menu.cpp
+            src/main.cpp src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp \
+            src/command_menu.cpp src/settings_menu.cpp src/community_mods_menu.cpp
