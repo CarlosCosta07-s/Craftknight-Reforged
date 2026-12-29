@@ -106,6 +106,13 @@ The native game view and the PC menus are separate concerns. The original game
 continues to render and run on its native timing; the PC presentation layer
 organizes the same visual material into desktop-friendly screens.
 
+These features are part of the Craftknight executable, not a Mods package:
+COMMAND, Options, mouse navigation, widescreen and the built-in difficulty
+choices are registered directly by the title through its native C++ game
+configuration and runtime callbacks. The shared Mods catalog is disabled for
+this game's build. Player preferences are stored in `craftknight-settings.ini`
+and are kept separate from the original GBA save.
+
 - **Responsive layout:** usable at 16:9, ultrawide, and resizable window sizes;
   menus use the host overlay's full 16:9 canvas and remain independent of the
   GBA's 240x160 gameplay viewport.
@@ -139,8 +146,9 @@ implemented and tested:
 
 - Display: windowed/fullscreen, window size, aspect policy, UI scale, and
   original/PC-enhanced menu presentation.
-- Graphics: original pixels, optional xBR/ScaleFX filtering, and any future
-  high-resolution presentation that has a verified renderer path.
+- Graphics: original pixels, nearest-neighbour scaling, fullscreen fill and
+  the native widescreen aspect setting. Any future high-resolution presentation
+  must have a verified renderer path.
 - Input: keyboard remapping, gamepad remapping, mouse navigation, and focus
   preference when multiple devices are active.
 - Audio: master volume and independent music/effects controls only if the
@@ -173,10 +181,10 @@ persistence policy, and a test before it appears in the menu.
   (`src/command_menu.cpp`, `src/settings_menu.cpp`). Frames, parchment and
   cursor come from the running game; text uses Jersey 15 (OFL), an exception
   authorized by the project owner. Both drive the original menu with normal
-  button presses. These two PC screens are mandatory built-in components: the
-  in-game Options screen no longer has a switch to disable COMMAND, and the
-  Mods catalog rejects attempts to disable either menu feature. Other submenus
-  are still the original screens.
+  button presses. They are linked directly into the title executable and
+  cannot be disabled. Widescreen and difficulty are also native title systems;
+  none of these features requires a Mods package or plugin. Other submenus are
+  still the original screens.
 - The exact 16 MiB USA ROM identity was verified locally (SHA-1 and CRC32).
 - The scanner found 2,810 LZ77 candidates. In the selected 256-byte to 64-KiB
   range, 722 are 32-byte aligned and 139 are 64-byte aligned; the latter set
