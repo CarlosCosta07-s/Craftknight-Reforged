@@ -519,10 +519,6 @@ std::uint16_t input() {
     const std::vector<FeatureInfo> features = read_features();
     keep_selection_visible(features.size());
     const ui::Input& mouse = ui::input();
-    if (mouse.key == kInstallPackageScancode) {
-        import_package();
-        return 0x03FF;
-    }
 
     // Save-changing features expose an engine-owned warning. Require an
     // explicit confirmation before staging the requested activation.
@@ -541,6 +537,11 @@ std::uint16_t input() {
                     resolve_toggle_confirmation(false);
             }
         }
+        return 0x03FF;
+    }
+
+    if (mouse.key == kInstallPackageScancode) {
+        import_package();
         return 0x03FF;
     }
 
@@ -692,7 +693,9 @@ void compose() {
     }
 
     if (g_dirty)
-        ui::text(56, 660, 22, "Unsaved mod selections", ui::kRed);
+        ui::text(56, 660, 20,
+                 fit_text(g_status.empty() ? "Unsaved mod selections" : g_status,
+                          20, 738), ui::kRed);
     else if (!g_status.empty())
         ui::text(56, 660, 20, fit_text(g_status, 20, 738), ui::kInk);
     else
