@@ -1,7 +1,9 @@
 diff --git a/src/runtime/host_window.cpp b/src/runtime/host_window.cpp
 --- a/src/runtime/host_window.cpp
 +++ b/src/runtime/host_window.cpp
-@@ -1639,5 +1639,17 @@ PresentationLayout current_presentation_layout(Backend* b, int* out_w, int* out_h) {
+@@ -1642,9 +1642,21 @@ PresentationLayout current_presentation_layout(Backend* b, int* out_w, int* out_h) {
+         layout = b->resize_driven_view
+             ? compute_adaptive_presentation_layout(drawable_w, drawable_h, b->base_w, b->base_h)
              : compute_presentation_layout(drawable_w, drawable_h, b->base_w, b->base_h);
      }
  #endif
