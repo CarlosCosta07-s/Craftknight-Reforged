@@ -23,7 +23,7 @@ import math
 import re
 import sys
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Sequence
 
 try:
     from PIL import Image, ImageDraw, ImageFont
@@ -100,6 +100,7 @@ def tile_preview(
         flat_palette: list[int] = []
         for red, green, blue in palette_rgb:
             flat_palette.extend((red, green, blue))
+        flat_palette.extend([0] * (768 - len(flat_palette)))
         image.putpalette(flat_palette)
         image = image.convert("RGB")
     else:
