@@ -330,6 +330,12 @@ void apply_changes() {
 }
 
 void remove_package(const std::string& package_id, const std::string& version) {
+    PackageInfo current;
+    if (g_dirty || !read_package(package_id, current) ||
+        current.version != version || !current.removable || current.enabled) {
+        g_status = "Package state changed. Review its features before removing it.";
+        return;
+    }
     const auto* p = provider();
     if (!p || !p->remove_package || !p->commit ||
         !p->remove_package(p->ctx, package_id.c_str(), version.c_str())) {
@@ -511,7 +517,7 @@ void compose() {
             const int y = kFirstRowY + row * kRowStep;
             const bool selected = index == g_selected;
             if (selected) ui::framed(48, y - 22, 724, 46, ui::kLight, ui::kRim);
-            ui::text(72, y, 29, feature.name,
+            ui::text(72, y, 29, fit_text(feature.name, 29, 640),
                      feature.has_error ? ui::kRed : selected ? ui::kRed : ui::kInk,
                      Align::Left, true);
             ui::text(742, y, 24, feature.enabled ? "ON" : "OFF",
