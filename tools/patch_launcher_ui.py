@@ -22,8 +22,8 @@ DASHBOARD_INSERT = r"""
         logical_w >= 980 && game_p && ctrl_p) {
         const float available_w = ImGui::GetContentRegionAvail().x;
         const float gap = px(18.0f);
-        const float minimum_details_w = px(360.0f);
-        float hero_w = std::clamp(available_w * 0.47f, px(420.0f), px(560.0f));
+        const float minimum_details_w = px(350.0f);
+        float hero_w = std::clamp(available_w * 0.62f, px(520.0f), px(760.0f));
         if (available_w - hero_w - gap < minimum_details_w)
             hero_w = available_w - gap - minimum_details_w;
 
