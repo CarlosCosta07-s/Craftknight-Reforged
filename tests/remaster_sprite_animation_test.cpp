@@ -235,6 +235,50 @@ int main() {
             {"idle",idle_clip_catalog,actor_definition,true},
             {"walk",walk_clip_catalog,actor_definition,false}
         };
+
+        RemasterSpriteAnimationActorClipLibrary prepared_clips;
+        check(prepare_remaster_sprite_animation_actor_clip_library(
+                  actor_clips,400,&prepared_clips,&error),
+              "prepares and validates an immutable actor clip library once");
+        check(prepared_clips.actor_id()==400&&prepared_clips.clip_count()==2&&
+              !prepared_clips.empty(),
+              "prepared library retains actor identity and named clips");
+        RemasterSpriteAnimationActorClipLibrary invalid_prepared_clips;
+        check(!prepare_remaster_sprite_animation_actor_clip_library(
+                  duplicate_clip_ids,400,&invalid_prepared_clips,&error),
+              "rejects duplicate IDs while preparing a clip library");
+        check(!prepare_remaster_sprite_animation_actor_clip_library(
+                  actor_clips,0,&invalid_prepared_clips,&error),
+              "rejects clip library preparation without actor identity");
+        check(!prepare_remaster_sprite_animation_actor_clip_library(
+                  actor_clips,400,nullptr,&error),
+              "rejects null prepared library output");
+
+        RemasterSpriteAnimationActorPlayer prepared_player;
+        RemasterSpriteAnimationActorPose prepared_pose;
+        check(select_remaster_sprite_animation_actor_clip(
+                  prepared_clips,"idle",true,&prepared_player,&error),
+              "selects a clip from the prevalidated library");
+        check(advance_remaster_sprite_animation_actor_player(
+                  prepared_clips,100,mapping,&prepared_player,&prepared_pose,&error)&&
+              prepared_player.elapsed_ms==100&&prepared_pose.source_frame_index==1,
+              "advances a prepared clip using its cached duration");
+        check(select_remaster_sprite_animation_actor_clip(
+                  prepared_clips,"walk",true,&prepared_player,&error)&&
+              advance_remaster_sprite_animation_actor_player(
+                  prepared_clips,100,mapping,&prepared_player,&prepared_pose,&error)&&
+              prepared_pose.sprites[0].texture.texels[0].r==85,
+              "switches named clips through the prepared runtime library");
+        Scene prepared_scene;
+        prepared_scene.sprites.push_back(unrelated);
+        RemasterSpriteAnimationActorPlayer prepared_scene_player;
+        check(select_remaster_sprite_animation_actor_clip(
+                  prepared_clips,"idle",true,&prepared_scene_player,&error)&&
+              update_remaster_sprite_animation_actor_scene(
+                  prepared_clips,0,mapping,&prepared_scene_player,&prepared_scene,&error)&&
+              prepared_scene.sprites.size()==3,
+              "updates the CPU scene directly from the prepared clip library");
+
         RemasterSpriteAnimationActorPlayer actor_player;
         RemasterSpriteAnimationActorPose controlled_pose;
         check(select_remaster_sprite_animation_actor_clip(
