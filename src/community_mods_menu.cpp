@@ -457,6 +457,13 @@ void edit_option(const FeatureInfo& feature, int option_index, int direction) {
             static_cast<std::uint64_t>(option.max_value) -
             static_cast<std::uint64_t>(option.min_value);
         const std::uint64_t step = static_cast<std::uint64_t>(option.step);
+        const std::uint64_t offset =
+            static_cast<std::uint64_t>(current) -
+            static_cast<std::uint64_t>(option.min_value);
+        if (offset % step != 0) {
+            g_status = "The current numeric value does not match its declared step.";
+            return;
+        }
         const std::int64_t aligned_maximum =
             option.max_value - static_cast<std::int64_t>(span % step);
         if (current > aligned_maximum) {
