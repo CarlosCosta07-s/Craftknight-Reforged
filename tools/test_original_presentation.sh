@@ -39,20 +39,36 @@ if ! grep -Fq 'layout = {0, 0, drawable_w, drawable_h, 0};' "$HOST_WINDOW_CPP"; 
     echo "Fullscreen regression: nearest-neighbour fill policy is missing." >&2
     exit 1
 fi
-MOD_RUNTIME_CPP="$ENGINE_DIR/src/runtime/mod_runtime.cpp"
-if ! grep -Fq 'bool mandatory = false;' "$MOD_RUNTIME_CPP" ||
-   ! grep -Fq 'return feature.mandatory ||' "$MOD_RUNTIME_CPP" ||
-   ! grep -Fq 'feature->mandatory && !enabled' "$MOD_RUNTIME_CPP"; then
-    echo "PC menu regression: mandatory mod feature policy is incomplete." >&2
+GAME_NATIVE_FILES=(
+    "$ROOT_DIR/src/main.cpp"
+    "$ROOT_DIR/src/widescreen.cpp"
+    "$ROOT_DIR/src/hard_mode.cpp"
+    "$ROOT_DIR/src/command_menu.cpp"
+    "$ROOT_DIR/src/settings_menu.cpp"
+    "$ROOT_DIR/src/mouse_menu.cpp"
+)
+if grep -Eq 'mod_game_id|mod_owns_adaptive_view|GBA_MOD_CONSTRUCTOR|gba_mod_register_activation_plugin|gba_mod_option_value' "${GAME_NATIVE_FILES[@]}"; then
+    echo "Native PC regression: a built-in title feature still depends on the Mods catalog." >&2
     exit 1
 fi
-if grep -Fq 'PC command menu' "$ROOT_DIR/src/settings_menu.cpp"; then
-    echo "PC menu regression: a disable switch remains in the Options screen." >&2
+if ! grep -Fq 'adaptive_view_enabled_provider = adaptive_view_enabled' "$ROOT_DIR/src/widescreen.cpp"; then
+    echo "Native PC regression: widescreen is not controlled by the title settings provider." >&2
     exit 1
 fi
-MANIFEST="$ROOT_DIR/mods/preloaded/packages/craftknight.display-enhancements/1.2.0/manifest.toml"
-if ! grep -A8 '^id = "pixel-smoothing"' "$MANIFEST" | grep -q 'default_enabled = false'; then
-    echo "Original Mode regression: optional smoothing is not disabled by default." >&2
+if ! grep -Fq 'opts.adaptive_view_enabled_provider' "$ENGINE_DIR/src/runtime/runtime.cpp"; then
+    echo "Native PC regression: the runtime does not consume the title-owned view setting." >&2
+    exit 1
+fi
+if ! grep -Fq 'set(GBARECOMP_ENABLE_MODS OFF' "$ENGINE_DIR/cmake/GbaGame.cmake"; then
+    echo "Native PC regression: the package Mods catalog is still enabled for this build." >&2
+    exit 1
+fi
+if ! grep -Fq 'set(GBARECOMP_ENABLE_PIXEL_FILTERS OFF' "$ROOT_DIR/CMakeLists.txt"; then
+    echo "Native PC regression: package-based pixel filters are still enabled." >&2
+    exit 1
+fi
+if grep -Fq 'gbarecomp_target_pixel_smoothing' "$ROOT_DIR/CMakeLists.txt"; then
+    echo "Native PC regression: smoothing is still registered as a package plugin." >&2
     exit 1
 fi
 
