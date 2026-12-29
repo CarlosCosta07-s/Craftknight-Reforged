@@ -38,6 +38,26 @@ struct RemasterSpriteAnimationCatalog {
     std::vector<RemasterSpriteAnimationTrack> tracks;
 };
 
+// Actor membership is explicit data authored by the caller. OAM proximity,
+// texture similarity and palette matches are never used to infer that two
+// hardware slots belong to the same character.
+struct RemasterSpriteAnimationActorPart {
+    std::size_t track_index=0;
+    std::uint32_t sprite_id=0;
+};
+
+struct RemasterSpriteAnimationActorDefinition {
+    std::uint32_t actor_id=0;
+    std::vector<RemasterSpriteAnimationActorPart> parts;
+};
+
+struct RemasterSpriteAnimationActorPose {
+    std::uint32_t actor_id=0;
+    std::uint16_t source_frame_index=0;
+    std::uint64_t elapsed_ms=0;
+    std::vector<PixelSprite> sprites;
+};
+
 // Reads the bounded SNANIM01 v1 runtime pack produced by
 // tools/pack_gba_animation_tracks.py. The pack is local build output; the
 // embedded source identity must be the pinned USA ROM.
@@ -67,6 +87,18 @@ bool instantiate_remaster_animated_sprite(
     const ScreenWorldMapping& mapping,
     PixelSprite* output,
     std::uint16_t* source_frame_index=nullptr,
+    std::string* error=nullptr);
+
+// Updates all explicitly bound OAM parts using one shared actor clock. Tracks
+// must describe the same captured source-frame interval and frame durations,
+// otherwise the actor definition is rejected rather than visually desynced.
+bool update_remaster_sprite_animation_actor(
+    const RemasterSpriteAnimationCatalog& catalog,
+    const RemasterSpriteAnimationActorDefinition& definition,
+    std::uint64_t elapsed_ms,
+    bool loop,
+    const ScreenWorldMapping& mapping,
+    RemasterSpriteAnimationActorPose* output,
     std::string* error=nullptr);
 
 }  // namespace craftknight::remaster
