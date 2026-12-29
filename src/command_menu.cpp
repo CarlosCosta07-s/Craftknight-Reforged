@@ -50,9 +50,8 @@ constexpr Entry kMenu[kEntries] = {
     {"Options", 2, 3, 555, "Game, video, controls and difficulty settings."},
 };
 
-bool g_enabled = false;   // set by the Mods page
-int g_override = -1;      // set on the Options screen
-bool enabled() { return g_override >= 0 ? g_override != 0 : g_enabled; }
+bool g_enabled = false;   // activated as a mandatory built-in PC interface feature
+bool enabled() { return g_enabled; }
 bool g_visible = false;
 int g_selected = 0;
 bool g_disabled[2][7] = {};
@@ -243,9 +242,16 @@ void compose() {
     ui::hammer(52, kMenu[g_selected].y);
 
     // Level, class, HP and the three weapons exactly as the game draws them.
-    std::unordered_set<std::uint32_t> paper;
-    for (int x = 98; x < 116; ++x)
-        for (int y = 24; y < 120; ++y) paper.insert(ui::game(x, y));
+    // The paper background colors do not change while the COMMAND art is
+    // active. Cache this tiny palette instead of rebuilding a hash set on
+    // every emulated frame.
+    static const std::unordered_set<std::uint32_t> paper = [] {
+        std::unordered_set<std::uint32_t> colors;
+        colors.reserve(64);
+        for (int x = 98; x < 116; ++x)
+            for (int y = 24; y < 120; ++y) colors.insert(ui::game(x, y));
+        return colors;
+    }();
     ui::text(524, 132, 46, guest_string(kCharacter + 4, 10), ui::kInk, Align::Left, true);
     ui::cutout(122, 16, 112, 86, 514, 162, 4, paper);
 
@@ -312,9 +318,12 @@ void configure_command_menu(gbarecomp::RunOptions& opts) {
 }  // namespace craftknight
 
 namespace craftknight::features {
-bool command_menu() { return enabled(); }
+bool command_menu() { return true; }
 void set_command_menu(bool on) {
+    // Kept for compatibility with older settings files/API callers. The
+    // replacement COMMAND menu is a required part of the PC port.
+    (void)on;
     ui::watch_input();
-    g_override = on;
+    g_enabled = true;
 }
 }  // namespace craftknight::features
