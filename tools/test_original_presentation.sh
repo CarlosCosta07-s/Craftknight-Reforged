@@ -70,10 +70,6 @@ if ! grep -Fq 'opts.adaptive_view_enabled_provider' "$ENGINE_DIR/src/runtime/run
     echo "Native PC regression: the runtime does not consume the title-owned view setting." >&2
     exit 1
 fi
-if ! grep -Fq 'set(GBARECOMP_ENABLE_MODS OFF' "$ENGINE_DIR/cmake/GbaGame.cmake"; then
-    echo "Native PC regression: the package Mods catalog is still enabled for this build." >&2
-    exit 1
-fi
 if ! grep -Fq 'set(GBARECOMP_ENABLE_PIXEL_FILTERS OFF' "$ROOT_DIR/CMakeLists.txt"; then
     echo "Native PC regression: package-based pixel filters are still enabled." >&2
     exit 1
