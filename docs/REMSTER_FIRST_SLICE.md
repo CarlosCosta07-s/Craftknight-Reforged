@@ -266,8 +266,8 @@ Any context or target failure must return to Original Mode.
 
 ## What the current code provides
 
-`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The dedicated remaster CI workflow passed on commit `538af00`: all eight
-C++ CTest suites and 83 Python asset/capture/provenance/texture-packing/
+`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The dedicated remaster CI workflow passed on commit `385b887`: all eight
+C++ CTest suites and 98 Python asset/capture/provenance/texture-packing/
 preview-comparison tests were green. The C++ suite includes the `SNRTX001 v2`
 and `SNTMAP01 v2` readers, calibrated flat tilemap mesh builder, scene
 assembly, and equal-depth BG/OBJ composition rules. These results verify the
