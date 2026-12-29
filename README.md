@@ -185,8 +185,10 @@ exata no endereço de mapa e nos blocos de caracteres/paleta indicados pelos
 registradores BG ativos. Ela também cruza tiles CG com a região OBJ da VRAM e
 as entradas OAM regulares, incluindo bancos de paleta e mapeamento 1D/2D.
 O resultado é uma lista de candidatos, não uma declaração definitiva de
-ownership; affine OBJ, composição completa da cena e relações de animação
-ainda exigem revisão.
+ownership. A ferramenta de prévia composta renderiza um par SC/CG somente
+quando ele aparece no relatório de captura e valida as referências de tile e
+paleta; affine OBJ, composição completa da cena e relações de animação ainda
+exigem revisão.
 
 Os recursos decodificados, imagens de contato, capturas VRAM/paleta/OAM e
 screenshots ficam em `build/`, nunca no Git. Consulte
@@ -202,6 +204,8 @@ python tools/scan_gba_graphics.py caminho/para/SummonNight2.gba --out build/asse
 python tools/render_gba_tile_atlas.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --out build/asset-audit/previews --mode both --palette-bank 0
 python tools/capture_gba_ui_state.py --label title-screen
 python tools/match_gba_graphics_capture.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --capture build/ui-captures --out build/asset-audit/title-screen-matches.json
+# Choose the SC offset, CG offset and BG number from the match report.
+python tools/render_gba_resource_pair.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --matches build/asset-audit/title-screen-matches.json --screen-rom-offset 0x... --graphics-rom-offset 0x... --bg 0 --out build/asset-audit/title-screen-pair.png
 ```
 
 O CMake oferece os alvos opcionais `CraftknightAssetAudit`,
@@ -621,7 +625,8 @@ capturas ao vivo de VRAM, paletas, OAM e tela.
 | `tools/render_gba_tile_atlas.py` | Gera prévias coloridas CG4/CG8 com paleta BGR555 |
 | `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
 | `tools/match_gba_graphics_capture.py` | Correlaciona SC/CG com BG, OBJ, paletas e OAM da captura |
-| `tools/match_gba_graphics_capture.py` | Correlaciona SC/CG com VRAM, paletas e registradores BG de uma captura |
+| `tools/match_gba_graphics_capture.py` | Correlaciona recursos SC/CG com BG, OBJ, paletas e OAM da captura |
+| `tools/render_gba_resource_pair.py` | Renderiza a prévia de um par SC/CG validado pela captura |
 | `tools/capture_gba_animation_sequence.py` | Captura sequências ordenadas de snapshots com hashes e índice local |
 | `tools/analyze_gba_animation_sequence.py` | Valida capturas e gera trilhas de continuidade por índice OAM |
 | `tools/pack_gba_animation_tracks.py` | Empacota trilhas OBJ completas para o runtime C++ de animação |
