@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -58,6 +59,24 @@ struct RemasterSpriteAnimationActorPose {
     std::vector<PixelSprite> sprites;
 };
 
+struct RemasterSpriteAnimationActorClip {
+    // Caller-authored state label, for example "idle", "walk" or "attack".
+    std::string id;
+    std::shared_ptr<const RemasterSpriteAnimationCatalog> catalog;
+    RemasterSpriteAnimationActorDefinition actor;
+    bool loop=true;
+};
+
+// Playback position is owned by the caller and advanced with an explicit
+// delta. The active clip ID is stable even if the clip library is reordered.
+struct RemasterSpriteAnimationActorPlayer {
+    std::uint32_t actor_id=0;
+    std::string active_clip_id;
+    std::uint64_t elapsed_ms=0;
+    bool finished=false;
+};
+
+
 // Reads the bounded SNANIM01 v1 runtime pack produced by
 // tools/pack_gba_animation_tracks.py. The pack is local build output; the
 // embedded source identity must be the pinned USA ROM.
@@ -103,6 +122,28 @@ bool update_remaster_sprite_animation_actor(
 
 // Replaces sprite IDs belonging to the actor pose in an isolated CPU Scene,
 // preserving unrelated scene sprites. Part sprite IDs must remain stable.
+
+// Validates a set of caller-named clips for one actor. Every clip must map
+// the same stable sprite IDs so changing states cannot leave stale body parts.
+bool select_remaster_sprite_animation_actor_clip(
+    const std::vector<RemasterSpriteAnimationActorClip>& clips,
+    std::uint32_t actor_id,
+    const std::string& clip_id,
+    bool restart,
+    RemasterSpriteAnimationActorPlayer* player,
+    std::string* error=nullptr);
+
+// Advances the active clip by caller-supplied elapsed milliseconds and emits
+// a synchronized actor pose. Looping clips wrap; one-shots hold their final
+// captured frame. No blend or synthetic intermediate pixels are generated.
+bool advance_remaster_sprite_animation_actor_player(
+    const std::vector<RemasterSpriteAnimationActorClip>& clips,
+    std::uint64_t delta_ms,
+    const ScreenWorldMapping& mapping,
+    RemasterSpriteAnimationActorPlayer* player,
+    RemasterSpriteAnimationActorPose* output,
+    std::string* error=nullptr);
+
 bool apply_remaster_sprite_animation_actor_pose(
     Scene* scene,
     const RemasterSpriteAnimationActorPose& pose,
