@@ -18,6 +18,11 @@ from typing import Any
 RESOURCE_HEADER_SIZE = 32
 BG_PALETTE_BYTES = 512
 OBJ_VRAM_BASE = 0x10000
+OBJ_SIZES = {
+    0: ((8, 8), (16, 16), (32, 32), (64, 64)),
+    1: ((16, 8), (32, 8), (32, 16), (64, 32)),
+    2: ((8, 16), (8, 32), (16, 32), (32, 64)),
+}
 MAX_MATCHES_PER_RESOURCE = 16
 
 
@@ -48,7 +53,7 @@ def find_all(haystack: bytes, needle: bytes, limit: int = MAX_MATCHES_PER_RESOUR
     return matches
 
 
-def _read_capture(capture_dir: Path) -> tuple[dict[str, Any], bytes, bytes, bytes]:
+def _read_capture(capture_dir: Path) -> tuple[dict[str, Any], bytes, bytes, bytes, bytes]:
     manifests = sorted(capture_dir.glob("*.json"))
     if len(manifests) != 1:
         raise CaptureMatchError(
@@ -72,7 +77,7 @@ def _read_capture(capture_dir: Path) -> tuple[dict[str, Any], bytes, bytes, byte
             raise CaptureMatchError(f"{name} region length does not match capture manifest")
         return data
 
-    return manifest, read_region("vram"), read_region("palette"), read_region("io")
+    return manifest, read_region("vram"), read_region("palette"), read_region("io"), read_region("oam")
 
 
 def _check_identity(index: dict[str, Any], capture: dict[str, Any]) -> None:
