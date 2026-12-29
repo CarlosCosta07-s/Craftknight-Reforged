@@ -7,8 +7,11 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image
 
+from unittest.mock import patch
+
 from tools.capture_gba_ui_state import (
     DebugClient,
+    capture,
     decode_hex_response,
     read_region,
     safe_label,
@@ -62,6 +65,54 @@ class CaptureHelpersTests(unittest.TestCase):
         thread.join(timeout=2)
         self.assertEqual(result, bytes(range(0, 10)))
         self.assertEqual([item["len"] for item in requests], [4, 4, 2])
+
+    def test_capture_includes_verified_rom_identity_and_optional_ram_regions(self):
+        requests = []
+
+        class FakeClient:
+            def __init__(self, host, port, timeout):
+                self.closed = False
+
+            def request(self, command, **fields):
+                requests.append((command, fields))
+                if command == "screenshot":
+                    rgb = bytes(240 * 160 * 3)
+                    return {"ok": True, "w": 240, "h": 160, "data": rgb.hex()}
+                if command in ("ppu_state", "get_registers"):
+                    return {"ok": True}
+                address = int(fields["addr"], 16)
+                count = fields["len"]
+                value = (address >> 24) & 0xFF
+                return {"ok": True, "data": bytes([value]) * count}
+
+            def close(self):
+                self.closed = True
+
+        with TemporaryDirectory() as temp:
+            out_dir = Path(temp)
+            with patch("tools.capture_gba_ui_state.DebugClient", FakeClient):
+                manifest = capture(
+                    "127.0.0.1", 19842, "state-sample", out_dir,
+                    include_ewram=True, include_iwram=True,
+                )
+
+            self.assertEqual(
+                manifest["rom_identity"],
+                {
+                    "sha1": "cbc4382b1fff2e1b2d3112ae8fbf290aec662121",
+                    "crc32": "1EAC1F48",
+                    "game_code": "BSKE",
+                },
+            )
+            self.assertEqual(manifest["regions"]["ewram"]["bytes"], 256 * 1024)
+            self.assertEqual(manifest["regions"]["iwram"]["bytes"], 32 * 1024)
+            self.assertEqual(manifest["regions"]["iwram"]["base_address"], "0x03000000")
+            self.assertEqual((out_dir / "state-sample.iwram.bin").stat().st_size, 32 * 1024)
+            self.assertTrue(any(command == "read_iwram" for command, _ in requests))
+            self.assertEqual(
+                (out_dir / "state-sample.iwram.bin").read_bytes()[0],
+                0x03,
+            )
 
     def test_rejects_tcp_response_with_wrong_length(self):
         requests = []
