@@ -15,10 +15,12 @@
 
 #include "gba_bus.h"
 #include "gba_ppu.h"
-#include "mod_runtime.h"
 #include "runtime_bus_bridge.h"
 
+#include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <string>
 
 namespace {
 constexpr int kWidth = 284;                       // 16:9 at 160 lines
@@ -32,9 +34,33 @@ struct Layer {
     std::uint16_t tile_base = 0;        // added by the game's ring copy
 };
 Layer g_layers[3];  // index = BG number; only 1 and 2 are used
-bool g_requested = false;  // set by the Mods page
-int g_override = -1;       // set on the Options screen
-bool wanted() { return g_override >= 0 ? g_override != 0 : g_requested; }
+bool g_requested = true;  // Widescreen is a built-in PC presentation setting.
+bool g_settings_loaded = false;
+
+void load_native_setting() {
+    if (g_settings_loaded) return;
+    g_settings_loaded = true;
+    const std::string directory = gbarecomp::host_settings::config_dir();
+    const std::string path =
+        (directory.empty() ? std::string(".") : directory) +
+        "/craftknight-settings.ini";
+    std::ifstream input(path);
+    for (std::string line; std::getline(input, line);) {
+        const std::size_t equals = line.find('=');
+        if (equals == std::string::npos) continue;
+        if (line.substr(0, equals) == "widescreen") {
+            g_requested = std::atoi(line.c_str() + equals + 1) != 0;
+            break;
+        }
+    }
+}
+
+bool wanted() {
+    load_native_setting();
+    return g_requested;
+}
+
+bool adaptive_view_enabled() { return wanted(); }
 
 std::uint16_t u16(const std::uint8_t* p) {
     std::uint16_t v;
@@ -103,16 +129,21 @@ int margin_tile(int bg, int x, int y, std::uint16_t* entry) {
     return gba::kWsTilemapReplace;
 }
 
+bool valid_field_scene(const std::uint8_t* io, const std::uint8_t* ewram,
+                       const std::uint8_t* iwram) {
+    if (!io || !ewram || !iwram) return false;
+    const std::uint16_t display = u16(io);
+    // Mode 0, BG1-3 on, no windows, not force-blanked. The two world maps
+    // must both match their live VRAM ring before exposing additional columns.
+    return (display & 0xE087u) == 0 && (display & 0x0E00u) == 0x0E00u &&
+           read_layer(1, io, ewram, iwram, g_layers[1]) &&
+           read_layer(2, io, ewram, iwram, g_layers[2]);
+}
+
 void frame(const gbarecomp::ExtendedViewFrameInfo* info) {
-    bool field = false;
     gba::GbaBus* bus = gbarecomp::active_bus();
-    if (bus && info->io && info->io_size >= 0x20) {
-        const std::uint16_t display = u16(info->io);
-        // Mode 0, BG1-3 on, no windows, not force-blanked.
-        field = (display & 0xE087u) == 0 && (display & 0x0E00u) == 0x0E00u &&
-                read_layer(1, info->io, bus->ewram_ptr(), bus->iwram_ptr(), g_layers[1]) &&
-                read_layer(2, info->io, bus->ewram_ptr(), bus->iwram_ptr(), g_layers[2]);
-    }
+    const bool field = bus && info && info->io_size >= 0x20 &&
+        valid_field_scene(info->io, bus->ewram_ptr(), bus->iwram_ptr());
     const auto policy = craftknight::widescreen::make_margin_policy(wanted(), field);
     gba::g_ws_tilemap_provider = policy.publish_tilemap_provider ? margin_tile : nullptr;
     gba::g_ws_authored_margin_layers = policy.authored_layers ? 1 : 0;
@@ -120,19 +151,15 @@ void frame(const gbarecomp::ExtendedViewFrameInfo* info) {
     gba::g_ws_pillarbox = policy.pillarbox ? 1 : 0;
 }
 
-void reset() {
-    const bool was_requested = wanted();
-    g_requested = false;
-    if (!was_requested) return;
-    if (gba::g_ws_tilemap_provider == margin_tile)
-        gba::g_ws_tilemap_provider = nullptr;
-    gba::g_ws_authored_margin_layers = 0;
-    gba::g_ws_obj_native_clip = 0;
-    gba::g_ws_pillarbox = 0;
-}
-void activate() {
-    g_requested = true;
-    gba_mod_set_view_width(wanted() ? kWidth : 240);
+void presentation_request(gbarecomp::RunOptions::PresentationRequest* request) {
+    if (!request) return;
+    gba::GbaBus* bus = gbarecomp::active_bus();
+    const bool field = bus && valid_field_scene(
+        bus->io().raw(), bus->ewram_ptr(), bus->iwram_ptr());
+    // Keep unsupported battles/menus at their exact native GBA composition.
+    // The host's fullscreen presenter fills the desktop without linear filtering.
+    request->native_view = !wanted() || !field;
+    request->black_bars = false;
 }
 }  // namespace
 
@@ -144,16 +171,18 @@ GBA_MOD_CONSTRUCTOR(register_craftknight_widescreen) {
 namespace craftknight::features {
 bool widescreen() { return wanted(); }
 void set_widescreen(bool on) {
-    g_override = on;
-    gba_mod_set_view_width(on ? kWidth : 240);
-    gbarecomp::host_settings::set_wide_view(on);
+    load_native_setting();
+    g_requested = on;
 }
 }  // namespace craftknight::features
 
 namespace craftknight {
 void configure_widescreen(gbarecomp::RunOptions& opts) {
     opts.max_view_width = kWidth;
-    opts.mod_owns_adaptive_view = true;  // the Mods switch is authoritative
+    opts.max_resize_view_width = kWidth;
+    opts.resize_driven_view = true;
+    opts.adaptive_view_enabled_provider = adaptive_view_enabled;
     opts.extended_view_frame = frame;
+    opts.presentation_request = presentation_request;
 }
 }  // namespace craftknight
