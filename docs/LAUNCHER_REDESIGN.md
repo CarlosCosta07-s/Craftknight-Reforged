@@ -18,22 +18,25 @@ Gold, parchment, and medieval ornamental frames are not part of the launcher UI.
 The target page is composed of:
 
 - A compact top navigation for Jogar, Configurações, Mods, and Ferramentas. A separate library browser is outside this single-game launcher's current scope.
-- A large hero area for the game's own artwork, title, and PC-port identity.
-- A clear Player 1 controller panel with the detected device, connection state, and Configure action.
-- Supporting information for ROM verification, PC-port status, and game/session details only when those values are available from the runtime.
-- A persistent bottom action area with the existing skip-launcher preference and a prominent green JOGAR action.
+- A large game-art/game-information card.
+- A supporting Player 1 area with the detected device, connection state, and Configure action.
+- Optional system panels under the controller when the active profile provides them.
+- A persistent bottom action area with the existing skip-launcher preference and the green JOGAR action.
 
-The desktop layout should reflow at smaller window sizes. The hero and controller panel can stack, but buttons and status must remain readable and reachable. The same palette should carry through the Settings, Mods, and Assist Tools pages.
+The page must reflow at smaller window sizes. The hero and controller panels can stack, but buttons and status must remain readable and reachable. The same palette should carry through Settings, Mods, and Assist Tools.
 
 ## Implemented
 
 - Per-game palette at `assets/launcher/theme_game.ini`.
 - CMake post-build staging to `assets/theme_game.ini`, read by the pinned `recomp-ui` launcher.
+- A Craftknight-only dashboard composition patch in `tools/patch_launcher_ui.py`. CMake builds a generated copy of the pinned ImGui launcher translation unit; the original `recomp-ui` submodule checkout is not modified.
+- On wide GBA launcher windows (at least 980 logical pixels), the game/artwork card gets a larger left column and the controller plus available system panels are grouped on the right. Other profiles and narrow windows keep the shared upstream layout.
+- A small unit test suite covers patch insertion, idempotency, and safe failure when the upstream source shape changes.
 - Optional local artwork inputs:
   - `CRAFTKNIGHT_LAUNCHER_BOXART`: local 24-bit or 32-bit TGA staged as `assets/img/boxart.tga`.
   - `CRAFTKNIGHT_LAUNCHER_BRAND`: local 32-bit TGA staged as `assets/img/brand_game.tga`.
 
-Artwork is not bundled into the public repository. Supply local artwork that you are entitled to use when configuring a build:
+To use the supplied cover, place `SummonNight2_BoxArt.tga` at `assets/launcher/SummonNight2_BoxArt.tga`; CMake auto-detects it when no explicit box-art path is set. Alternatively pass an explicit local TGA path:
 
 ```sh
 cmake -S . -B build \
@@ -41,12 +44,14 @@ cmake -S . -B build \
   -DCRAFTKNIGHT_LAUNCHER_BRAND=/path/to/your/brand.tga
 ```
 
-## Remaining renderer work
+Artwork is not bundled into the public repository. Use locally supplied material that you are entitled to use.
 
-The per-game palette and optional assets are integrated, but they do not by themselves rearrange the launcher into the complete game-page composition. The launcher renderer lives in the pinned `recomp-ui` submodule; this repository's `src/ui/` is used for in-game PC menus. The next implementation step is therefore a project-owned launcher-renderer extension/fork or a clean upstream extension point, not edits to the in-game menu files.
+## Remaining work
 
-That work must preserve the real launcher actions and state: ROM selection and verification, controller discovery/configuration, Settings, Mods, Assist Tools, skip-on-boot persistence, Play, and quit. Any session/build metadata shown must come from real data; omit it rather than display a made-up status or timestamp.
+The first renderer slice creates a responsive two-column game page while retaining the upstream model and all existing action callbacks. It is not yet a full-bleed store-style hero with a separate synopsis, screenshots carousel, or library browser. Those elements should be added only when the launcher has reliable data/artwork and real actions to back them.
 
-## Validation still required
+The next visual pass should refine the game card and supporting cards, then compare the live Windows executable at wide and narrow window sizes. Any future renderer change must preserve ROM selection/verification, controller discovery/configuration, Settings, Mods, Assist Tools, skip-on-boot persistence, Play, quit, and error handling. No placeholder status, session time, install size, or progress indicator should be invented.
 
-The files are committed, but the rebuilt Windows executable has not yet been launched here. The next visual validation must check wide and narrow windows, missing and verified ROM states, connected and disconnected controllers, keyboard/gamepad focus, and every existing launcher page. The original game startup and save behavior must remain unchanged.
+## Validation status
+
+The patch-generation script has been checked for syntax, insertion, idempotency, and fail-closed behavior. The Windows executable has not yet been rebuilt and launched with the new dashboard, so its visual layout, focus movement, and controller behavior still require an in-game validation pass.
