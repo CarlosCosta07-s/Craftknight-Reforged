@@ -113,7 +113,36 @@ the caller's calibrated `ScreenWorldMapping`. The helper supports looping or
 holding the final sample, preserves RGBA texels, OAM flips, priority and slot
 index, and bypasses surface lighting/fog. It does not interpolate between
 frames. This is a tested CPU-runtime bridge only: it is not connected to the
-game window, the game clock, or an in-game animation controller.
+game window or the game clock.
+
+### Explicit multi-slot actor assembly
+
+A character can occupy several OAM slots. Grouping is therefore explicit; the
+runtime does not infer actor identity from screen proximity, matching palette
+or similar textures. Bind the verified track indices to stable runtime sprite
+IDs and evaluate the entire actor on one elapsed-time clock:
+
+```cpp
+RemasterSpriteAnimationActorDefinition actor;
+actor.actor_id = 1;
+actor.parts = {{0, 1001}, {1, 1002}}; // track_index, sprite_id
+
+RemasterSpriteAnimationActorPose pose;
+if (update_remaster_sprite_animation_actor(
+        animation_catalog, actor, elapsed_ms, true,
+        scene_mapping, &pose, &error)) {
+    apply_remaster_sprite_animation_actor_pose(&scene, pose, &error);
+}
+```
+
+The actor updater requires every bound track to have the same captured source
+frame range and identical per-sample durations. It rejects missing/duplicate
+slots, duplicate track bindings, invalid sprite IDs and mismatched timelines
+instead of assembling a desynchronized pose. The scene application replaces
+the pose's stable sprite IDs and preserves unrelated scene sprites. Track
+membership must be established from verified captures; this API does not
+recognize a semantic character automatically. It remains an offline CPU
+renderer facility, not an in-game actor controller.
 
 ## Sprite texture bridge
 
@@ -302,9 +331,9 @@ Any context or target failure must return to Original Mode.
 
 ## What the current code provides
 
-`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The dedicated remaster CI workflow passed on commit `b9372a9`: all nine
+`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The dedicated remaster CI workflow passed on commit `01cfa4f`: all nine
 C++ CTest suites and 111 Python asset/capture/provenance/texture-packing/
-preview-comparison/animation-pack tests were green. The C++ suite includes the `SNRTX001 v2`
+preview-comparison/animation-pack tests were green. The C++ animation suite also checks synchronized multi-slot actor assembly and safe updates to the CPU scene. The C++ suite includes the `SNRTX001 v2`
 and `SNTMAP01 v2` readers, calibrated flat tilemap mesh builder, scene
 assembly, and equal-depth BG/OBJ composition rules. These results verify the
 isolated CPU renderer and local inspection tools, not an in-game scene or
