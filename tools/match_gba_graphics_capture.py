@@ -521,7 +521,15 @@ def match_resources(
         "capture_label": capture.get("label"),
         "capture_timestamp_utc": capture.get("captured_at_utc"),
         "bg_configuration": active_bgs,
-        "match_method": "byte-exact VRAM/palette matches constrained by active BG registers",
+        "obj_configuration": {
+            "mapping_1d": bool(dispcnt & (1 << 6)),
+            "regular_sprite_count": len(active_obj_sprites),
+            "affine_sprites_skipped": sum(
+                1 for index in range(128)
+                if read_u16(oam, index * 8) & (1 << 8)
+            ),
+        },
+        "match_method": "byte-exact VRAM/palette matches constrained by active BG registers and regular OAM tile ranges",
         "matched_screen_resources": matched_screens,
         "matched_character_graphics": matched_graphics,
         "same_bg_resource_candidates": associations,
@@ -535,12 +543,18 @@ def match_resources(
                 bool(item.get("bg_char_matches")) for item in matched_graphics
             ),
             "same_bg_resource_candidates": len(associations),
+            "character_resources_at_obj_vram": sum(
+                bool(item.get("obj_tile_vram_offsets")) for item in matched_graphics
+            ),
+            "obj_sprite_candidates": sum(
+                len(item.get("obj_sprite_matches", [])) for item in matched_graphics
+            ),
         },
         "limitations": [
             "A byte match establishes that a resource payload is resident in this capture, not which routine loaded it.",
             "A same-BG candidate still needs review against the decoded tilemap and actual screenshot; several resources may occupy one character block.",
             "Resources transformed, partially loaded, rearranged or overwritten before capture may not produce an exact match.",
-            "This pass covers text BG resources; OBJ/OAM resource correlation is a separate analysis.",
+            "Affine OBJ entries are skipped; regular tiled OBJ ranges use captured OAM shape, size, 1D/2D mapping, tile index and palette bank.",
         ],
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -565,6 +579,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Matched character resources: {report['summary']['matched_character_graphics']}")
     print(f"Character resources at active BG char bases: {report['summary']['character_resources_at_active_bg_char_bases']}")
     print(f"Same-BG candidates: {report['summary']['same_bg_resource_candidates']}")
+    print(f"Character resources at OBJ VRAM: {report['summary']['character_resources_at_obj_vram']}")
+    print(f"OBJ sprite candidates: {report['summary']['obj_sprite_candidates']}")
     print(f"Report: {args.out}")
     return 0
 
