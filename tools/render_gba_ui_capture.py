@@ -591,6 +591,8 @@ def render_capture(
             {
                 "file": sprite["texture_file"],
                 "oam_index": sprite["oam_index"],
+                "x": sprite["x"],
+                "y": sprite["y"],
                 "tile_number": sprite["tile_number"],
                 "width": sprite["width"],
                 "height": sprite["height"],

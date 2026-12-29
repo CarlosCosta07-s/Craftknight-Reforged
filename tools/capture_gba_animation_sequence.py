@@ -17,6 +17,9 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+# Also runnable as "python tools/<name>.py", as the documentation shows.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from tools.capture_gba_ui_state import capture, safe_label
 
 

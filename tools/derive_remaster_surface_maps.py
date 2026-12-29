@@ -14,6 +14,9 @@ from typing import Any
 
 from PIL import Image
 
+# Also runnable as "python tools/<name>.py", as the documentation shows.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from tools.validate_remaster_asset_manifest import ManifestError, validate_manifest
 
 GAME_TITLE = "Summon Night: Swordcraft Story 2"

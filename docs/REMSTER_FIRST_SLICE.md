@@ -358,3 +358,29 @@ opaque OBJ with explicit playback duration; it remains disconnected from the
 game's window/runtime and game clock. Affine/semitransparent OBJ animation is
 still unsupported. The renderer remains a CPU reference backend, not the
 final GPU renderer. Original Mode remains unchanged.
+
+## Full-area preview (first result with real game data)
+
+The capture pipeline above now runs end to end on the first field area. Because
+the game keeps each layer's complete tilemap in EWRAM, the whole area can be
+exported (not only the screen) and turned into a first 2.5D preview:
+
+```sh
+python tools/capture_gba_ui_state.py --label field-start --include-ewram --include-iwram
+python tools/render_gba_ui_capture.py build/ui-captures/field-start.json --export-obj-catalog --scale 1
+python tools/export_field_map.py build/ui-captures/field-start.json --out build/remaster-scenes/field-start/map
+python tools/build_field_scene.py --map build/remaster-scenes/field-start/map \
+  --capture build/ui-captures/field-start.json \
+  --render build/ui-captures/field-start-rendered/field-start.render.json \
+  --out build/remaster-scenes/field-start/scene --yaw 28 --pitch 48
+build/remaster-prototype/CraftknightRemasterFieldPreview \
+  build/remaster-scenes/field-start/scene/scene.txt build/remaster-scenes/field-start/view.ppm
+```
+
+Run the capture with the game started using `--window --tcp-observe PORT`
+(`--tcp` alone stays at frame 0 and ignores `--load-state`). Where the server
+cannot return the picture, pass `--screenshot frame.png`.
+
+Status: offline image only. The ground is flat (cliff faces are not yet raised),
+tree clusters are cut into fixed bands, the sky is a solid colour, there is no
+lighting or shadow, and nothing is connected to the game window.

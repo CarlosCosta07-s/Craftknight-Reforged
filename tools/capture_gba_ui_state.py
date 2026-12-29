@@ -129,6 +129,7 @@ def capture(
     include_ewram: bool = False,
     include_iwram: bool = False,
     timeout: float = 5.0,
+    screenshot: Path | None = None,
 ) -> dict[str, Any]:
     """Capture graphics plus optional EWRAM/IWRAM for local gameplay-state analysis."""
     clean = safe_label(label)
@@ -136,18 +137,26 @@ def capture(
 
     client = DebugClient(host, port, timeout)
     try:
-        screenshot_response = client.request("screenshot")
-        width, height = screenshot_response.get("w"), screenshot_response.get("h")
-        if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
-            raise ValueError("screenshot response has invalid dimensions")
-        screenshot_rgb = decode_hex_response(screenshot_response)
-        expected = width * height * 3
-        if len(screenshot_rgb) != expected:
-            raise ValueError(
-                f"screenshot returned {len(screenshot_rgb)} RGB bytes; expected {expected}"
-            )
         screenshot_name = f"{clean}.png"
-        Image.frombytes("RGB", (width, height), screenshot_rgb).save(out_dir / screenshot_name)
+        if screenshot is None:
+            screenshot_response = client.request("screenshot")
+            width, height = screenshot_response.get("w"), screenshot_response.get("h")
+            if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
+                raise ValueError("screenshot response has invalid dimensions")
+            screenshot_rgb = decode_hex_response(screenshot_response)
+            expected = width * height * 3
+            if len(screenshot_rgb) != expected:
+                raise ValueError(
+                    f"screenshot returned {len(screenshot_rgb)} RGB bytes; expected {expected}"
+                )
+                Image.frombytes("RGB", (width, height), screenshot_rgb).save(out_dir / screenshot_name)
+        else:
+            # For runs where the server cannot read the picture back: a PNG of
+            # the same frame taken outside the game, reduced to native pixels.
+            with Image.open(screenshot) as source:
+                width, height = 240, 160
+                source.convert("RGB").resize((width, height), Image.NEAREST).save(
+                    out_dir / screenshot_name)
 
         regions = {
             "vram": ( "read_vram", 0x06000000, 96 * 1024, f"{clean}.vram.bin"),
@@ -238,6 +247,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="Also capture 256 KiB EWRAM for later gameplay-state correlation")
     parser.add_argument("--include-iwram", action="store_true",
                         help="Also capture 32 KiB IWRAM for later gameplay-state correlation")
+    parser.add_argument("--screenshot", type=Path,
+                        help="Use this PNG of the current frame instead of asking the server")
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
@@ -253,6 +264,7 @@ def main(argv: list[str] | None = None) -> int:
             args.host, args.port, args.label, args.out,
             include_ewram=args.include_ewram,
             include_iwram=args.include_iwram, timeout=args.timeout,
+            screenshot=args.screenshot,
         )
     except (OSError, ValueError, RuntimeError, ConnectionError) as exc:
         print(f"UI state capture failed: {exc}", file=sys.stderr)

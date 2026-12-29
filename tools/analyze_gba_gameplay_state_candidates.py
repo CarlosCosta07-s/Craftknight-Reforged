@@ -19,6 +19,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
+# Also runnable as "python tools/<name>.py", as the documentation shows.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from tools.capture_gba_ui_state import (
     EXPECTED_ROM_CRC32,
     EXPECTED_ROM_SHA1,
