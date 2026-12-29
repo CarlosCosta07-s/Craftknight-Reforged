@@ -95,10 +95,16 @@ python tools/scan_gba_graphics.py path/to/SummonNight2.gba --out build/asset-aud
 python tools/render_gba_tile_atlas.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --out build/asset-audit/previews --mode both --palette-bank 0
 python tools/capture_gba_ui_state.py --label title-screen
 python tools/match_gba_graphics_capture.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --capture build/ui-captures --out build/asset-audit/title-screen-matches.json
+python tools/render_gba_resource_pair.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --matches build/asset-audit/title-screen-matches.json --screen-rom-offset 0x... --graphics-rom-offset 0x... --bg 0 --out build/asset-audit/title-screen-pair.png
 ~~~
 
 Use --palette-bank 1, 2, and so on to inspect another CG4 bank. A bank must
 exist in every resource included in the same sheet; if different resources
 expose different bank counts, lower --max-candidates or render them in separate
-runs. The preview remains diagnostic; only the capture matcher constrains
-candidate pairs by active BG register values.
+runs. Read the two ROM offsets and BG number from the match report before
+running the pair renderer. It will reject pairs absent from that report, apply
+the capture-derived CG palette-bank remapping, and fail when a visible tile or
+palette bank is unavailable. Its PNG and JSON sidecar remain local under
+build/. The result is one BG resource preview, not a complete scene render:
+other BGs, windows, blending, priority composition and OBJ overlays are not
+assembled into that image.
