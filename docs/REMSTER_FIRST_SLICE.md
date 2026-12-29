@@ -81,6 +81,40 @@ renderer; semitransparent OBJ metadata is retained, but its texture is not
 exported. The report does not infer exact animation timing or interpolate
 missing frames.
 
+## C++ animation runtime bridge
+
+Pack the verified tracks for the isolated C++ renderer:
+
+\`\`\`sh
+python tools/pack_gba_animation_tracks.py \
+  build/ui-captures/remaster-town-player-walk.animation-tracks.json \
+  --rom /path/to/your/SummonNight2.gba \
+  --out build/remaster-scenes/remaster-town-player-walk.sna \
+  --frame-duration-ms 120
+\`\`\`
+
+The packer requires a complete source sequence and rechecks the USA ROM
+SHA-1, capture manifests, screenshots, raw VRAM/palette/OAM/IO dumps, render
+manifests and exported texture hashes. Every per-frame observation must match
+the original render manifest's OAM slot, tile, dimensions, position, priority,
+palette, flips and texture path. Only consecutive regular opaque OBJ tracks
+with a texture for every observation are included. Unsupported semitransparent
+or affine records are skipped; partial sequences are rejected.
+
+The \`--frame-duration-ms\` value is supplied explicitly for playback. It is
+not copied from \`--interval-ms\` and must not be interpreted as measured GBA
+animation timing. The local binary format is \`SNANIM01 v1\`; the ROM identity
+is embedded and checked again by the C++ loader. Keep the pack under ignored
+\`build/\`.
+
+\`src/remaster/remaster_sprite_animation.*\` loads the pack, selects an original
+sample from elapsed milliseconds, and instantiates a \`PixelSprite\` through
+the caller's calibrated \`ScreenWorldMapping\`. The helper supports looping or
+holding the final sample, preserves RGBA texels, OAM flips, priority and slot
+index, and bypasses surface lighting/fog. It does not interpolate between
+frames. This is a tested CPU-runtime bridge only: it is not connected to the
+game window, the game clock, or an in-game animation controller.
+
 ## Sprite texture bridge
 
 The capture renderer can export regular OBJ textures in `SNOBJTX1` format.
@@ -97,9 +131,10 @@ coordinates. The mapping is a per-scene/per-camera calibration.
 The initial catalog exports only normal regular OBJ. Semi-transparent OBJ
 require correct GBA blend settings; affine OBJ require their matrix transform.
 Both remain excluded instead of being approximated incorrectly. A single
-capture is one animation instant. Use the ordered capture and OAM-track
-analysis steps above to collect and index successive snapshots; do not infer
-semantic character identity from an OAM slot alone.
+capture is one animation instant. Use the ordered capture, OAM-track analysis
+and SNANIM01 packing steps above to prepare supported regular OBJ samples for
+the isolated C++ player. Do not infer semantic character identity from an
+OAM slot alone.
 
 ## BG tilemap bridge and flat ground mesh
 
@@ -267,9 +302,9 @@ Any context or target failure must return to Original Mode.
 
 ## What the current code provides
 
-`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The dedicated remaster CI workflow passed on commit `c936a91`: all eight
-C++ CTest suites and 101 Python asset/capture/provenance/texture-packing/
-preview-comparison tests were green. The C++ suite includes the `SNRTX001 v2`
+`src/remaster/remaster_contract.*` is the pure C++ presentation gate. It defaults to Original Mode and requires verified scene identity, map grid, world bounds, geometry, required assets, sprite projection, and occlusion data before allowing the experimental path. Widescreen has an additional independent bounds check. The dedicated remaster CI workflow passed on commit `b9372a9`: all nine
+C++ CTest suites and 111 Python asset/capture/provenance/texture-packing/
+preview-comparison/animation-pack tests were green. The C++ suite includes the `SNRTX001 v2`
 and `SNTMAP01 v2` readers, calibrated flat tilemap mesh builder, scene
 assembly, and equal-depth BG/OBJ composition rules. These results verify the
 isolated CPU renderer and local inspection tools, not an in-game scene or
@@ -287,8 +322,10 @@ records into `PixelSprite` objects only when given a calibrated world-space
 foot position and one world-units-per-texel scale. The pack embeds the pinned
 USA ROM SHA-1 and rejects mismatched identities, duplicate BG/OAM slots,
 invalid dimensions, malformed metadata, truncated payloads and trailing
-bytes. The bridge preserves OAM flips and source texels, but it is not
-connected to the game's window/runtime and does not infer map coordinates from
-screen coordinates. Animation sequences and affine/semitransparent OBJ
-remain unsupported. The renderer remains a CPU reference backend, not the
+bytes. The static bridge preserves OAM flips and source texels and does not
+infer map coordinates from screen coordinates. The separate
+`remaster_sprite_animation.*` reader supports packed sequences of regular
+opaque OBJ with explicit playback duration; it remains disconnected from the
+game's window/runtime and game clock. Affine/semitransparent OBJ animation is
+still unsupported. The renderer remains a CPU reference backend, not the
 final GPU renderer. Original Mode remains unchanged.
