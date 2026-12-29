@@ -55,6 +55,17 @@ if ! grep -Fq 'adaptive_view_enabled_provider = adaptive_view_enabled' "$ROOT_DI
     echo "Native PC regression: widescreen is not controlled by the title settings provider." >&2
     exit 1
 fi
+if ! grep -Fq '[[title_function_hook]]' "$ROOT_DIR/game.toml" ||
+   grep -Fq '[[mod_function_hook]]' "$ROOT_DIR/game.toml"; then
+    echo "Native PC regression: the title difficulty hook is not declared as a built-in title hook." >&2
+    exit 1
+fi
+if ! grep -Fq 'gba_title_function_entry' "$ENGINE_DIR/src/armv4t/runtime_arm.h" ||
+   ! grep -Fq 'gba_title_function_entry' "$ENGINE_DIR/src/recompile/emit_function.cpp" ||
+   ! grep -Fq 'title_function_hook' "$ENGINE_DIR/tools/gba_recompile/config.cpp"; then
+    echo "Native PC regression: native title hook plumbing is incomplete." >&2
+    exit 1
+fi
 if ! grep -Fq 'opts.adaptive_view_enabled_provider' "$ENGINE_DIR/src/runtime/runtime.cpp"; then
     echo "Native PC regression: the runtime does not consume the title-owned view setting." >&2
     exit 1
