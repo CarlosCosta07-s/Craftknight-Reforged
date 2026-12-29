@@ -219,8 +219,8 @@ cannot be verified, omit it or leave the scene in Original Mode.
   and OAM/BG index ordering.
 - Calibrated screen-to-ground mapping now permits anisotropic or oblique
   screen axes, while sprite texels retain an independent uniform world scale.
-- The isolated implementation passed eight CTest suites and 101 Python
-  tests on commit `c936a91`. This validates the preview-config parser,
+- The isolated implementation passed nine CTest suites and 111 Python
+  tests on commit `b9372a9`. This validates the preview-config parser,
   comparison tool and executable build, not an actual captured-area render or
   game integration.
 - Synthetic blockout colors and debug sprites are test scaffolding only; they
