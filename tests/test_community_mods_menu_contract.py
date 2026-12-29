@@ -112,6 +112,32 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertIn('    "Community mod package (.zip)",', patch)
         self.assertIn('set_error(error, "Community mod archives must use .zip or .gbamod");', patch)
 
+    def test_feature_options_use_engine_typed_option_provider(self):
+        self.assertIn("p->feature_option_get", self.menu)
+        self.assertIn("p->feature_choice_get", self.menu)
+        self.assertIn("p->feature_set_option", self.menu)
+        self.assertIn("RECOMP_MOD_OPTION_BOOLEAN", self.menu)
+        self.assertIn("RECOMP_MOD_OPTION_CHOICE", self.menu)
+        self.assertIn("RECOMP_MOD_OPTION_INTEGER", self.menu)
+        self.assertIn("option.min_value", self.menu)
+        self.assertIn("option.max_value", self.menu)
+        self.assertIn("option.step", self.menu)
+        self.assertIn("FEATURE OPTIONS", self.menu)
+        self.assertIn("kConfigureOptionsScancode", self.menu)
+        self.assertIn("C / Configure", self.menu)
+        self.assertIn("LEFT/RIGHT change", self.menu)
+        self.assertIn('ui::text(1109, y, 19, "+",', self.menu)
+
+    def test_discard_restores_option_values_as_well_as_feature_states(self):
+        self.assertIn("std::vector<SavedOption> g_original_options", self.menu)
+        self.assertIn("read_all_option_values()", self.menu)
+        self.assertIn("g_original_options.clear();", self.menu)
+        self.assertIn("option.option.value", self.menu)
+        self.assertIn("for (const SavedOption& option : g_original_options)", self.menu)
+        self.assertIn("option.option_id.c_str(), option.value.c_str()", self.menu)
+        self.assertIn("const std::vector<SavedOption> staged_options", self.menu)
+        self.assertIn("The staged values were kept.", self.menu)
+
     def test_overlay_is_chained_after_options(self):
         self.assertIn("configure_community_mods_menu(opts);", self.main)
         self.assertIn("g_previous_overlay = opts.host_overlay;", self.menu)
