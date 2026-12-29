@@ -1,6 +1,7 @@
 // Craftknight Reforged: title declaration for the shared gbarecomp host.
 #include "command_menu.h"
 #include "game_entry.h"
+#include "hard_mode.h"
 #include "mouse_menu.h"
 #include "settings_menu.h"
 #include "widescreen.h"
@@ -22,10 +23,9 @@ void configure_game(gbarecomp::RunOptions& opts, bool /*mobile*/) {
     opts.resume_suspend_state_on_launch = true;
     opts.freely_resizable_window = true;
 
-    // Stable identity for this game's data-only enhancement package.
-    opts.mod_game_id = "craftknight-swordcraft2-usa";
-
-    // Widescreen is offered through Mods, not as a generic display setting.
+    // Built-in PC features are linked directly into this title executable.
+    // They are configured here and controlled by the in-game Options screen.
+    craftknight::configure_hard_mode();
     craftknight::configure_widescreen(opts);
     craftknight::configure_mouse_menu(opts);
     craftknight::configure_command_menu(opts);
