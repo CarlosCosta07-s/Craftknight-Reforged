@@ -117,6 +117,7 @@ The final remaster must use only art extracted from the user's verified Summon N
 - Unified depth/composition buffer: real camera depth wins first; equal-depth fragments use GBA priority, OBJ-over-BG tie, and OAM/BG index order.
 - Transparent cells omitted; horizontal/vertical tile flips preserved through UV coordinates.
 - Perspective-correct UV interpolation, alpha testing and depth-tested sprite/environment composition.
+- Triangle geometry crossing the camera near plane is clipped with interpolated position, UV, normal and tangent data.
 - PPM output for deterministic visual inspection.
 
 
@@ -177,7 +178,6 @@ reconstructed, or a GPU/deferred backend is available.
 - Sprite billboard orientation is camera-facing for the current 2.5D prototype.
   Directional character facing must be selected from the original game's active
   sprite animation/frame data.
-- Geometry crossing the near plane is skipped rather than clipped.
 - The tilemap mesh is flat. Wall/roof/prop volume, vertical occlusion and the
   3D reconstruction of scene objects still require verified original captures.
 - Debug town geometry and sprite textures are synthetic placeholders, not game
