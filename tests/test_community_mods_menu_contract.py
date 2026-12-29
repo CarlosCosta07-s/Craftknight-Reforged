@@ -96,6 +96,13 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertIn("I / Import ZIP", self.menu)
         self.assertIn("if (g_dirty)", self.menu)
 
+    def test_import_shortcut_cannot_bypass_open_confirmation(self):
+        self.assertLess(
+            self.menu.index("if (g_confirm_open)"),
+            self.menu.index("if (mouse.key == kInstallPackageScancode)"),
+        )
+        self.assertIn('fit_text(g_status.empty() ? "Unsaved mod selections" : g_status', self.menu)
+
     def test_engine_patch_accepts_zip_and_legacy_gbamod(self):
         root = Path(__file__).resolve().parents[1]
         patch = (root / "patches" / "0008-native-pc-feature-runtime.patch").read_text(encoding="utf-8")
