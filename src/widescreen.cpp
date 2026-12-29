@@ -10,6 +10,9 @@
 #include "widescreen.h"
 #include "widescreen_validation.h"
 
+#include "port_features.h"
+#include "host_settings.h"
+
 #include "gba_bus.h"
 #include "gba_ppu.h"
 #include "mod_runtime.h"
@@ -29,7 +32,9 @@ struct Layer {
     std::uint16_t tile_base = 0;        // added by the game's ring copy
 };
 Layer g_layers[3];  // index = BG number; only 1 and 2 are used
-bool g_requested = false;
+bool g_requested = false;  // set by the Mods page
+int g_override = -1;       // set on the Options screen
+bool wanted() { return g_override >= 0 ? g_override != 0 : g_requested; }
 
 std::uint16_t u16(const std::uint8_t* p) {
     std::uint16_t v;
@@ -108,7 +113,7 @@ void frame(const gbarecomp::ExtendedViewFrameInfo* info) {
                 read_layer(1, info->io, bus->ewram_ptr(), bus->iwram_ptr(), g_layers[1]) &&
                 read_layer(2, info->io, bus->ewram_ptr(), bus->iwram_ptr(), g_layers[2]);
     }
-    const auto policy = craftknight::widescreen::make_margin_policy(g_requested, field);
+    const auto policy = craftknight::widescreen::make_margin_policy(wanted(), field);
     gba::g_ws_tilemap_provider = policy.publish_tilemap_provider ? margin_tile : nullptr;
     gba::g_ws_authored_margin_layers = policy.authored_layers ? 1 : 0;
     gba::g_ws_obj_native_clip = policy.clip_native_objects ? 1 : 0;
@@ -116,7 +121,7 @@ void frame(const gbarecomp::ExtendedViewFrameInfo* info) {
 }
 
 void reset() {
-    const bool was_requested = g_requested;
+    const bool was_requested = wanted();
     g_requested = false;
     if (!was_requested) return;
     if (gba::g_ws_tilemap_provider == margin_tile)
@@ -127,7 +132,7 @@ void reset() {
 }
 void activate() {
     g_requested = true;
-    gba_mod_set_view_width(kWidth);
+    gba_mod_set_view_width(wanted() ? kWidth : 240);
 }
 }  // namespace
 
@@ -135,6 +140,15 @@ GBA_MOD_CONSTRUCTOR(register_craftknight_widescreen) {
     gba_mod_register_reset_callback(reset);
     gba_mod_register_activation_plugin("craftknight.widescreen", activate);
 }
+
+namespace craftknight::features {
+bool widescreen() { return wanted(); }
+void set_widescreen(bool on) {
+    g_override = on;
+    gba_mod_set_view_width(on ? kWidth : 240);
+    gbarecomp::host_settings::set_wide_view(on);
+}
+}  // namespace craftknight::features
 
 namespace craftknight {
 void configure_widescreen(gbarecomp::RunOptions& opts) {

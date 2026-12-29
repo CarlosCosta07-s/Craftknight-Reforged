@@ -14,7 +14,23 @@ include("${GBARECOMP_ROOT}/cmake/GbaGame.cmake")
 gbarecomp_add_game(CraftknightReforged
     CONFIG game.toml
     WINDOW_TITLE "Craftknight Reforged"
-    SOURCES src/main.cpp src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp src/command_menu.cpp)
+    SOURCES src/main.cpp src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp src/command_menu.cpp
+            src/settings_menu.cpp src/ui/ui_kit.cpp)
+
+# The menu screens: Jersey 15 (SIL OFL) embedded into the executable.
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+set(UI_FONT_HEADER "${CMAKE_CURRENT_BINARY_DIR}/ui-generated/jersey15_ttf.h")
+add_custom_command(OUTPUT "${UI_FONT_HEADER}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_file.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/third_party/jersey15/jersey15.ttf"
+            "${UI_FONT_HEADER}" kJersey15
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/jersey15/jersey15.ttf"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_file.py"
+    VERBATIM)
+target_sources(CraftknightReforged PRIVATE "${UI_FONT_HEADER}")
+target_include_directories(CraftknightReforged PRIVATE
+    src src/ui "${CMAKE_CURRENT_BINARY_DIR}/ui-generated"
+    "${CMAKE_CURRENT_SOURCE_DIR}/recomp-ui/src/third_party")
 
 # Legacy smoothing filters remain explicitly optional in the launcher's Mods page.
 gbarecomp_target_pixel_smoothing(CraftknightReforged

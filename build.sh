@@ -18,9 +18,19 @@ git submodule update --init gbarecomp recomp-ui
 # Only the engine's build dependencies (skips the large Android SDL checkout).
 git -C gbarecomp submodule update --init external
 
-for p in "$PWD"/patches/*.patch; do
-    git -C gbarecomp apply --reverse --check "$p" 2>/dev/null || git -C gbarecomp apply "$p"
-done
+# The patches build on each other, so they are applied as one series to a clean
+# engine source tree. The stamp skips this when nothing changed.
+PATCHES=("$PWD"/patches/*.patch)
+STAMP=build/engine-patches.stamp
+WANT="$(cat "${PATCHES[@]}" | sha1sum)"
+if [ "$(cat "$STAMP" 2>/dev/null)" != "$WANT" ] ||
+   ! git -C gbarecomp apply --reverse --check "${PATCHES[-1]}" 2>/dev/null; then
+    git -C gbarecomp checkout -q -- src
+    git -C gbarecomp clean -qfd -- src
+    for p in "${PATCHES[@]}"; do git -C gbarecomp apply "$p"; done
+    mkdir -p build
+    echo "$WANT" > "$STAMP"
+fi
 
 # qa-stop = no interpreter: all game code is compiled ahead of time, and a
 # function the recompiler missed stops the game with its address instead of

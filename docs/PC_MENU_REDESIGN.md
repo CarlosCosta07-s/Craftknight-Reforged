@@ -167,9 +167,11 @@ persistence policy, and a test before it appears in the menu.
 
 ## Current status
 
-- The field COMMAND menu has a PC version (`src/command_menu.cpp`). It composes
-  its art and font from the running game and drives the original menu with
-  normal button presses. Submenus are still the original screens.
+- The field COMMAND and Options screens have PC versions
+  (`src/command_menu.cpp`, `src/settings_menu.cpp`). Frames, parchment and
+  cursor come from the running game; text uses Jersey 15 (OFL), an exception
+  authorized by the project owner. Both drive the original menu with normal
+  button presses. Other submenus are still the original screens.
 - The exact 16 MiB USA ROM identity was verified locally (SHA-1 and CRC32).
 - The scanner found 2,810 LZ77 candidates. In the selected 256-byte to 64-KiB
   range, 722 are 32-byte aligned and 139 are 64-byte aligned; the latter set
@@ -187,6 +189,5 @@ persistence policy, and a test before it appears in the menu.
   been reported as passing until actually executed.
 - The tools write only under ignored `build/`; no ROM or decoded assets,
   screenshots, generated graphics, or font data have been committed.
-- No in-game menu is yet claimed to have been redesigned. The next implementation
-  gate is capturing and mapping actual screens, then porting one complete menu
-  family at a time without changing game logic or save semantics.
+- The remaining menu families still need to be captured, mapped and ported one
+  at a time without changing game logic or save semantics.

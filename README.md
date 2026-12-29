@@ -130,6 +130,11 @@ e a pesquisa de integração gráfica em **[docs/RENDER_BACKEND_RESEARCH.md](doc
 
 A modernização completa dos menus será feita com os tiles, sprites, paletas,
 fontes e elementos originais do jogo, extraídos localmente da ROM validada.
+
+**Exceção autorizada:** os menus PC (COMMAND e Options) usam a fonte
+[Jersey 15](third_party/jersey15/OFL.txt) (SIL Open Font License), por decisão do
+dono do projeto. Molduras, fundos, sprites e cursor continuam vindo do jogo. A
+exceção vale só para o texto desses menus, não para o remaster.
 O objetivo é reorganizá-los para PC com navegação por mouse, teclado e controle,
 sem mudar a lógica do jogo ou os dados do salvamento.
 
@@ -404,8 +409,8 @@ nota de semelhança artificial.
 
 ### O que ainda não foi ativado
 
-- **Menus PC redesenhados:** só o menu COMMAND foi refeito (veja abaixo); os
-  demais têm apenas controle por mouse.
+- **Menus PC redesenhados:** só COMMAND e Options foram refeitos (veja abaixo);
+  os demais têm apenas controle por mouse.
 - Recursos que não combinam com o jogo — como Nuzlocke, estádios de batalha
   Pokémon ou modos de dificuldade próprios de Pokémon — não fazem parte deste port.
 
@@ -452,23 +457,42 @@ cursor, `+0x154` total de itens.
 
 ## Menu COMMAND para PC
 
-Ligado por padrão (**Mods → Menus**). Substitui o menu COMMAND do campo por uma
-tela única com as dez opções e o status do personagem. Fundo, molduras, título,
-martelo e bloco de status são copiados da imagem do próprio jogo, e o texto usa
-a fonte da sua ROM; nada é extraído para o repositório. O menu do jogo continua
-rodando por baixo e é comandado só pelos botões dele, sem escrever na memória.
+Ligado por padrão (**Mods → Menus**, ou **Options → Gameplay**). Substitui o menu
+COMMAND do campo por uma tela 1280x720 com as dez opções e o status do
+personagem. Fundo, molduras, martelo e bloco de status são copiados da imagem do
+próprio jogo; o texto usa Jersey 15 (veja a exceção acima). O menu do jogo
+continua rodando por baixo e é comandado só pelos botões dele, sem escrever na
+memória. As telas internas (Equipment, Status etc.) continuam as originais.
 
-Teclado (setas, `X` confirma, `Z` volta), controle e mouse. As telas internas
-(Equipment, Status, Options etc.) continuam as originais. Testado no Linux, sem
-controle físico, logo após o primeiro combate; 16:9 e a protagonista Aera ainda
-não foram testados.
+## Menu Options para PC
+
+Ligado por padrão (**Mods → Menus**). Substitui a tela Options por quatro abas,
+trocadas com `Q`/`E`, L/R do controle ou clique:
+
+| Aba | Conteúdo |
+|---|---|
+| Game | Opções originais: volumes (BGM, SE, VOICE), andar/correr, cor, brilho e restaurar |
+| Video & Audio | Janela/tela cheia, 3:2 ou 16:9, escala inteira, suavização, scanlines, FPS, volume geral |
+| Controls | Remapear A, B, L, R, Start e Select (teclado e controle), velocidade do avanço rápido, mouse nos menus, restaurar controles |
+| Gameplay | Dificuldade (Normal, Hard, Very Hard) e menu COMMAND para PC |
+
+As opções da aba Game são alteradas pelos botões do próprio jogo e continuam no
+salvamento dele. As do PC valem na hora e ficam em `craftknight-settings.ini`; as
+teclas vão para `keybinds.ini`. Os filtros de pixel ficaram de fora porque não têm
+efeito com o renderizador na placa de vídeo.
+
+Testado no Linux em tela virtual, com teclado e mouse, logo após o primeiro
+combate. **Não testados:** controle físico (inclusive remapear botões), tela cheia,
+a protagonista Aera e o executável em um Windows real.
 
 Notas de engenharia reversa: personagem em `0x02001000` (`+0x01` nível, `+0x04`
 nome em Shift-JIS, `+0x1E` HP máximo, `+0x20` HP, `+0x22/+0x2C/+0x36`
 ATK/DEF/AGL, `+0x4C` EXP, `+0x50` próximo nível); dinheiro em `0x02001524`;
-local em `0x02001528`; fonte 1bpp em `0x08945550` (`A`), 24 bytes por letra;
+local em `0x02001528`; fonte do jogo (1bpp) em `0x08945550` (`A`), 24 bytes por letra;
 o registro da lista guarda em `+0x178` a tabela da página (`0x084FCA44` e
-`0x084FCA64`); opções bloqueadas usam a paleta 1 no BG2.
+`0x084FCA64`); opções bloqueadas usam a paleta 1 no BG2. Tela Options: volumes
+u16 em `0x02000180/82/84` (cópias em `0x03000386/88/8A`), movimento `0x020003EC`,
+cor `0x020003CF`, brilho `0x020003D0`, linha do cursor `0x03000372`.
 
 ## Compilar no Windows
 
@@ -554,12 +578,14 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
 | `tests/` | Testes do scanner, captura TCP e renderização de BG/OBJ |
 | `build.sh`, `BUILD-WINDOWS.bat` | Compilação |
-| `patches/` | Correções locais no motor: CpuSet alinhado, escala inteira e callback de apresentação somente leitura |
+| `patches/` | Ajustes no motor: BIOS, escala inteira, telas do jogo, observador de apresentação e configurações em tempo real |
 | `src/main.cpp` | Identificação do jogo e configuração do runtime |
 | `src/hard_mode.cpp` | Modo difícil |
 | `src/widescreen.cpp` | Tela 16:9 |
 | `src/mouse_menu.cpp` | Mouse nos menus |
 | `src/command_menu.cpp` | Menu COMMAND para PC |
+| `src/settings_menu.cpp` | Menu Options para PC |
+| `src/ui/` | Desenho e ponteiro compartilhados pelos menus PC |
 | `mods/preloaded/` | Pacote declarativo de melhorias visuais opcionais |
 
 ## Licenças

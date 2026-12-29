@@ -1,16 +1,16 @@
 // PC version of the field COMMAND menu.
 //
 // The game's own menu keeps running underneath and is driven only through the
-// buttons it already understands; guest memory is read, never written. Every
-// visual comes from the running game: frames, parchment, title, status block
-// and hammer cursor are copied from its picture and sprites, and text uses the
-// glyphs in the player's own ROM. Nothing extracted is stored in this project.
+// buttons it already understands; guest memory is read, never written. Frames,
+// parchment, ground, status block and hammer cursor are copied from the running
+// game (see ui/ui_kit.h); nothing extracted is stored in this project.
 //
 // Command lists use record 0 at 0x03003190 (see mouse_menu.cpp); +0x178 points
 // to the page's label table, which identifies the two COMMAND pages. Disabled
 // labels are drawn with BG palette bank 1.
 #include "command_menu.h"
 
+#include "port_features.h"
 #include "gba_bus.h"
 #include "gba_io.h"
 #include "host_overlay.h"
@@ -18,11 +18,9 @@
 #include "runtime_arm.h"
 #include "runtime_bus_bridge.h"
 #include "touch_input.h"
-
-#include <SDL.h>
+#include "ui_kit.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -32,22 +30,29 @@ constexpr const char* kPlugin = "craftknight.command-menu";
 constexpr std::uint16_t kA = 1, kB = 2, kStart = 8, kUp = 1 << 6, kDown = 1 << 7;
 constexpr std::uint32_t kList = 0x03003190u, kPage1 = 0x084FCA44u, kPage2 = 0x084FCA64u;
 constexpr std::uint32_t kCharacter = 0x02001000u, kMoney = 0x02001524u, kPlace = 0x02001528u;
-constexpr std::uint32_t kGlyphA = 0x08945550u;  // 'A'; 12 rows of 2 bytes, 1bpp
-constexpr int kWidth = 320, kHeight = 180;
 
 struct Entry {
     const char* label;
-    int page, row, y;
+    int page, row, y;  // y: centre on the canvas
+    const char* help;
 };
 constexpr int kEntries = 10;
 constexpr Entry kMenu[kEntries] = {
-    {"Equipment", 1, 0, 29},   {"Weapon", 1, 4, 40},      {"Magic", 1, 3, 51},
-    {"Support", 1, 1, 62},     {"Item", 1, 2, 83},        {"Quest Items", 2, 0, 94},
-    {"Techniques", 2, 1, 105}, {"Bestiary", 2, 2, 116},   {"Status", 1, 5, 137},
-    {"Options", 2, 3, 148},
+    {"Equipment", 1, 0, 150, "Change your gear."},
+    {"Weapon", 1, 4, 187, "Choose and check your weapons."},
+    {"Magic", 1, 3, 224, "Use magic."},
+    {"Support", 1, 1, 261, "Manage your support partner."},
+    {"Item", 1, 2, 334, "Use the items in your bag."},
+    {"Quest Items", 2, 0, 371, "Look at the important items you carry."},
+    {"Techniques", 2, 1, 408, "Review the techniques you know."},
+    {"Bestiary", 2, 2, 445, "Records of the enemies you have met."},
+    {"Status", 1, 5, 518, "See your character in detail."},
+    {"Options", 2, 3, 555, "Game, video, controls and difficulty settings."},
 };
 
-bool g_enabled = false;
+bool g_enabled = false;   // set by the Mods page
+int g_override = -1;      // set on the Options screen
+bool enabled() { return g_override >= 0 ? g_override != 0 : g_enabled; }
 bool g_visible = false;
 int g_selected = 0;
 bool g_disabled[2][7] = {};
@@ -59,28 +64,6 @@ int g_hold = 0, g_gap = 0, g_patience = 0, g_unseen = 0;
 std::uint16_t g_host_before = 0x03FF;
 std::uint16_t g_block = 0;
 
-struct Mouse {
-    int x = 0, y = 0;
-    bool moved = false, left = false, right = false;
-} g_mouse;
-gbarecomp::PresentationLayout g_screen{};  // where the canvas was last drawn
-int g_drawable_w = 0, g_drawable_h = 0;
-
-int watch(void*, SDL_Event* e) {
-    if (!g_enabled) return 1;
-    if (e->type == SDL_MOUSEMOTION) {
-        g_mouse.x = e->motion.x;
-        g_mouse.y = e->motion.y;
-        g_mouse.moved = true;
-    } else if (e->type == SDL_MOUSEBUTTONDOWN) {
-        g_mouse.x = e->button.x;
-        g_mouse.y = e->button.y;
-        if (e->button.button == SDL_BUTTON_LEFT) g_mouse.left = true;
-        if (e->button.button == SDL_BUTTON_RIGHT) g_mouse.right = true;
-    }
-    return 1;
-}
-
 int current_page() {
     if (bus_read_u8(kList) != 3) return 0;
     const std::uint32_t table = bus_read_u32(kList + 0x178);
@@ -88,16 +71,10 @@ int current_page() {
 }
 
 int hovered_entry() {
-    SDL_Window* window = SDL_GetMouseFocus();
-    int w = 0, h = 0;
-    if (window) SDL_GetWindowSize(window, &w, &h);
-    if (w <= 0 || h <= 0 || g_screen.width <= 0 || g_screen.height <= 0) return -1;
-    const float dx = g_mouse.x * static_cast<float>(g_drawable_w) / w - g_screen.x;
-    const float dy = g_mouse.y * static_cast<float>(g_drawable_h) / h - g_screen.y;
-    const int x = static_cast<int>(dx * kWidth / g_screen.width);
-    const int y = static_cast<int>(dy * kHeight / g_screen.height);
+    int x = 0, y = 0;
+    if (!ui::pointer(x, y)) return -1;
     for (int i = 0; i < kEntries; ++i)
-        if (x >= 8 && x < 116 && y >= kMenu[i].y && y < kMenu[i].y + 11) return i;
+        if (x >= 48 && x < 442 && y >= kMenu[i].y - 18 && y < kMenu[i].y + 19) return i;
     return -1;
 }
 
@@ -145,7 +122,7 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo*) {
     const std::uint16_t down = static_cast<std::uint16_t>(g_host_before & ~host);  // new presses
     g_host_before = host;
 
-    const int page = g_enabled ? current_page() : 0;
+    const int page = enabled() ? current_page() : 0;
     if (page) {
         g_unseen = 0;
         read_disabled(page);
@@ -153,28 +130,28 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo*) {
         ++g_unseen;
     }
     // Stay up across the few frames in which the game swaps pages.
-    g_visible = g_enabled && (page || (g_pending != Pending::None && g_unseen < 40));
+    g_visible = enabled() && (page || (g_pending != Pending::None && g_unseen < 40));
 
     if (!g_visible) {
         g_pending = Pending::None;
-        g_mouse.moved = g_mouse.left = g_mouse.right = false;
         // Keys still held from the menu stay hidden until released.
         g_block = static_cast<std::uint16_t>(g_block & ~host);
         bus->io().set_blocked_keyinput(g_block);
     } else {
         g_block = 0x03FF;
         bus->io().set_blocked_keyinput(g_block);
+        const ui::Input& mouse = ui::input();
         const int hovered = hovered_entry();
         if (g_pending == Pending::None) {
             if (down & kUp) g_selected = (g_selected + kEntries - 1) % kEntries;
             if (down & kDown) g_selected = (g_selected + 1) % kEntries;
-            if (g_mouse.moved && hovered >= 0) g_selected = hovered;
+            if (mouse.moved && hovered >= 0) g_selected = hovered;
             bool choose = (down & kA) != 0;
-            if (g_mouse.left && hovered >= 0) {
+            if (mouse.left && hovered >= 0) {
                 g_selected = hovered;
                 choose = true;
             }
-            if ((down & (kB | kStart)) || g_mouse.right) {
+            if ((down & (kB | kStart)) || mouse.right) {
                 g_pending = Pending::Close;
                 g_patience = 240;
             } else if (choose && !disabled(g_selected)) {
@@ -184,7 +161,6 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo*) {
         } else if (--g_patience < 0) {
             g_pending = Pending::None;
         }
-        g_mouse.moved = g_mouse.left = g_mouse.right = false;
         steer(page);
     }
 
@@ -200,285 +176,115 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo*) {
 
 // ---- Drawing ---------------------------------------------------------------
 
-constexpr std::uint32_t kInk = 0xFF5A3908u, kShade = 0xFFBD9C6Bu, kRed = 0xFFA32B12u;
-constexpr std::uint32_t kFaint = 0xFFAD8C5Au, kLight = 0xFFFFF3C8u, kRim = 0xFFC69C4Au;
-
-std::vector<std::uint32_t> g_canvas(kWidth * kHeight);
-std::vector<std::uint32_t> g_game(240 * 160);
-std::uint32_t g_hammer[16 * 16];
-bool g_have_hammer = false;
-
-void put(int x, int y, std::uint32_t c) {
-    if (x >= 0 && y >= 0 && x < kWidth && y < kHeight) g_canvas[y * kWidth + x] = c;
-}
-std::uint32_t game(int x, int y) { return g_game[y * 240 + x]; }
-
-void rect(int x, int y, int w, int h, std::uint32_t c) {
-    for (int j = 0; j < h; ++j)
-        for (int i = 0; i < w; ++i) put(x + i, y + j, c);
-}
-
-// Parchment from a text-free column of the left panel, mirrored to tile.
-void parchment(int x, int y, int w, int h) {
-    for (int j = 0; j < h; ++j) {
-        for (int i = 0; i < w; ++i) {
-            int u = i % 36, v = j % 192;
-            if (u >= 18) u = 35 - u;
-            if (v >= 96) v = 191 - v;
-            put(x + i, y + j, game(98 + u, 24 + v));
-        }
+// A character of the game's Shift-JIS strings, in ASCII.
+char ascii(int c) {
+    if (c >= 0x824F && c <= 0x8258) return static_cast<char>('0' + c - 0x824F);
+    if (c >= 0x8260 && c <= 0x8279) return static_cast<char>('A' + c - 0x8260);
+    if (c >= 0x8281 && c <= 0x829A) return static_cast<char>('a' + c - 0x8281);
+    switch (c) {
+        case 0x8166: return '\'';
+        case 0x8143: return ',';
+        case 0x8144: return '.';
+        case 0x8146: return ':';
+        case 0x8148: return '?';
+        case 0x8149: return '!';
+        case 0x815E: return '/';
+        case 0x8169: return '(';
+        case 0x816A: return ')';
+        case 0x817C: return '-';
+        case 0x8195: return '&';
+        default: return ' ';
     }
 }
-
-// The frame of the game's location box, stretched as a nine-patch.
-void panel(int x, int y, int w, int h) {
-    constexpr int c = 6, left = 6, right = 234, top = 136, bottom = 154;
-    parchment(x + c, y + c, w - 2 * c, h - 2 * c);
-    for (int j = 0; j < c; ++j) {
-        for (int i = 0; i < c; ++i) {
-            put(x + i, y + j, game(left + i, top + j));
-            put(x + w - c + i, y + j, game(right - c + i, top + j));
-            put(x + i, y + h - c + j, game(left + i, bottom - c + j));
-            put(x + w - c + i, y + h - c + j, game(right - c + i, bottom - c + j));
-        }
-        for (int i = c; i < w - c; ++i) {
-            put(x + i, y + j, game(200, top + j));
-            put(x + i, y + h - c + j, game(200, bottom - c + j));
-        }
-    }
-    for (int j = c; j < h - c; ++j)
-        for (int i = 0; i < c; ++i) {
-            put(x + i, y + j, game(left + i, 145));
-            put(x + w - c + i, y + j, game(right - c + i, 145));
-        }
-}
-
-// Copies a region of the game picture, leaving out the background behind it.
-void cutout(int sx, int sy, int w, int h, int dx, int dy,
-            const std::unordered_set<std::uint32_t>& behind) {
-    std::vector<char> gone(w * h, 0);
-    std::vector<int> todo;
-    for (int i = 0; i < w; ++i) { todo.push_back(i); todo.push_back((h - 1) * w + i); }
-    for (int j = 0; j < h; ++j) { todo.push_back(j * w); todo.push_back(j * w + w - 1); }
-    while (!todo.empty()) {
-        const int p = todo.back();
-        todo.pop_back();
-        if (gone[p] || !behind.count(game(sx + p % w, sy + p / w))) continue;
-        gone[p] = 1;
-        if (p % w > 0) todo.push_back(p - 1);
-        if (p % w < w - 1) todo.push_back(p + 1);
-        if (p >= w) todo.push_back(p - w);
-        if (p < w * (h - 1)) todo.push_back(p + w);
-    }
-    for (int j = 0; j < h; ++j)
-        for (int i = 0; i < w; ++i)
-            if (!gone[j * w + i]) put(dx + i, dy + j, game(sx + i, sy + j));
-}
-
-// The cursor is a sprite near the left edge; decode it with its transparency.
-void find_hammer() {
-    static constexpr int kSize[3][4][2] = {{{8, 8}, {16, 16}, {32, 32}, {64, 64}},
-                                           {{16, 8}, {32, 8}, {32, 16}, {64, 32}},
-                                           {{8, 16}, {8, 32}, {16, 32}, {32, 64}}};
-    const bool linear = (bus_read_u16(0x04000000u) & 0x40) != 0;
-    for (std::uint32_t o = 0x07000000u; o < 0x07000400u; o += 8) {
-        const std::uint16_t a0 = bus_read_u16(o), a1 = bus_read_u16(o + 2), a2 = bus_read_u16(o + 4);
-        const int shape = a0 >> 14, x = a1 & 511, y = a0 & 255;
-        if ((a0 & 0x2300) || shape == 3 || x > 12 || y < 16 || y > 128) continue;
-        const int w = kSize[shape][a1 >> 14][0], h = kSize[shape][a1 >> 14][1];
-        if (w > 16 || h > 16) continue;
-        std::fill(std::begin(g_hammer), std::end(g_hammer), 0u);
-        for (int j = 0; j < h; ++j) {
-            for (int i = 0; i < w; ++i) {
-                const int tile = (a2 & 1023) + (j / 8) * (linear ? w / 8 : 32) + i / 8;
-                const std::uint8_t byte =
-                    bus_read_u8(0x06010000u + tile * 32u + (j % 8) * 4 + (i % 8) / 2);
-                const int index = (i & 1) ? byte >> 4 : byte & 15;
-                if (!index) continue;
-                const std::uint16_t c =
-                    bus_read_u16(0x05000200u + ((a2 >> 12) * 16 + index) * 2u);
-                const std::uint32_t r = (c & 31) * 255 / 31, g = ((c >> 5) & 31) * 255 / 31,
-                                    b = ((c >> 10) & 31) * 255 / 31;
-                const int u = (a1 & 0x1000) ? w - 1 - i : i;
-                g_hammer[j * 16 + u] = 0xFF000000u | (r << 16) | (g << 8) | b;
-            }
-        }
-        g_have_hammer = true;
-        return;
-    }
-}
-
-// Glyph number in the game's font for a Shift-JIS code, or -1000 for a space.
-int glyph(int sjis) {
-    if (sjis >= 0x824F && sjis <= 0x8258) return -10 + sjis - 0x824F;
-    if (sjis >= 0x8260 && sjis <= 0x8279) return sjis - 0x8260;
-    if (sjis >= 0x8281 && sjis <= 0x829A) return 26 + sjis - 0x8281;
-    switch (sjis) {
-        case 0x8166: return -64;  // apostrophe
-        case 0x8143: return -82;  // comma
-        case 0x8144: return -81;  // full stop
-        case 0x8146: return -79;  // colon
-        case 0x8148: return -77;  // question mark
-        case 0x8149: return -76;  // exclamation mark
-        case 0x815E: return -69;  // slash
-        case 0x8169: return -61;
-        case 0x816A: return -60;
-        case 0x817C: return -48;  // minus
-        case 0x8195: return -34;  // ampersand
-        default: return -1000;
-    }
-}
-
-std::vector<int> wide(const std::string& ascii) {
-    std::vector<int> out;
-    for (char ch : ascii) {
-        int c = 0x8140;
-        if (ch >= '0' && ch <= '9') c = 0x824F + ch - '0';
-        else if (ch >= 'A' && ch <= 'Z') c = 0x8260 + ch - 'A';
-        else if (ch >= 'a' && ch <= 'z') c = 0x8281 + ch - 'a';
-        else if (ch == '/') c = 0x815E;
-        else if (ch == '-') c = 0x817C;
-        else if (ch == '&') c = 0x8195;
-        else if (ch == '.') c = 0x8144;
-        out.push_back(c);
-    }
-    return out;
-}
-
-// A string stored by the game: two-byte codes ending in zero.
-std::vector<int> guest_string(std::uint32_t address, int limit) {
-    std::vector<int> out;
+std::string guest_string(std::uint32_t address, int limit) {
+    std::string out;
     for (int i = 0; i < limit; ++i) {
         const int c = (bus_read_u8(address + 2 * i) << 8) | bus_read_u8(address + 2 * i + 1);
         if (c < 0x8100) break;
-        out.push_back(c);
+        out += ascii(c);
     }
+    while (!out.empty() && out.back() == ' ') out.pop_back();
     return out;
 }
 
-void text(int x, int y, const std::vector<int>& codes, std::uint32_t ink, bool shadow = true) {
-    for (std::size_t n = 0; n < codes.size(); ++n) {
-        const int g = glyph(codes[n]);
-        if (g == -1000) continue;
-        const std::uint32_t at = kGlyphA + static_cast<std::uint32_t>(g * 24);
-        for (int pass = shadow ? 0 : 1; pass < 2; ++pass)
-            for (int j = 0; j < 12; ++j) {
-                const int bits = (bus_read_u8(at + 2 * j) << 8) | bus_read_u8(at + 2 * j + 1);
-                for (int i = 0; i < 12; ++i)
-                    if (bits & (0x8000 >> i))
-                        put(x + static_cast<int>(n) * 6 + i + (pass == 0),
-                            y + j + (pass == 0), pass ? ink : kShade);
-            }
-    }
-}
-void text(int x, int y, const std::string& s, std::uint32_t ink, bool shadow = true) {
-    text(x, y, wide(s), ink, shadow);
-}
-// Right-aligned at `right`.
-void number(int right, int y, const std::string& s) {
-    text(right - static_cast<int>(s.size()) * 6, y, s, kInk);
-}
-
 void compose() {
-    // Brown ground from the strip under the location box.
-    for (int y = 0; y < kHeight; ++y)
-        for (int x = 0; x < kWidth; ++x) put(x, y, game(2 + x % 236, 156 + y % 4));
+    using ui::Align;
+    ui::background();
+    ui::title(40, 46, "COMMAND");
 
-    std::unordered_set<std::uint32_t> ground, paper;
-    for (int x = 2; x < 238; ++x)
-        for (int y = 155; y < 160; ++y) ground.insert(game(x, y));
-    for (int x = 98; x < 116; ++x)
-        for (int y = 24; y < 120; ++y) paper.insert(game(x, y));
-    std::unordered_set<std::uint32_t> behind = ground;
-    behind.insert(paper.begin(), paper.end());
+    const std::string money = std::to_string(bus_read_u32(kMoney)) + " b";
+    ui::framed(1042, 24, 196, 48, ui::kCream, ui::kEdge);
+    ui::text(1062, 48, 30, "Money", ui::kRed);
+    ui::text(1218, 48, 30, money, ui::kInk, Align::Right);
+    const std::string place = guest_string(kPlace, 40);
+    const int place_w = std::max(200, ui::text_width(place, 30) + 40);
+    ui::framed(1022 - place_w, 24, place_w, 48, ui::kCream, ui::kEdge);
+    ui::text(1022 - place_w / 2, 48, 30, place, ui::kInk, Align::Center);
 
-    panel(6, 16, 112, 148);
-    panel(122, 16, 192, 148);
-    panel(6, 164, 308, 16);
-    cutout(8, 0, 80, 16, 8, 2, behind);      // COMMAND
-    cutout(122, 0, 60, 16, 124, 2, behind);  // STATUS
+    ui::panel(30, 90, 430, 516);
+    ui::panel(490, 90, 748, 516);
+    ui::panel(30, 626, 1208, 68);
 
     const auto header = [](int y, const char* name) {
-        text(14, y, name, kRed);
-        rect(14 + static_cast<int>(std::string(name).size()) * 6 + 4, y + 5,
-             std::max(0, 100 - static_cast<int>(std::string(name).size()) * 6), 1, kShade);
+        ui::text(52, y, 26, name, ui::kRed);
+        ui::fill(64 + ui::text_width(name, 26), y, 374 - ui::text_width(name, 26), 3, ui::kGold);
     };
-    header(19, "Gear");
-    header(73, "Bag");
-    header(127, "System");
+    header(118, "Battle gear");
+    header(300, "Bag & records");
+    header(484, "System");
 
     for (int i = 0; i < kEntries; ++i) {
         const Entry& e = kMenu[i];
-        if (i == g_selected) {
-            rect(10, e.y, 104, 11, kRim);
-            rect(11, e.y + 1, 102, 9, kLight);
-        }
-        text(28, e.y + 1, e.label, disabled(i) ? kFaint : i == g_selected ? kRed : kInk,
-             !disabled(i));
+        const bool chosen = i == g_selected;
+        if (chosen) ui::framed(48, e.y - 19, 392, 38, ui::kLight, ui::kRim);
+        ui::text(112, e.y, 34, e.label, disabled(i) ? ui::kFaint : chosen ? ui::kRed : ui::kInk,
+                 Align::Left, !disabled(i));
     }
-    if (g_have_hammer) {
-        const int top = kMenu[g_selected].y - 1;
-        for (int j = 0; j < 16; ++j)
-            for (int i = 0; i < 16; ++i)
-                if (g_hammer[j * 16 + i]) put(11 + i, top + j, g_hammer[j * 16 + i]);
-    }
+    ui::hammer(52, kMenu[g_selected].y);
 
     // Level, class, HP and the three weapons exactly as the game draws them.
-    cutout(122, 16, 112, 86, 127, 24, paper);
+    std::unordered_set<std::uint32_t> paper;
+    for (int x = 98; x < 116; ++x)
+        for (int y = 24; y < 120; ++y) paper.insert(ui::game(x, y));
+    ui::text(524, 132, 46, guest_string(kCharacter + 4, 10), ui::kInk, Align::Left, true);
+    ui::cutout(122, 16, 112, 86, 514, 162, 4, paper);
 
-    const auto line = [](int y, const char* label, std::uint32_t value) {
-        text(244, y, label, kRed);
-        number(306, y, std::to_string(value));
+    const auto stat = [](int y, const char* label, std::uint32_t value) {
+        ui::framed(984, y, 228, 68, ui::kCream, ui::kGold);
+        ui::text(1006, y + 34, 32, label, ui::kRed);
+        ui::text(1190, y + 34, 44, std::to_string(value), ui::kInk, Align::Right);
     };
-    text(244, 24, guest_string(kCharacter + 4, 10), kInk);
-    rect(244, 36, 62, 1, kShade);
-    line(40, "EXP", bus_read_u32(kCharacter + 0x4C));
-    line(52, "NEXT", bus_read_u32(kCharacter + 0x50));
-    rect(244, 66, 62, 1, kShade);
-    line(70, "ATK", bus_read_u16(kCharacter + 0x22));
-    line(82, "DEF", bus_read_u16(kCharacter + 0x2C));
-    line(94, "AGL", bus_read_u16(kCharacter + 0x36));
-    rect(128, 124, 180, 1, kShade);
-    text(132, 130, "Money", kRed);
-    number(306, 130, std::to_string(bus_read_u32(kMoney)) + " b");
-    text(132, 144, guest_string(kPlace, 40).size() > 29 ? guest_string(kPlace, 29)
-                                                        : guest_string(kPlace, 40),
-         kInk);
-    text(14, 166, "X/A/Click: Select", kInk);
-    text(188, 166, "Z/B/Right click: Back", kInk);
+    stat(172, "ATK", bus_read_u16(kCharacter + 0x22));
+    stat(252, "DEF", bus_read_u16(kCharacter + 0x2C));
+    stat(332, "AGL", bus_read_u16(kCharacter + 0x36));
+
+    const std::uint32_t exp = bus_read_u32(kCharacter + 0x4C);
+    const std::uint32_t next = bus_read_u32(kCharacter + 0x50);
+    ui::text(524, 532, 32, "EXP", ui::kRed);
+    ui::text(1210, 532, 32, std::to_string(exp) + " / " + std::to_string(next), ui::kInk,
+             Align::Right);
+    ui::meter(524, 554, 686, 20, next ? static_cast<float>(exp) / next : 0.0f, 0xFF08C800u);
+
+    ui::text(56, 660, 30, kMenu[g_selected].help, ui::kInk);
+    const int left = ui::hint(1216, 660, ui::key_name(1) + " / Right click", "Back");
+    ui::hint(left - 22, 660, ui::key_name(0) + " / Click", "Select");
 }
 
 void draw(gbarecomp::HostOverlay* overlay) {
-    g_drawable_w = overlay->drawable_width();
-    g_drawable_h = overlay->drawable_height();
-    if (!g_visible) {
-        g_screen = {};
-        return;
-    }
-    int w = 0, h = 0;
-    const std::uint8_t* rgb = overlay->game_frame(&w, &h);
+    if (!g_visible) return;
     // Refresh the art only while the game is really showing a COMMAND page.
-    // The picture may be 1x or a whole multiple of it, and wider than 240.
-    const int k = rgb ? h / 160 : 0;
-    if (k >= 1 && h == 160 * k && w >= 240 * k && current_page()) {
-        const int left = (w / k - 240) / 2;
-        for (int y = 0; y < 160; ++y)
-            for (int x = 0; x < 240; ++x) {
-                const std::uint8_t* p =
-                    rgb + (static_cast<std::size_t>(y) * k * w + (x + left) * k) * 3;
-                g_game[y * 240 + x] = 0xFF000000u | (p[0] << 16) | (p[1] << 8) | p[2];
-            }
-        if (!g_have_hammer) find_hammer();
+    if (current_page() && ui::capture_frame(overlay)) {
+        // Parchment and frame of the location box, ground from the strip under it.
+        ui::capture_art({2, 156, 236, 4, 98, 24, 18, 96, 6, 136, 234, 154, 200, 145});
+        ui::find_hammer(0, 12);
     }
     compose();
-    g_screen = overlay->screen_image(g_canvas.data(), kWidth, kHeight);
+    ui::present(overlay);
 }
 
 void reset() { g_enabled = false; }
 void activate() {
-    static bool watching = false;
-    if (!watching) SDL_AddEventWatch(watch, nullptr);
-    watching = true;
+    ui::watch_input();
     g_enabled = true;
 }
 
@@ -498,9 +304,17 @@ GBA_MOD_CONSTRUCTOR(register_craftknight_command_menu) {
 
 namespace craftknight {
 bool command_menu_visible() { return g_visible; }
+void draw_command_menu(gbarecomp::HostOverlay* overlay) { draw(overlay); }
 void configure_command_menu(gbarecomp::RunOptions& opts) {
     g_previous = opts.input_frame;
     opts.input_frame = chained;
-    opts.host_overlay = draw;
 }
 }  // namespace craftknight
+
+namespace craftknight::features {
+bool command_menu() { return enabled(); }
+void set_command_menu(bool on) {
+    ui::watch_input();
+    g_override = on;
+}
+}  // namespace craftknight::features

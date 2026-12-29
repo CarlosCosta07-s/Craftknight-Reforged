@@ -10,10 +10,13 @@
 #include "mouse_menu.h"
 
 #include "command_menu.h"
+#include "port_features.h"
+#include "settings_menu.h"
 
 #include "mod_runtime.h"
 #include "runtime_arm.h"
 #include "touch_input.h"
+#include "ui_kit.h"
 
 #include <SDL.h>
 
@@ -23,35 +26,14 @@ constexpr std::uint16_t kA = 1, kB = 2, kUp = 1 << 6, kDown = 1 << 7;
 
 bool g_enabled = false;
 
-// Written by the SDL event watch, consumed once per guest frame.
-struct Mouse {
-    int x = 0, y = 0;  // window coordinates
-    bool moved = false, left = false, right = false;
-    int wheel = 0;
-} g_mouse;
+int g_override = -1;  // set on the Options screen
+bool enabled() { return g_override >= 0 ? g_override != 0 : g_enabled; }
 
 int g_target = -1;       // item the cursor should reach
 bool g_confirm = false;  // press A once it is there
 std::uint16_t g_key = 0;
 int g_hold = 0, g_gap = 0, g_patience = 0;
 int g_stepped_from = -1;  // cursor position at the last steering press
-
-int watch(void*, SDL_Event* e) {
-    if (!g_enabled) return 1;
-    if (e->type == SDL_MOUSEMOTION) {
-        g_mouse.x = e->motion.x;
-        g_mouse.y = e->motion.y;
-        g_mouse.moved = true;
-    } else if (e->type == SDL_MOUSEBUTTONDOWN) {
-        g_mouse.x = e->button.x;
-        g_mouse.y = e->button.y;
-        if (e->button.button == SDL_BUTTON_LEFT) g_mouse.left = true;
-        if (e->button.button == SDL_BUTTON_RIGHT) g_mouse.right = true;
-    } else if (e->type == SDL_MOUSEWHEEL) {
-        g_mouse.wheel += e->wheel.y;
-    }
-    return 1;
-}
 
 // Record of the list on screen that accepts input, or 0.
 uint32_t active_list() {
@@ -73,8 +55,8 @@ bool to_game(const gbarecomp::TouchFrameInfo& info, int& x, int& y) {
     if (window) SDL_GetWindowSize(window, &w, &h);
     if (w <= 0 || h <= 0 || info.game_rect.width <= 0 || info.game_rect.height <= 0)
         return false;
-    const float dx = g_mouse.x * static_cast<float>(info.drawable_width) / w;
-    const float dy = g_mouse.y * static_cast<float>(info.drawable_height) / h;
+    const float dx = ui::input().mouse_x * static_cast<float>(info.drawable_width) / w;
+    const float dy = ui::input().mouse_y * static_cast<float>(info.drawable_height) / h;
     x = static_cast<int>((dx - info.game_rect.x) * info.view_width / info.game_rect.width) -
         static_cast<int>(info.extra_left);
     y = static_cast<int>((dy - info.game_rect.y) * info.view_height / info.game_rect.height) -
@@ -89,9 +71,9 @@ void press(std::uint16_t key) {
 }
 
 std::uint16_t input(const gbarecomp::TouchFrameInfo* info) {
-    if (!g_enabled) return 0x03FF;
-    if (craftknight::command_menu_visible()) {  // that screen handles the mouse
-        g_mouse = {};
+    const ui::Input& mouse = ui::input();
+    if (!enabled() || craftknight::command_menu_visible() ||
+        craftknight::settings_menu_visible()) {  // those screens handle the mouse
         g_target = -1;
         g_confirm = false;
         g_hold = g_gap = 0;
@@ -118,12 +100,12 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo* info) {
         g_confirm = false;
     }
 
-    if (g_mouse.moved && hovered >= 0) {
+    if (mouse.moved && hovered >= 0) {
         g_stepped_from = -1;
         g_target = hovered;
         g_patience = 240;
     }
-    if (g_mouse.left) {
+    if (mouse.left) {
         if (hovered >= 0) {
             g_stepped_from = -1;
             g_target = hovered;
@@ -133,17 +115,15 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo* info) {
             press(kA);  // dialogue and screens without a list
         }
     }
-    if (g_mouse.right) {
+    if (mouse.right) {
         g_target = -1;
         g_confirm = false;
         press(kB);
     }
-    if (g_mouse.wheel && !g_gap) {
+    if (mouse.wheel && !g_gap) {
         g_target = -1;
-        press(g_mouse.wheel > 0 ? kUp : kDown);
+        press(mouse.wheel > 0 ? kUp : kDown);
     }
-    g_mouse.moved = g_mouse.left = g_mouse.right = false;
-    g_mouse.wheel = 0;
 
     if (g_target >= 0 && ready && !g_gap) {
         if (--g_patience < 0) {
@@ -172,9 +152,7 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo* info) {
 
 void reset() { g_enabled = false; }
 void activate() {
-    static bool watching = false;
-    if (!watching) SDL_AddEventWatch(watch, nullptr);
-    watching = true;
+    ui::watch_input();
     g_enabled = true;
 }
 }  // namespace
@@ -183,6 +161,14 @@ GBA_MOD_CONSTRUCTOR(register_craftknight_mouse_menus) {
     gba_mod_register_reset_callback(reset);
     gba_mod_register_activation_plugin(kPlugin, activate);
 }
+
+namespace craftknight::features {
+bool mouse_menus() { return enabled(); }
+void set_mouse_menus(bool on) {
+    ui::watch_input();
+    g_override = on;
+}
+}  // namespace craftknight::features
 
 namespace craftknight {
 void configure_mouse_menu(gbarecomp::RunOptions& opts) { opts.input_frame = input; }

@@ -2,6 +2,7 @@
 #include "command_menu.h"
 #include "game_entry.h"
 #include "mouse_menu.h"
+#include "settings_menu.h"
 #include "widescreen.h"
 
 namespace {
@@ -28,6 +29,7 @@ void configure_game(gbarecomp::RunOptions& opts, bool /*mobile*/) {
     craftknight::configure_widescreen(opts);
     craftknight::configure_mouse_menu(opts);
     craftknight::configure_command_menu(opts);
+    craftknight::configure_settings_menu(opts);
     opts.launcher_expose_widescreen = false;
     opts.launcher_expose_adaptive_view = false;
 }

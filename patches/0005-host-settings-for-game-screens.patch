@@ -1,0 +1,358 @@
+diff --git a/src/runtime/host_settings.h b/src/runtime/host_settings.h
+new file mode 100644
+index 0000000..b7408d0
+--- /dev/null
++++ b/src/runtime/host_settings.h
+@@ -0,0 +1,41 @@
++// host_settings.h — the player's host settings, for a game that draws its own
++// settings screen. Valid only while the window is open (available()).
++#pragma once
++
++#include <string>
++
++namespace gbarecomp::host_settings {
++
++enum class Key { Fullscreen, LinearFilter, IntegerScale, Scanlines, Volume,
++                 FpsReadout, FastForwardSpeed };
++
++bool available();
++int get(Key key);
++void set(Key key, int value);
++
++// Where the player's keybinds file lives ("" if unknown).
++std::string config_dir();
++
++// Switches between the native and the wide (16:9) view while running.
++bool wide_view();
++void set_wide_view(bool wide);
++int take_view_request();  // frame loop: 1 wide, 0 native, -1 none
++
++// Keyboard bindings by KEYINPUT bit (0 = A ... 9 = L), as SDL scancodes.
++// bind_key also rewrites the player's keybinds file.
++int key_binding(int bit);
++void bind_key(int bit, int scancode);
++
++// Controller bindings by KEYINPUT bit, as SDL source names ("a",
++// "leftshoulder", "righttrigger+"). Needs a connected controller.
++bool pad_available();
++std::string pad_binding(int bit);
++void bind_pad_button(int bit, int sdl_button);
++void bind_pad_axis(int bit, int sdl_axis, int direction);
++
++void reset_bindings();
++
++// Fast-forward speed waiting to be picked up by the frame loop (0 = none).
++int take_fast_forward_request();
++
++}  // namespace gbarecomp::host_settings
+diff --git a/src/runtime/host_window.cpp b/src/runtime/host_window.cpp
+index b49298b..7069f92 100644
+--- a/src/runtime/host_window.cpp
++++ b/src/runtime/host_window.cpp
+@@ -2,6 +2,7 @@
+ // host_window.cpp — SDL2-backed window. Stubs out when SDL2 isn't found.
+ 
+ #include "host_window.h"
++#include "host_settings.h"
+ #if defined(GBARECOMP_NATIVE_DRAW_JOBS)
+ #include "gba_native_draw_frame.h"
+ #endif
+@@ -528,6 +529,7 @@ struct Backend {
+     // GBA KEYINPUT bit (0..9) per bound SDL scancode; seeded from the
+     // built-in defaults, overridden by keybinds.ini [player1].
+     SDL_Scancode bind_sc[10] = {};      // indexed by GBA KEYINPUT bit
++    std::string keybinds_file;
+ #if defined(GBARECOMP_GBA_PAD_BINDS)
+     std::string input_config_dir;
+     std::string preferred_pad_guid;
+@@ -930,9 +932,13 @@ public:
+         }
+         if (!texture) return {};
+         SDL_UpdateTexture(texture, nullptr, argb, w * 4);
+-        const int whole = std::min(dw / w, dh / h);
+-        const int out_w = whole > 0 ? w * whole : dw;
+-        const int out_h = whole > 0 ? h * whole : dw * h / w;
++        // Largest size that fits; filtered only when it is not a whole multiple.
++        const float fit = std::min(static_cast<float>(dw) / w, static_cast<float>(dh) / h);
++        const int out_w = static_cast<int>(w * fit + 0.5f);
++        const int out_h = static_cast<int>(h * fit + 0.5f);
++        SDL_SetTextureScaleMode(texture, fit == static_cast<int>(fit)
++                                             ? SDL_ScaleModeNearest
++                                             : SDL_ScaleModeLinear);
+         const SDL_Rect dst{(dw - out_w) / 2, (dh - out_h) / 2, out_w, out_h};
+         SDL_SetRenderDrawBlendMode(b_->renderer, SDL_BLENDMODE_NONE);
+         SDL_SetRenderDrawColor(b_->renderer, 0, 0, 0, 255);
+@@ -1940,6 +1946,11 @@ void HostWindow::report_graphics_error(const char* reason) {
+         std::fprintf(stderr, "[gbarecomp:graphics] Could not display the error: %s\n", SDL_GetError());
+ }
+ 
++namespace {
++HostWindow* g_settings_window = nullptr;
++void* g_settings_backend = nullptr;
++}  // namespace
++
+ bool HostWindow::open(int scale, int base_w, int base_h, const char* title,
+                       const char* screen, bool linear_filter, bool sharp_filter,
+                       bool resize_driven_view,
+@@ -2359,6 +2370,8 @@ bool HostWindow::open(int scale, int base_w, int base_h, const char* title,
+ 
+     impl_ = b;
+     open_ = true;
++    g_settings_window = this;
++    g_settings_backend = impl_;
+     g_haptic_window = this;
+     return true;
+ }
+@@ -2676,6 +2689,7 @@ static void log_session_health(Backend* b, const char* when) {
+ }
+ 
+ void HostWindow::close() {
++    if (g_settings_window == this) { g_settings_window = nullptr; g_settings_backend = nullptr; }
+     if (!impl_) { open_ = false; return; }
+     auto* b = static_cast<Backend*>(impl_);
+     b->cadence.dump();  // MC-WS-002: flush the cadence ring (verbose only)
+@@ -3125,6 +3139,7 @@ void HostWindow::load_input_config(const char* dir,
+     const std::string config_path=(std::filesystem::path(dir)/(config_filename&&config_filename[0]?config_filename:"config.ini")).string();
+     b->launcher_config_path = config_path;
+     const std::string keybinds_path=(std::filesystem::path(dir)/(keybinds_filename&&keybinds_filename[0]?keybinds_filename:"keybinds.ini")).string();
++    b->keybinds_file = keybinds_path;
+ #if defined(GBARECOMP_GBA_PAD_BINDS)
+     b->input_config_dir=dir;load_controller_bindings(b);
+ #endif
+@@ -3990,6 +4005,203 @@ HostWindow::Events HostWindow::pump() {
+     return ev;
+ }
+ 
++namespace host_settings {
++namespace {
++Backend* backend() { return static_cast<Backend*>(g_settings_backend); }
++int g_fast_forward = 0;          // last value chosen
++int g_fast_forward_request = 0;  // not yet picked up by the frame loop
++int g_view_request = -1;
++
++void save_key(const std::string& path, const char* name, const char* value) {
++    std::vector<std::string> lines;
++    {
++        std::ifstream in(path);
++        for (std::string line; std::getline(in, line);) lines.push_back(line);
++    }
++    int section = -1, end = -1;
++    for (std::size_t i = 0; i < lines.size(); ++i) {
++        std::string t = lines[i];
++        t.erase(0, t.find_first_not_of(" \t"));
++        if (t.rfind("[", 0) == 0) {
++            if (section >= 0) { end = static_cast<int>(i); break; }
++            if (t.rfind("[player1]", 0) == 0) section = static_cast<int>(i);
++            continue;
++        }
++        if (section < 0) continue;
++        std::string key = t.substr(0, t.find('='));
++        key.erase(key.find_last_not_of(" \t") + 1);
++        if (SDL_strcasecmp(key.c_str(), name) == 0) {
++            lines[i] = std::string(name) + " = " + value;
++            std::ofstream out(path, std::ios::trunc);
++            for (const auto& l : lines) out << l << '\n';
++            return;
++        }
++    }
++    if (section < 0) {
++        lines.push_back("[player1]");
++        end = -1;
++    }
++    const std::string entry = std::string(name) + " = " + value;
++    if (end < 0) lines.push_back(entry);
++    else lines.insert(lines.begin() + end, entry);
++    std::ofstream out(path, std::ios::trunc);
++    for (const auto& l : lines) out << l << '\n';
++}
++
++#if defined(GBARECOMP_GBA_PAD_BINDS)
++int pad_index(int bit) {
++    for (int i = 0; i < 10; ++i)
++        if (kRuiGbaKeyBits[i] == bit) return i;
++    return -1;
++}
++std::string pad_file(Backend* b) { return b->input_config_dir + "/input.ini"; }
++std::string pad_guid(Backend* b) {
++    char guid[40] = {};
++    SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(
++        SDL_GameControllerGetJoystick(b->controller)), guid, sizeof(guid));
++    return guid;
++}
++void bind_pad(int bit, int kind, int code, int direction) {
++    Backend* b = backend();
++    const int i = pad_index(bit);
++    if (!b || !b->controller || i < 0) return;
++    rui_pad_binds_set(&kRuiGbaPadSpec, pad_file(b).c_str(), pad_guid(b).c_str(),
++                      i, kind, code, direction);
++    load_controller_bindings(b);
++}
++#endif
++}  // namespace
++
++bool available() { return g_settings_window && g_settings_backend; }
++
++int get(Key key) {
++    if (!available()) return 0;
++    HostWindow& w = *g_settings_window;
++    switch (key) {
++        case Key::Fullscreen: return w.fullscreen();
++        case Key::LinearFilter: return w.linear_filter();
++        case Key::IntegerScale: return w.integer_scale();
++        case Key::Scanlines: return w.scanlines();
++        case Key::Volume: return w.volume();
++        case Key::FpsReadout: return w.fps_readout();
++        case Key::FastForwardSpeed:
++            return g_fast_forward ? g_fast_forward : w.fast_forward_multiplier();
++    }
++    return 0;
++}
++
++void set(Key key, int value) {
++    if (!available()) return;
++    HostWindow& w = *g_settings_window;
++    switch (key) {
++        case Key::Fullscreen: w.set_fullscreen(value); break;
++        case Key::LinearFilter: w.set_linear_filter(value != 0); break;
++        case Key::IntegerScale: w.set_integer_scale(value != 0); break;
++        case Key::Scanlines: w.set_scanlines(value != 0, w.scanline_strength()); break;
++        case Key::Volume: w.set_volume(value); break;
++        case Key::FpsReadout: w.set_fps_readout(value != 0); break;
++        case Key::FastForwardSpeed:
++            g_fast_forward = g_fast_forward_request = std::clamp(value, 2, 10);
++            backend()->assist_fast_forward_multiplier = g_fast_forward;
++            break;
++    }
++}
++
++int take_fast_forward_request() {
++    const int value = g_fast_forward_request;
++    g_fast_forward_request = 0;
++    return value;
++}
++
++std::string config_dir() {
++    Backend* b = backend();
++    if (!b) return {};
++    const std::size_t slash = b->keybinds_file.find_last_of("/\\");
++    return slash == std::string::npos ? std::string() : b->keybinds_file.substr(0, slash);
++}
++
++bool wide_view() {
++    if (g_view_request >= 0) return g_view_request != 0;
++    Backend* b = backend();
++    return b && b->base_w > 240;
++}
++
++void set_wide_view(bool wide) {
++    if (available()) g_view_request = wide ? 1 : 0;
++}
++
++int take_view_request() {
++    const int value = g_view_request;
++    g_view_request = -1;
++    return value;
++}
++
++int key_binding(int bit) {
++    Backend* b = backend();
++    return b && bit >= 0 && bit < 10 ? static_cast<int>(b->bind_sc[bit]) : 0;
++}
++
++void bind_key(int bit, int scancode) {
++    Backend* b = backend();
++    if (!b || bit < 0 || bit >= 10) return;
++    b->bind_sc[bit] = static_cast<SDL_Scancode>(scancode);
++    for (const auto& bk : kBindKeys)
++        if (bk.bit == bit && !b->keybinds_file.empty())
++            save_key(b->keybinds_file, bk.name,
++                     SDL_GetScancodeName(static_cast<SDL_Scancode>(scancode)));
++}
++
++bool pad_available() {
++#if defined(GBARECOMP_GBA_PAD_BINDS)
++    return backend() && backend()->controller;
++#else
++    return false;
++#endif
++}
++
++std::string pad_binding(int bit) {
++#if defined(GBARECOMP_GBA_PAD_BINDS)
++    Backend* b = backend();
++    const int i = pad_index(bit);
++    if (!b || !b->controller || i < 0) return {};
++    char source[48] = {};
++    rui_pad_binds_label(&kRuiGbaPadSpec, pad_file(b).c_str(), pad_guid(b).c_str(),
++                        i, source, sizeof(source));
++    return source;
++#else
++    (void)bit;
++    return {};
++#endif
++}
++
++void bind_pad_button(int bit, int sdl_button) {
++#if defined(GBARECOMP_GBA_PAD_BINDS)
++    bind_pad(bit, 1, sdl_button, 0);
++#else
++    (void)bit; (void)sdl_button;
++#endif
++}
++
++void bind_pad_axis(int bit, int sdl_axis, int direction) {
++#if defined(GBARECOMP_GBA_PAD_BINDS)
++    bind_pad(bit, 2, sdl_axis, direction);
++#else
++    (void)bit; (void)sdl_axis; (void)direction;
++#endif
++}
++
++void reset_bindings() {
++    for (int bit = 0; bit < 10; ++bit) bind_key(bit, kDefaultBinds[bit]);
++#if defined(GBARECOMP_GBA_PAD_BINDS)
++    Backend* b = backend();
++    if (b && b->controller) {
++        rui_pad_binds_reset(&kRuiGbaPadSpec, pad_file(b).c_str(), pad_guid(b).c_str());
++        load_controller_bindings(b);
++    }
++#endif
++}
++}  // namespace host_settings
++
+ }  // namespace gbarecomp
+ 
+ #else  // !GBARECOMP_HAVE_SDL2 — stub backend
+diff --git a/src/runtime/runtime.cpp b/src/runtime/runtime.cpp
+index 5170045..c43044c 100644
+--- a/src/runtime/runtime.cpp
++++ b/src/runtime/runtime.cpp
+@@ -50,6 +50,7 @@
+ #include "runtime_bus_bridge.h"
+ #include "mobile_platform.h"
+ #include "save_config.h"
++#include "host_settings.h"
+ #include "self_heal.h"
+ #include "../armv4t/runtime_stats.h"
+ #include "../armv4t/runtime_native_region.h"
+@@ -3567,6 +3568,11 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
+     };
+     auto sync_resize_driven_view = [&]() -> bool {
+ #if defined(GBARECOMP_RUNTIME_UI)
++        if (const int wide = host_settings::take_view_request(); wide >= 0) {
++            runtime_ui_context.view_mode = wide ? RECOMP_RUNTIME_UI_VIEW_FIXED_16_9
++                                                : RECOMP_RUNTIME_UI_VIEW_NATIVE;
++            runtime_ui_context.view_mode_dirty = true;
++        }
+         if (runtime_ui_context.view_mode_dirty && win.is_open()) {
+             runtime_ui_context.view_mode_dirty = false;
+             resize_view_enabled = runtime_ui_context.view_mode ==
+@@ -4556,6 +4562,8 @@ int run_game(int argc, char** argv, const RunOptions& opts) {
+         }
+         bool fast_forward_latched = false;
+ #if defined(GBARECOMP_RUNTIME_UI)
++        if (const int speed = host_settings::take_fast_forward_request())
++            runtime_ui_context.fast_forward_multiplier = speed;
+         fast_forward_latched = runtime_ui_context.fast_forward_latched;
+         fast_forward_multiplier = std::clamp(
+             runtime_ui_context.fast_forward_multiplier, 2, 10);

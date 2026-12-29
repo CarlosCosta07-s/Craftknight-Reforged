@@ -89,9 +89,20 @@ id = "craftknight.mouse-menus"
 [[feature]]
 id = "command-menu"
 name = "PC Command Menu"
-description = "Replaces the field COMMAND menu with a PC layout built from the game's own art and font."
+description = "Replaces the field COMMAND menu with a PC layout built from the game's own art."
 group = "Menus"
 default_enabled = true
+
+[[feature]]
+id = "settings-menu"
+name = "PC Options Screen"
+description = "Replaces the Options screen with game, video, controls and difficulty settings."
+group = "Menus"
+default_enabled = true
+
+[[plugin]]
+feature = "settings-menu"
+id = "craftknight.settings-menu"
 
 [[plugin]]
 feature = "command-menu"
