@@ -34,6 +34,8 @@ except ImportError as exc:  # pragma: no cover - environment dependent
 
 
 SAFE_LABEL = re.compile(r"[^A-Za-z0-9._-]+")
+EXPECTED_ROM_SHA1 = "cbc4382b1fff2e1b2d3112ae8fbf290aec662121"
+EXPECTED_ROM_CRC32 = "1EAC1F48"
 
 
 def safe_label(value: str) -> str:
@@ -125,9 +127,10 @@ def capture(
     label: str,
     out_dir: Path,
     include_ewram: bool = False,
+    include_iwram: bool = False,
     timeout: float = 5.0,
 ) -> dict[str, Any]:
-    """Capture screenshot, VRAM, palettes, OAM, IO and optional EWRAM."""
+    """Capture graphics plus optional EWRAM/IWRAM for local gameplay-state analysis."""
     clean = safe_label(label)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -174,6 +177,17 @@ def capture(
                 "file": filename,
             }
 
+        if include_iwram:
+            filename = f"{clean}.iwram.bin"
+            data = read_region(client, "read_iwram", 0x03000000, 32 * 1024)
+            (out_dir / filename).write_bytes(data)
+            region_meta["iwram"] = {
+                "command": "read_iwram",
+                "base_address": "0x03000000",
+                "bytes": len(data),
+                "file": filename,
+            }
+
         optional: dict[str, Any] = {}
         for key, command in (("ppu", "ppu_state"), ("registers", "get_registers")):
             try:
@@ -186,6 +200,11 @@ def capture(
 
     manifest = {
         "format_version": 1,
+        "rom_identity": {
+            "sha1": EXPECTED_ROM_SHA1,
+            "crc32": EXPECTED_ROM_CRC32,
+            "game_code": "BSKE",
+        },
         "label": clean,
         "captured_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "endpoint": f"{host}:{port}",
@@ -216,7 +235,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--out", type=Path, default=Path("build/ui-captures"),
                         help="Local capture directory (default: build/ui-captures)")
     parser.add_argument("--include-ewram", action="store_true",
-                        help="Also capture 256 KiB EWRAM for later menu-state correlation")
+                        help="Also capture 256 KiB EWRAM for later gameplay-state correlation")
+    parser.add_argument("--include-iwram", action="store_true",
+                        help="Also capture 32 KiB IWRAM for later gameplay-state correlation")
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
@@ -230,7 +251,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         manifest = capture(
             args.host, args.port, args.label, args.out,
-            include_ewram=args.include_ewram, timeout=args.timeout,
+            include_ewram=args.include_ewram,
+            include_iwram=args.include_iwram, timeout=args.timeout,
         )
     except (OSError, ValueError, RuntimeError, ConnectionError) as exc:
         print(f"UI state capture failed: {exc}", file=sys.stderr)
@@ -243,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"Captured {manifest['label']} ({manifest['screenshot']['width']}x{manifest['screenshot']['height']}).")
     print(f"Local manifest: {args.out / (manifest['label'] + '.json')}")
-    print("Screenshot, VRAM, palette, OAM, and IO files remain local.")
+    print("Screenshot, VRAM, palette, OAM, IO and any RAM dumps remain local under build/.")
     return 0
 
 
