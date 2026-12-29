@@ -118,7 +118,7 @@ class GbaResourcePairRenderTests(unittest.TestCase):
             "graphics_tile_range": [0, 0],
             "tile_index_range_coverage": 0.0,
         }
-        with self.assertRaisesRegex(ResourcePairError, "missing CG tile"):
+        with self.assertRaisesRegex(ResourcePairError, "outside the selected CG resource"):
             compose_resource_pair(
                 screen_raw, screen, graphics_raw, graphics, match, candidate
             )
