@@ -244,8 +244,10 @@ int main() {
               !prepared_clips.empty(),
               "prepared library retains actor identity and named clips");
         RemasterSpriteAnimationActorClipLibrary invalid_prepared_clips;
+        std::vector<RemasterSpriteAnimationActorClip> invalid_duplicate_clip_ids=actor_clips;
+        invalid_duplicate_clip_ids[1].id="idle";
         check(!prepare_remaster_sprite_animation_actor_clip_library(
-                  duplicate_clip_ids,400,&invalid_prepared_clips,&error),
+                  invalid_duplicate_clip_ids,400,&invalid_prepared_clips,&error),
               "rejects duplicate IDs while preparing a clip library");
         check(!prepare_remaster_sprite_animation_actor_clip_library(
                   actor_clips,0,&invalid_prepared_clips,&error),
