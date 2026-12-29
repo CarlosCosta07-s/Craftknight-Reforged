@@ -10,12 +10,11 @@ Present **Summon Night: Swordcraft Story 2** sharply on modern PC displays while
 
 The intended result is crisp pixel art:
 
-- Each source pixel remains a square, clearly separated unit.
-- Scaling uses nearest-neighbor sampling; neighboring source colors are never blended.
-- The horizontal and vertical scale factors are identical.
-- The default scale is an integer multiplier, so source pixels do not alternate between different displayed widths.
+- Sampling stays nearest-neighbor by default; neighboring source colors are never blended.
+- In windowed mode, strict integer scaling keeps source pixels square and uniformly sized.
+- In fullscreen mode, the image fills the display. A verified 284x160 field view is naturally 16:9; a native 240x160 fallback is expanded horizontally, so those fallback pixels are wider than tall.
 - No xBR, ScaleFX, HQx, blur, glow, or artificial sharpening is applied by default.
-- Letterboxing/pillarboxing is preferable to stretching or uneven pixels when the display cannot fit an exact integer multiple.
+- The game-authored image and scene rules remain unchanged; fullscreen fill is a host-side presentation policy.
 
 A photographed monitor can add camera blur, reflections, exposure bloom, and moiré. Visual acceptance must therefore use direct PNG captures from the renderer, not phone photographs alone. Any glow baked into an original game asset must be distinguished from blur introduced by the presentation pipeline.
 
@@ -23,29 +22,27 @@ A photographed monitor can add camera blur, reflections, exposure bloom, and moi
 
 The base renderer already defaults to nearest texture sampling (`linear_filter = false`). The previous package 1.1.0 incorrectly enabled xBR 4x by default, which softened pixel-art contours. Package 1.2.0 keeps the optional smoothing feature disabled.
 
-A game-specific engine patch now changes the host's default `integer_scale` to true. The build script applies this patch to the pinned gbarecomp submodule before compiling. The normal runtime menu can still let the player turn integer scaling off.
+Game-specific engine patches default `integer_scale` to true. In windowed mode that selects the largest whole-number fit. In fullscreen mode a separate patch uses the complete drawable rectangle while keeping the texture sampler nearest-neighbor; this is the no-outer-bars mode requested for the PC port. The in-game Options menu keeps the setting for players who prefer strict integer fit while windowed.
 
 The optional xBR/ScaleFX code remains available as a legacy opt-in, but it is not part of the intended pixel-perfect presentation.
 
 ## What integer scaling means
 
-The source view is uniformly enlarged by the largest whole-number multiplier that fits the available output rectangle. Examples:
+Windowed mode uses the largest whole-number multiplier that fits the window. Fullscreen mode uses the full output rectangle and nearest-neighbor sampling:
 
-| Logical view | Integer multiplier | Presented image |
+| Logical view | 1080p windowed integer fit | 1080p fullscreen |
 |---|---:|---:|
-| Native 240x160 at 1080p | 6x | 1440x960 |
-| Field 284x160 at 1080p | 6x | 1704x960 |
-| Native 240x160 at 720p | 4x | 960x640 |
-| Field 284x160 at 720p | 4x | 1136x640 |
+| Native 240x160 | 1440x960 (6x) | 1920x1080 (horizontal expansion) |
+| Field 284x160 | 1704x960 (6x) | 1920x1080 (16:9 fit) |
 
-The unused area stays black rather than stretching pixels. This guarantees uniform pixel blocks, though it may not fill every monitor edge-to-edge.
+The field view has the correct 16:9 logical aspect. Native 240x160 fallback scenes must be expanded horizontally to remove unused fullscreen areas; the sampling remains crisp, but the pixels are no longer square in that fallback. In windowed mode, integer-fit bars may remain.
 
 ## Rules that must not be broken
 
 - Keep the canonical GBA image and simulation unchanged. Upscaling is a host-side presentation operation.
-- Never scale X and Y independently.
-- Never crop sprites or UI just to fill a wide monitor.
-- Preserve original color values and hard pixel boundaries in the default mode.
+- Do not change guest pixels or game state during host presentation.
+- Do not crop sprites or UI to fill a wide monitor.
+- Preserve original color values and hard pixel boundaries; fullscreen fallback may change displayed pixel shape, never interpolate colors.
 - Treat the overworld, battles, title, dialogue, menus, and transitions as separate scene classes.
 - Keep the native-presentation fallback available.
 - Do not create per-frame AI details for animated sprites; temporal inconsistency can make shapes flicker.
@@ -54,12 +51,12 @@ The unused area stays black rather than stretching pixels. This guarantees unifo
 
 | Scene | Current policy | Remaster rule |
 |---|---|---|
-| Overworld / exploration | Optional 284x160 | Expand only when full-map data and scene state validate; preserve native height and object positioning. |
-| Battles | Native 240x160 | Preserve composition until battle-specific background, sprite, and culling behavior are verified. |
-| Title / dialogue / menus | Native 240x160 | Keep original composition and use the same crisp integer scaling. |
-| Transitions / cutscenes | Native 240x160 | Keep original framing unless a specific transition is proven safe for wider output. |
+| Overworld / exploration | 284x160 when full-map data validates | Reveal only verified game-authored margins; preserve native height and object positioning. |
+| Battles | Native 240x160 | Preserve gameplay framing; fullscreen host output fills 16:9 with nearest-neighbor. |
+| Title / dialogue / menus | Native 240x160 | Keep original logical composition; fullscreen host output fills 16:9 with nearest-neighbor. |
+| Transitions / cutscenes | Native 240x160 | Keep original logical framing; fullscreen host output fills 16:9 with nearest-neighbor. |
 
-The existing widescreen implementation reads the game's full background maps and exposes a 284x160 view only when runtime checks pass. The mode remains opt-in because the recorded test coverage is limited to the initial area through the first battle.
+The package now requests widescreen by default. The implementation exposes 284x160 only when the live background-map and ring checks pass. Other scenes retain their native logical view; the fullscreen host presenter then fills the monitor using nearest-neighbor sampling. The widened world still needs visual validation beyond the initial area and first battle.
 
 ## Why affine internal resolution is not enabled
 
@@ -116,7 +113,7 @@ The source review found and corrected two widescreen-path defects:
   authored margin layers are not authorized, so the expanded field could stay
   black despite a valid full-map source. The callback now enables authored
   margins only when the Widescreen feature is active and both scene layers pass
-  the live map/ring checks. Other scenes remain pillarboxed.
+  the live map/ring checks. Other scenes remain logically native; fullscreen host presentation fills the monitor without linear filtering.
 - Tilemap bounds used a 32-bit `address + size` expression. A wrapped sum could
   make an out-of-range guest address pass the validation check. The new range
   helper validates alignment and the complete tilemap size using subtraction
@@ -150,7 +147,7 @@ unchanged.
 Craftknight now enables native-object clipping while its widescreen feature is
 requested, including invalid/non-field scenes, and clears the flag during
 feature reset. In invalid scenes the map provider is no longer published;
-margins remain pillarboxed. The project-level policy test covers the enabled,
+the game framebuffer remains on its native scene policy. The project-level policy test covers the enabled,
 disabled, and invalid-scene states. The pinned engine's existing PPU test
 covers the pixel-level clipping behavior.
 
