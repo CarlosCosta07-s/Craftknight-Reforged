@@ -24,7 +24,7 @@ The native renderer defaults to nearest texture sampling (`linear_filter = false
 
 Game-specific engine patches default `integer_scale` to true. In windowed mode that selects the largest whole-number fit. In fullscreen mode a separate patch uses the complete drawable rectangle while keeping the texture sampler nearest-neighbor; this is the no-outer-bars mode requested for the PC port. The in-game Options menu keeps the setting for players who prefer strict integer fit while windowed. Presentation preferences are stored in `craftknight-settings.ini`, separate from the original save data.
 
-Smoothing filters are not registered as built-in Mods packages in this port. The stable default remains nearest-neighbor.
+Smoothing add-ons are not part of this PC port. The stable native renderer uses nearest-neighbour sampling.
 
 ## What integer scaling means
 
@@ -56,7 +56,7 @@ The field view has the correct 16:9 logical aspect. Native 240x160 fallback scen
 | Title / dialogue / menus | Native 240x160 | Keep original logical composition; fullscreen host output fills 16:9 with nearest-neighbor. |
 | Transitions / cutscenes | Native 240x160 | Keep original logical framing; fullscreen host output fills 16:9 with nearest-neighbor. |
 
-The native PC Options setting requests widescreen by default. The runtime receives this setting through the title-owned `adaptive_view_enabled_provider`, not through a Mods catalog. The implementation exposes 284x160 only when the live background-map and ring checks pass. Other scenes retain their native logical view; the fullscreen host presenter then fills the monitor using nearest-neighbor sampling. The widened world still needs visual validation beyond the initial area and first battle.
+The native PC Options setting requests widescreen by default. The runtime receives this setting through the title-owned `adaptive_view_enabled_provider`, directly from the in-game settings state. The implementation exposes 284x160 only when the live background-map and ring checks pass. Other scenes retain their native logical view; the fullscreen host presenter then fills the monitor using nearest-neighbor sampling. The widened world still needs visual validation beyond the initial area and first battle.
 
 ## Why affine internal resolution is not enabled
 
@@ -127,7 +127,7 @@ boundary, alignment, empty-range, and overflow cases.
 **Still requiring in-game visual validation:** BG3 deliberately keeps its
 native wrapped tilemap in the widened margins, and arbitrary OBJ sprites are
 not yet independently reconstructed for the extra columns. Their appearance
-must be checked in real field scenes before the optional widescreen mode is
+must be checked in real field scenes before the native widescreen setting is
 treated as visually complete. The Original Mode native 240x160 path is not
 changed by these fixes.
 
