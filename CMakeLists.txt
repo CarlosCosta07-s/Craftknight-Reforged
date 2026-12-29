@@ -4,10 +4,9 @@ project(CraftknightReforged VERSION 0.0.1 LANGUAGES C CXX)
 set(GBARECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/gbarecomp" CACHE PATH "Shared engine")
 set(GBARECOMP_ROM "${CMAKE_CURRENT_SOURCE_DIR}/roms/swordcraft2_usa.gba" CACHE FILEPATH "Your own ROM dump")
 
-# Legacy optional host-side smoothing filters (xBR and ScaleFX).
-# Kept opt-in; the default presentation is crisp nearest-neighbor integer scaling.
-# Filters do not modify the ROM, guest memory, or original game assets.
-set(GBARECOMP_ENABLE_PIXEL_FILTERS ON CACHE BOOL "Craftknight pixel smoothing filters" FORCE)
+# The PC port owns its presentation path directly. No bundled gameplay or
+# display option is registered as a Mods package/plugin.
+set(GBARECOMP_ENABLE_PIXEL_FILTERS OFF CACHE BOOL "No package-based pixel filters in the native port" FORCE)
 
 include("${GBARECOMP_ROOT}/cmake/GbaGame.cmake")
 
@@ -151,11 +150,7 @@ target_include_directories(CraftknightReforged PRIVATE
     src src/ui "${CMAKE_CURRENT_BINARY_DIR}/ui-generated"
     "${CMAKE_CURRENT_SOURCE_DIR}/recomp-ui/src/third_party")
 
-# Legacy smoothing filters remain explicitly optional in the launcher's Mods page.
-gbarecomp_target_pixel_smoothing(CraftknightReforged
-    PACKAGE craftknight.display-enhancements
-    FEATURE pixel-smoothing
-    PLUGIN craftknight.pixel-smoothing)
+# Pixel filtering remains nearest-neighbour in the native PC renderer.
 
 # Optional asset discovery and local tile-preview pipeline. Neither target
 # runs during the normal game build, and all outputs stay under ignored build/.
