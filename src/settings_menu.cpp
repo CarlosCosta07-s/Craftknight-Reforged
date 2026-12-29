@@ -61,6 +61,7 @@ int g_hold = 0, g_gap = 0;
 // Rebinding: the KEYINPUT bit waiting for a new key or button, or -1.
 int g_listen_bit = -1, g_listen_column = 0, g_listen_frames = 0;
 bool g_wait_release = false;  // the new binding is still held down
+int g_reset_confirm_frames = 0;  // timed second confirmation for clearing bindings
 
 // ---- Remembered choices ----------------------------------------------------
 
@@ -211,6 +212,7 @@ constexpr Button kButtons[] = {{"Confirm (A)", 0}, {"Cancel (B)", 1}, {"L button
                                {"R button", 8}, {"Start", 3}, {"Select", 2}};
 constexpr Button kMovementButtons[] = {{"Move up", 6}, {"Move down", 7},
                                        {"Move left", 5}, {"Move right", 4}};
+constexpr int kRestoreControlsRow = 8;  // six buttons, fast-forward, mouse menus
 
 std::string pad_name(int bit) {
     if (!host::pad_available()) return "-";
@@ -253,8 +255,20 @@ std::vector<Row> control_rows() {
     rows.push_back(f);
     rows.push_back(toggle("Mouse in menus", "Use the mouse in the game's own menus and dialogue.",
                           feature::mouse_menus(), "mouse_menus"));
-    Row d{"Restore default controls", "Reset all keyboard and gamepad bindings."};
-    d.activate = [] { host::reset_bindings(); };
+    Row d{"Restore default controls",
+          g_reset_confirm_frames > 0 ? "Press Select again within 3 seconds to confirm."
+                                     : "Reset all keyboard and gamepad bindings.",
+          g_reset_confirm_frames > 0 ? "Confirm" : "Reset"};
+    d.arrows = true;
+    d.adjust = [](int) { g_reset_confirm_frames = 0; };  // Left / Right cancels.
+    d.activate = [] {
+        if (g_reset_confirm_frames > 0) {
+            host::reset_bindings();
+            g_reset_confirm_frames = 0;
+        } else {
+            g_reset_confirm_frames = 180;  // Three seconds at 60 Hz.
+        }
+    };
     rows.push_back(d);
     return rows;
 }
@@ -377,12 +391,14 @@ void navigate(std::uint16_t held, std::uint16_t down) {
             if (x >= g_tab_span[i].x && x < g_tab_span[i].x + g_tab_span[i].w) tab = i;
     tab = (tab + 5) % 5;
     if (tab != g_tab) {
+        g_reset_confirm_frames = 0;
         g_tab = tab;
         g_row = 0;
         return;
     }
 
     if ((down & (kB | kStart)) || in.right) {
+        g_reset_confirm_frames = 0;
         g_closing = true;
         return;
     }
@@ -401,6 +417,9 @@ void navigate(std::uint16_t held, std::uint16_t down) {
         g_row = hovered;
         if (rows[hovered].bind_bit >= 0) g_column = x >= 610 ? 1 : 0;
     }
+    if (g_reset_confirm_frames > 0 &&
+        (g_tab != 2 || g_row != kRestoreControlsRow))
+        g_reset_confirm_frames = 0;
 
     // While the game is still applying a change, wait for the new value.
     if (g_order.count > 0) return;
@@ -436,8 +455,10 @@ std::uint16_t input() {
         g_order = {};
         g_listen_bit = -1;
         g_wait_release = false;
+        g_reset_confirm_frames = 0;
         g_age = 0;
     } else {
+        if (g_reset_confirm_frames > 0) --g_reset_confirm_frames;
         if (!was) {
             g_row = g_column = 0;
             g_tab = 0;
