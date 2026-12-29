@@ -19,6 +19,8 @@
 
 #include <SDL.h>
 
+#include <algorithm>
+
 namespace {
 constexpr std::uint16_t kA = 1, kB = 2, kUp = 1 << 6, kDown = 1 << 7;
 
@@ -30,6 +32,7 @@ bool g_confirm = false;  // press A once it is there
 std::uint16_t g_key = 0;
 int g_hold = 0, g_gap = 0, g_patience = 0;
 int g_stepped_from = -1;  // cursor position at the last steering press
+int g_scroll_remaining = 0;  // queued list steps from high-resolution wheel events
 
 // Record of the list on screen that accepts input, or 0.
 uint32_t active_list() {
@@ -73,6 +76,7 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo* info) {
         g_target = -1;
         g_confirm = false;
         g_hold = g_gap = 0;
+        g_scroll_remaining = 0;
         return 0x03FF;
     }
 
@@ -94,14 +98,17 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo* info) {
     } else {
         g_target = -1;
         g_confirm = false;
+        g_scroll_remaining = 0;
     }
 
     if (mouse.moved && hovered >= 0) {
+        g_scroll_remaining = 0;
         g_stepped_from = -1;
         g_target = hovered;
         g_patience = 240;
     }
     if (mouse.left) {
+        g_scroll_remaining = 0;
         if (hovered >= 0) {
             g_stepped_from = -1;
             g_target = hovered;
@@ -112,13 +119,23 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo* info) {
         }
     }
     if (mouse.right) {
+        g_scroll_remaining = 0;
         g_target = -1;
         g_confirm = false;
         press(kB);
     }
-    if (mouse.wheel && !g_gap) {
-        g_target = -1;
-        press(mouse.wheel > 0 ? kUp : kDown);
+    if (mouse.wheel) {
+        if (ready) {
+            // A single SDL event can represent several wheel/trackpad steps.
+            // Queue a bounded amount and feed one original menu press at a time.
+            const int delta = std::clamp(mouse.wheel, -12, 12);
+            g_scroll_remaining = std::clamp(g_scroll_remaining - delta, -24, 24);
+            g_target = -1;
+            g_confirm = false;
+            g_stepped_from = -1;
+        } else if (!g_gap) {
+            press(mouse.wheel > 0 ? kUp : kDown);
+        }
     }
 
     if (g_target >= 0 && ready && !g_gap) {
@@ -134,6 +151,12 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo* info) {
             g_target = -1;
             g_confirm = false;
         }
+    }
+
+    if (ready && g_target < 0 && g_scroll_remaining != 0 && !g_hold && !g_gap) {
+        const bool down = g_scroll_remaining > 0;
+        press(down ? kDown : kUp);
+        g_scroll_remaining += down ? -1 : 1;
     }
 
     std::uint16_t keys = 0x03FF;

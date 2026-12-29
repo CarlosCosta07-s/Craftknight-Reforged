@@ -46,7 +46,11 @@ int watch(void*, SDL_Event* e) {
             if (e->button.button == SDL_BUTTON_LEFT) g_input.left = true;
             if (e->button.button == SDL_BUTTON_RIGHT) g_input.right = true;
             break;
-        case SDL_MOUSEWHEEL: g_input.wheel += e->wheel.y; break;
+        case SDL_MOUSEWHEEL: {
+            const int direction = e->direction == SDL_MOUSEWHEEL_FLIPPED ? -1 : 1;
+            g_input.wheel += direction * e->wheel.y;
+            break;
+        }
         case SDL_KEYDOWN:
             if (e->key.repeat) break;
             g_input.key = e->key.keysym.scancode;
