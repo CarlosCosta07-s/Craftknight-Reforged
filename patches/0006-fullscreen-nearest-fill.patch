@@ -1,7 +1,7 @@
 diff --git a/src/runtime/host_window.cpp b/src/runtime/host_window.cpp
 --- a/src/runtime/host_window.cpp
 +++ b/src/runtime/host_window.cpp
-@@ -1642,5 +1642,15 @@ PresentationLayout current_presentation_layout(Backend* b, int* out_w, int* out_h) {
+@@ -1642,5 +1642,17 @@ PresentationLayout current_presentation_layout(Backend* b, int* out_w, int* out_h) {
              : compute_presentation_layout(drawable_w, drawable_h, b->base_w, b->base_h);
      }
  #endif
