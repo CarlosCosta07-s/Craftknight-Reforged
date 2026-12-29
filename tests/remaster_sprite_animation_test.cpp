@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -220,6 +221,90 @@ int main() {
               "rejects duplicate IDs in an actor pose without mutating the scene");
         check(!apply_remaster_sprite_animation_actor_pose(nullptr,pose,&error),
               "rejects a null target CPU scene");
+
+
+        auto idle_clip_catalog=std::make_shared<const RemasterSpriteAnimationCatalog>(
+            actor_catalog);
+        RemasterSpriteAnimationCatalog walk_catalog_data=actor_catalog;
+        walk_catalog_data.tracks[0].frames[0].texture.texels[0].r=25;
+        walk_catalog_data.tracks[0].frames[1].texture.texels[0].r=85;
+        auto walk_clip_catalog=std::make_shared<const RemasterSpriteAnimationCatalog>(
+            std::move(walk_catalog_data));
+        std::vector<RemasterSpriteAnimationActorClip> actor_clips{
+            {"idle",idle_clip_catalog,actor_definition,true},
+            {"walk",walk_clip_catalog,actor_definition,false}
+        };
+        RemasterSpriteAnimationActorPlayer actor_player;
+        RemasterSpriteAnimationActorPose controlled_pose;
+        check(select_remaster_sprite_animation_actor_clip(
+                  actor_clips,400,"idle",true,&actor_player,&error),
+              "selects a caller-defined idle clip for the actor");
+        check(advance_remaster_sprite_animation_actor_player(
+                  actor_clips,0,mapping,&actor_player,&controlled_pose,&error)&&
+              controlled_pose.source_frame_index==0&&actor_player.elapsed_ms==0,
+              "evaluates the selected clip at its first captured sample");
+        check(advance_remaster_sprite_animation_actor_player(
+                  actor_clips,100,mapping,&actor_player,&controlled_pose,&error)&&
+              controlled_pose.source_frame_index==1&&actor_player.elapsed_ms==100,
+              "advances the actor clip with explicit elapsed time");
+        check(advance_remaster_sprite_animation_actor_player(
+                  actor_clips,200,mapping,&actor_player,&controlled_pose,&error)&&
+              controlled_pose.source_frame_index==0&&actor_player.elapsed_ms==0,
+              "wraps a looping actor clip at its measured duration");
+        check(select_remaster_sprite_animation_actor_clip(
+                  actor_clips,400,"walk",true,&actor_player,&error)&&
+              actor_player.active_clip_id=="walk"&&actor_player.elapsed_ms==0,
+              "switches to another named clip without blending captured pixels");
+        check(advance_remaster_sprite_animation_actor_player(
+                  actor_clips,100,mapping,&actor_player,&controlled_pose,&error)&&
+              controlled_pose.source_frame_index==1&&
+              controlled_pose.sprites[0].texture.texels[0].r==85,
+              "plays the selected clip's own captured samples");
+        check(advance_remaster_sprite_animation_actor_player(
+                  actor_clips,1000,mapping,&actor_player,&controlled_pose,&error)&&
+              actor_player.finished&&actor_player.elapsed_ms==300&&
+              controlled_pose.source_frame_index==1,
+              "holds a one-shot clip on its final captured frame after completion");
+        check(advance_remaster_sprite_animation_actor_player(
+                  actor_clips,50,mapping,&actor_player,&controlled_pose,&error)&&
+              actor_player.finished&&actor_player.elapsed_ms==300&&
+              controlled_pose.source_frame_index==1,
+              "keeps a completed one-shot clip stable on subsequent updates");
+        check(select_remaster_sprite_animation_actor_clip(
+                  actor_clips,400,"walk",true,&actor_player,&error)&&
+              actor_player.elapsed_ms==0&&!actor_player.finished,
+              "restarts the current clip when explicitly requested");
+        check(select_remaster_sprite_animation_actor_clip(
+                  actor_clips,400,"walk",false,&actor_player,&error)&&
+              actor_player.elapsed_ms==0&&!actor_player.finished,
+              "preserves current clip playback when restart is disabled");
+        check(!select_remaster_sprite_animation_actor_clip(
+                  actor_clips,400,"missing",true,&actor_player,&error)&&
+              actor_player.active_clip_id=="walk"&&actor_player.elapsed_ms==0,
+              "rejects unknown clip IDs without mutating player state");
+
+        std::vector<RemasterSpriteAnimationActorClip> duplicate_clip_ids=actor_clips;
+        duplicate_clip_ids[1].id="idle";
+        check(!select_remaster_sprite_animation_actor_clip(
+                  duplicate_clip_ids,400,"idle",true,&actor_player,&error),
+              "rejects duplicate IDs in an actor clip library");
+        std::vector<RemasterSpriteAnimationActorClip> mismatched_clip_parts=actor_clips;
+        mismatched_clip_parts[1].actor.parts[1].sprite_id=999;
+        check(!select_remaster_sprite_animation_actor_clip(
+                  mismatched_clip_parts,400,"idle",true,&actor_player,&error),
+              "rejects clip libraries that change stable actor sprite IDs");
+        std::vector<RemasterSpriteAnimationActorClip> missing_clip_catalog=actor_clips;
+        missing_clip_catalog[1].catalog.reset();
+        check(!select_remaster_sprite_animation_actor_clip(
+                  missing_clip_catalog,400,"idle",true,&actor_player,&error),
+              "rejects actor clips without an animation catalog");
+        check(!advance_remaster_sprite_animation_actor_player(
+                  actor_clips,0,mapping,nullptr,&controlled_pose,&error),
+              "rejects a null actor animation player");
+        RemasterSpriteAnimationActorPlayer unselected_player;
+        check(!advance_remaster_sprite_animation_actor_player(
+                  actor_clips,0,mapping,&unselected_player,&controlled_pose,&error),
+              "rejects updates before an actor clip is selected");
 
         RemasterSpriteAnimationActorDefinition duplicate_part=actor_definition;
         duplicate_part.parts[1].sprite_id=duplicate_part.parts[0].sprite_id;
