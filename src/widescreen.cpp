@@ -38,12 +38,13 @@ bool g_requested = true;  // Widescreen is a built-in PC presentation setting.
 bool g_settings_loaded = false;
 
 void load_native_setting() {
-    if (g_settings_loaded) return;
-    g_settings_loaded = true;
+    if (g_settings_loaded || !gbarecomp::host_settings::available()) return;
     const std::string directory = gbarecomp::host_settings::config_dir();
-    const std::string path =
-        (directory.empty() ? std::string(".") : directory) +
-        "/craftknight-settings.ini";
+    // Host settings only know the player's config directory after the window
+    // has opened. Leave the lazy load pending until that path is available.
+    if (directory.empty()) return;
+    g_settings_loaded = true;
+    const std::string path = directory + "/craftknight-settings.ini";
     std::ifstream input(path);
     for (std::string line; std::getline(input, line);) {
         const std::size_t equals = line.find('=');
