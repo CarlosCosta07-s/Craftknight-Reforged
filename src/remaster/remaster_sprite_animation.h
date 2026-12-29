@@ -120,9 +120,6 @@ bool update_remaster_sprite_animation_actor(
     RemasterSpriteAnimationActorPose* output,
     std::string* error=nullptr);
 
-// Replaces sprite IDs belonging to the actor pose in an isolated CPU Scene,
-// preserving unrelated scene sprites. Part sprite IDs must remain stable.
-
 // Validates a set of caller-named clips for one actor. Every clip must map
 // the same stable sprite IDs so changing states cannot leave stale body parts.
 bool select_remaster_sprite_animation_actor_clip(
@@ -144,6 +141,8 @@ bool advance_remaster_sprite_animation_actor_player(
     RemasterSpriteAnimationActorPose* output,
     std::string* error=nullptr);
 
+// Replaces sprite IDs belonging to the actor pose in an isolated CPU Scene,
+// preserving unrelated scene sprites. Part sprite IDs must remain stable.
 bool apply_remaster_sprite_animation_actor_pose(
     Scene* scene,
     const RemasterSpriteAnimationActorPose& pose,
