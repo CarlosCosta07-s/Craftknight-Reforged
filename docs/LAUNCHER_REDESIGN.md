@@ -18,6 +18,7 @@ Gold, parchment, and medieval ornamental frames are not part of the launcher UI.
 The target page is composed of:
 
 - A compact top navigation for Jogar, Configurações gerais, and Ferramentas. Gameplay options such as difficulty, aspect ratio, and mouse navigation are not launcher settings; they live in the game's own COMMAND/Options screens. A separate library browser is outside this single-game launcher's current scope.
+- The generic Mods navigation entry is hidden in this title-specific launcher build. The shared renderer keeps its existing Mods support for other ports, but Craftknight gameplay options are never exposed there.
 - A large game-art/game-information card.
 - A supporting Player 1 area with the detected device, connection state, and Configure action.
 - Optional system panels under the controller when the active profile provides them.
