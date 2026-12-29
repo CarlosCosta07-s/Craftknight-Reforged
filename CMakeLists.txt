@@ -16,8 +16,8 @@ gbarecomp_add_game(CraftknightReforged
     SOURCES src/main.cpp src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp src/command_menu.cpp
             src/settings_menu.cpp src/ui/ui_kit.cpp)
 
-# The shared launcher remains the source of truth for ROM, controller, settings,
-# Mods, and Play behavior. Compile a generated copy of its ImGui translation
+# The shared launcher remains the source of truth for ROM, controller,
+# system-level settings, and Play behavior. Game-specific features stay in-game. Compile a generated copy of its ImGui translation
 # unit with a Craftknight-only dashboard composition; never modify the git
 # submodule checkout in place.
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
