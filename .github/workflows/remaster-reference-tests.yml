@@ -58,8 +58,9 @@ jobs:
         run: git submodule update --init gbarecomp
       - name: Verify the engine revision expected by the patch
         run: test "$(git -C gbarecomp rev-parse HEAD)" = "d637d9897f52bfefa9525e0d200229de6e3ee63f"
-      - name: Check and apply the title presentation observer patch
+      - name: Apply the full local engine patch series in build order
         run: |
-          git -C gbarecomp apply --check ../patches/0004-title-presentation-frame-observer.patch
-          git -C gbarecomp apply ../patches/0004-title-presentation-frame-observer.patch
+          for patch in patches/*.patch; do
+            git -C gbarecomp apply --reverse --check "../$patch" 2>/dev/null || git -C gbarecomp apply "../$patch"
+          done
           git -C gbarecomp apply --reverse --check ../patches/0004-title-presentation-frame-observer.patch
