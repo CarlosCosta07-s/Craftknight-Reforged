@@ -76,6 +76,28 @@ struct RemasterSpriteAnimationActorPlayer {
     bool finished=false;
 };
 
+class RemasterSpriteAnimationActorClipLibrary {
+public:
+    std::uint32_t actor_id() const noexcept { return actor_id_; }
+    std::size_t clip_count() const noexcept { return clips_.size(); }
+    bool empty() const noexcept { return clips_.empty(); }
+
+private:
+    friend bool prepare_remaster_sprite_animation_actor_clip_library(
+        const std::vector<RemasterSpriteAnimationActorClip>&,std::uint32_t,
+        RemasterSpriteAnimationActorClipLibrary*,std::string*);
+    friend bool select_remaster_sprite_animation_actor_clip(
+        const RemasterSpriteAnimationActorClipLibrary&,const std::string&,bool,
+        RemasterSpriteAnimationActorPlayer*,std::string*);
+    friend bool advance_remaster_sprite_animation_actor_player(
+        const RemasterSpriteAnimationActorClipLibrary&,std::uint64_t,
+        const ScreenWorldMapping&,RemasterSpriteAnimationActorPlayer*,
+        RemasterSpriteAnimationActorPose*,std::string*);
+    std::uint32_t actor_id_=0;
+    std::vector<RemasterSpriteAnimationActorClip> clips_;
+    std::vector<std::uint64_t> durations_ms_;
+};
+
 
 // Reads the bounded SNANIM01 v1 runtime pack produced by
 // tools/pack_gba_animation_tracks.py. The pack is local build output; the
