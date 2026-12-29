@@ -48,7 +48,6 @@ constexpr Entry kMenu[kEntries] = {
     {"Options", 2, 3, 555, "Game, video, controls and difficulty settings."},
 };
 
-bool enabled() { return true; }
 bool g_visible = false;
 int g_selected = 0;
 bool g_disabled[2][7] = {};
@@ -118,7 +117,7 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo*) {
     const std::uint16_t down = static_cast<std::uint16_t>(g_host_before & ~host);  // new presses
     g_host_before = host;
 
-    const int page = enabled() ? current_page() : 0;
+    const int page = current_page();
     if (page) {
         g_unseen = 0;
         read_disabled(page);
@@ -126,7 +125,7 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo*) {
         ++g_unseen;
     }
     // Stay up across the few frames in which the game swaps pages.
-    g_visible = enabled() && (page || (g_pending != Pending::None && g_unseen < 40));
+    g_visible = page || (g_pending != Pending::None && g_unseen < 40);
 
     if (!g_visible) {
         g_pending = Pending::None;
@@ -304,12 +303,3 @@ void configure_command_menu(gbarecomp::RunOptions& opts) {
 }
 }  // namespace craftknight
 
-namespace craftknight::features {
-bool command_menu() { return true; }
-void set_command_menu(bool on) {
-    // Kept for compatibility with older settings files/API callers. The
-    // replacement COMMAND menu is a required part of the PC port.
-    (void)on;
-    ui::watch_input();
-}
-}  // namespace craftknight::features
