@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Correlate decoded SC/CG ROM resources with a live PPU memory capture.
 
-The report contains byte-exact matches only. SC-to-CG links are marked as
-same-capture candidates, never as proven asset ownership. Output stays local.
+The report uses byte-exact VRAM/palette matches and active BG register values.
+SC-to-CG associations are still labelled candidates, never proven ownership.
+Output stays local.
 """
 
 from __future__ import annotations
@@ -15,11 +16,19 @@ from pathlib import Path
 from typing import Any
 
 RESOURCE_HEADER_SIZE = 32
+BG_PALETTE_BYTES = 512
+OBJ_VRAM_BASE = 0x10000
 MAX_MATCHES_PER_RESOURCE = 16
 
 
 class CaptureMatchError(ValueError):
     """The scanner index, capture, or resource bytes are inconsistent."""
+
+
+def read_u16(data: bytes, offset: int) -> int:
+    if offset < 0 or offset + 2 > len(data):
+        raise CaptureMatchError(f"16-bit read outside capture at 0x{offset:X}")
+    return data[offset] | (data[offset + 1] << 8)
 
 
 def find_all(haystack: bytes, needle: bytes, limit: int = MAX_MATCHES_PER_RESOURCE) -> list[int]:
@@ -39,7 +48,7 @@ def find_all(haystack: bytes, needle: bytes, limit: int = MAX_MATCHES_PER_RESOUR
     return matches
 
 
-def _read_capture(capture_dir: Path) -> tuple[dict[str, Any], bytes, bytes]:
+def _read_capture(capture_dir: Path) -> tuple[dict[str, Any], bytes, bytes, bytes]:
     manifests = sorted(capture_dir.glob("*.json"))
     if len(manifests) != 1:
         raise CaptureMatchError(
@@ -63,7 +72,7 @@ def _read_capture(capture_dir: Path) -> tuple[dict[str, Any], bytes, bytes]:
             raise CaptureMatchError(f"{name} region length does not match capture manifest")
         return data
 
-    return manifest, read_region("vram"), read_region("palette")
+    return manifest, read_region("vram"), read_region("palette"), read_region("io")
 
 
 def _check_identity(index: dict[str, Any], capture: dict[str, Any]) -> None:
@@ -76,6 +85,38 @@ def _check_identity(index: dict[str, Any], capture: dict[str, Any]) -> None:
         or str(source.get("crc32", "")).upper() != str(captured.get("crc32", "")).upper()
     ):
         raise CaptureMatchError("asset index and live capture refer to different ROM images")
+
+
+def _bg_registers(io: bytes) -> list[dict[str, Any]]:
+    """Decode active text-BG registers used to constrain SC/CG correlations."""
+    if len(io) < 0x20:
+        raise CaptureMatchError("IO capture is too short to contain BG control registers")
+    dispcnt = read_u16(io, 0x00)
+    mode = dispcnt & 0x07
+    if mode not in (0, 1):
+        return []
+
+    result: list[dict[str, Any]] = []
+    for bg in range(4):
+        if not (dispcnt & (1 << (8 + bg))):
+            continue
+        if mode == 1 and bg >= 2:
+            continue  # BG2 is affine in mode 1.
+        control = read_u16(io, 0x08 + bg * 2)
+        size_code = (control >> 14) & 3
+        width, height = ((256, 256), (512, 256), (256, 512), (512, 512))[size_code]
+        result.append({
+            "bg": bg,
+            "mode": mode,
+            "priority": control & 0x03,
+            "char_base": ((control >> 2) & 0x03) * 0x4000,
+            "color_8bpp": bool(control & 0x0080),
+            "screen_base": ((control >> 8) & 0x1F) * 0x800,
+            "size_code": size_code,
+            "hardware_map_width": width,
+            "hardware_map_height": height,
+        })
+    return result
 
 
 def _resource_path(blocks_dir: Path, record: dict[str, Any]) -> Path:
@@ -114,8 +155,17 @@ def _palette_matches(
         found = find_all(palette_ram, bank_bytes)
         if found:
             matches.append({
-                "bank": bank,
+                "resource_palette_bank": bank,
                 "palette_ram_offsets": [f"0x{offset:03X}" for offset in found],
+                "bg_palette_bank_ids": sorted({
+                    offset // 32 for offset in found if offset < BG_PALETTE_BYTES
+                }) if bpp == 4 else [],
+                "bg_palette_base_match": bool(bpp == 8 and 0 in found),
+                "obj_palette_bank_ids": sorted({
+                    (offset - BG_PALETTE_BYTES) // 32
+                    for offset in found if offset >= BG_PALETTE_BYTES
+                }) if bpp == 4 else [],
+                "obj_palette_base_match": bool(bpp == 8 and BG_PALETTE_BYTES in found),
                 "bytes": bank_size,
             })
     return matches
@@ -134,8 +184,9 @@ def match_resources(
     if not isinstance(records, list):
         raise CaptureMatchError("asset index has no blocks array")
 
-    capture, vram, palette_ram = _read_capture(capture_dir)
+    capture, vram, palette_ram, io = _read_capture(capture_dir)
     _check_identity(index, capture)
+    active_bgs = _bg_registers(io)
 
     matched_screens: list[dict[str, Any]] = []
     matched_graphics: list[dict[str, Any]] = []
@@ -163,7 +214,17 @@ def match_resources(
             matches = find_all(vram, payload)
             if not matches:
                 continue
-            map_info = resource.get("screen_map_candidate")
+            expected_8bpp = signature == "SC8"
+            bg_matches = [
+                {
+                    **bg,
+                    "screen_payload_match": True,
+                    "vram_screen_base": f"0x{bg['screen_base']:05X}",
+                }
+                for bg in active_bgs
+                if bool(bg["color_8bpp"]) == expected_8bpp
+                and bg["screen_base"] in matches
+            ]
             matched_screens.append({
                 "rom_offset": rom_offset,
                 "container_magic": signature,
@@ -171,7 +232,8 @@ def match_resources(
                 "payload_bytes": payload_size,
                 "payload_sha1": hashlib.sha1(payload).hexdigest(),
                 "vram_offsets": [f"0x{offset:05X}" for offset in matches],
-                "screen_map_candidate": map_info,
+                "screen_map_candidate": resource.get("screen_map_candidate"),
+                "active_bg_matches": bg_matches,
             })
 
         elif family == "character-graphics":
@@ -194,6 +256,38 @@ def match_resources(
             palette_matches = _palette_matches(raw, resource, palette_ram)
             if not tile_matches and not palette_matches:
                 continue
+            bytes_per_tile = 32 if bpp == 4 else 64
+            bg_char_matches: list[dict[str, Any]] = []
+            for bg in active_bgs:
+                if bool(bg["color_8bpp"]) != (bpp == 8):
+                    continue
+                for offset in tile_matches:
+                    char_base = int(bg["char_base"])
+                    char_limit = char_base + 0x4000
+                    if (
+                        offset < char_base
+                        or offset + tile_size > char_limit
+                        or (offset - char_base) % bytes_per_tile
+                    ):
+                        continue
+                    palette_bg_banks = sorted({
+                        bank
+                        for palette_match in palette_matches
+                        for bank in palette_match["bg_palette_bank_ids"]
+                    })
+                    palette_bg_base = any(
+                        palette_match["bg_palette_base_match"]
+                        for palette_match in palette_matches
+                    )
+                    bg_char_matches.append({
+                        "bg": bg["bg"],
+                        "char_base": f"0x{char_base:05X}",
+                        "vram_tile_data_offset": f"0x{offset:05X}",
+                        "base_tile_index": (offset - char_base) // bytes_per_tile,
+                        "tile_count": tile_count,
+                        "bg_palette_bank_ids": palette_bg_banks,
+                        "bg_palette_base_match": palette_bg_base,
+                    })
             matched_graphics.append({
                 "rom_offset": rom_offset,
                 "container_magic": signature,
@@ -203,12 +297,10 @@ def match_resources(
                 "tile_data_sha1": hashlib.sha1(tile_data).hexdigest(),
                 "tile_vram_offsets": [f"0x{offset:05X}" for offset in tile_matches],
                 "palette_matches": palette_matches,
+                "bg_char_matches": bg_char_matches,
                 "full_tile_data_match": bool(tile_matches),
             })
 
-    # These are constrained by the same capture, matching character depth,
-    # tile-index coverage and banks that were actually found in captured PAL RAM.
-    # They remain candidates: a capture can contain unrelated resident resources.
     associations: list[dict[str, Any]] = []
     for screen in matched_screens:
         map_info = screen.get("screen_map_candidate")
@@ -216,54 +308,72 @@ def match_resources(
             continue
         signature = screen.get("container_magic")
         wanted_graphics = "CG4" if signature == "SC4" else "CG8" if signature == "SC8" else ""
-        if not wanted_graphics:
-            continue
+        tile_min = map_info.get("tile_index_min")
         tile_max = map_info.get("tile_index_max")
-        if not isinstance(tile_max, int):
+        if not wanted_graphics or not isinstance(tile_min, int) or not isinstance(tile_max, int):
             continue
-        required_banks = map_info.get("palette_bank_ids")
-        if not isinstance(required_banks, list):
-            required_banks = []
-        for graphics in matched_graphics:
-            if graphics.get("container_magic") != wanted_graphics:
+        required_banks = set(map_info.get("palette_bank_ids", []))
+        for bg in screen.get("active_bg_matches", []):
+            if not isinstance(bg, dict):
                 continue
-            if not graphics.get("full_tile_data_match"):
-                continue
-            tile_count = graphics.get("tile_count")
-            if not isinstance(tile_count, int) or tile_count <= tile_max:
-                continue
-            available_banks = {
-                item.get("bank")
-                for item in graphics.get("palette_matches", [])
-                if isinstance(item, dict)
-            }
-            if not set(required_banks).issubset(available_banks):
-                continue
-            associations.append({
-                "screen_rom_offset": screen["rom_offset"],
-                "graphics_rom_offset": graphics["rom_offset"],
-                "reason": "both resources match this capture; tile range and used palette banks are covered",
-                "status": "same-capture-compatible-candidate",
-            })
+            for graphics in matched_graphics:
+                if graphics.get("container_magic") != wanted_graphics:
+                    continue
+                for graphics_bg in graphics.get("bg_char_matches", []):
+                    if not isinstance(graphics_bg, dict) or graphics_bg.get("bg") != bg.get("bg"):
+                        continue
+                    base_tile = graphics_bg["base_tile_index"]
+                    tile_end = base_tile + graphics_bg["tile_count"]
+                    overlap_start = max(tile_min, base_tile)
+                    overlap_end = min(tile_max + 1, tile_end)
+                    overlap = max(0, overlap_end - overlap_start)
+                    span = max(1, tile_max - tile_min + 1)
+                    coverage = overlap / span
+                    if coverage <= 0:
+                        continue
+                    available_banks = set(graphics_bg["bg_palette_bank_ids"])
+                    if signature == "SC4" and not required_banks.issubset(available_banks):
+                        continue
+                    if signature == "SC8" and not graphics_bg["bg_palette_base_match"]:
+                        continue
+                    associations.append({
+                        "screen_rom_offset": screen["rom_offset"],
+                        "graphics_rom_offset": graphics["rom_offset"],
+                        "bg": bg["bg"],
+                        "tile_index_span": [tile_min, tile_max],
+                        "graphics_tile_range": [base_tile, tile_end - 1],
+                        "tile_index_range_coverage": round(coverage, 4),
+                        "required_palette_banks": sorted(required_banks),
+                        "matched_palette_banks": sorted(available_banks),
+                        "status": "same-live-bg-byte-matched-candidate",
+                    })
 
     report = {
-        "format_version": 1,
+        "format_version": 2,
         "rom_identity": index.get("source_rom", {}),
         "capture_label": capture.get("label"),
         "capture_timestamp_utc": capture.get("captured_at_utc"),
-        "match_method": "byte-exact search in captured VRAM and palette RAM",
+        "bg_configuration": active_bgs,
+        "match_method": "byte-exact VRAM/palette matches constrained by active BG registers",
         "matched_screen_resources": matched_screens,
         "matched_character_graphics": matched_graphics,
-        "same_capture_compatible_candidates": associations,
+        "same_bg_resource_candidates": associations,
         "summary": {
             "matched_screen_resources": len(matched_screens),
+            "screen_resources_at_active_bg_screen_bases": sum(
+                bool(item.get("active_bg_matches")) for item in matched_screens
+            ),
             "matched_character_graphics": len(matched_graphics),
-            "same_capture_compatible_candidates": len(associations),
+            "character_resources_at_active_bg_char_bases": sum(
+                bool(item.get("bg_char_matches")) for item in matched_graphics
+            ),
+            "same_bg_resource_candidates": len(associations),
         },
         "limitations": [
-            "A byte match establishes that the resource payload is resident in this capture, not which routine loaded it.",
-            "Same-capture compatibility does not prove that a screen map and character resource belong to the same logical scene.",
+            "A byte match establishes that a resource payload is resident in this capture, not which routine loaded it.",
+            "A same-BG candidate still needs review against the decoded tilemap and actual screenshot; several resources may occupy one character block.",
             "Resources transformed, partially loaded, rearranged or overwritten before capture may not produce an exact match.",
+            "This pass covers text BG resources; OBJ/OAM resource correlation is a separate analysis.",
         ],
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -284,8 +394,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"resource/capture matching failed: {exc}", file=sys.stderr)
         return 2
     print(f"Matched screen resources: {report['summary']['matched_screen_resources']}")
+    print(f"Screen resources at active BG map bases: {report['summary']['screen_resources_at_active_bg_screen_bases']}")
     print(f"Matched character resources: {report['summary']['matched_character_graphics']}")
-    print(f"Same-capture compatible candidates: {report['summary']['same_capture_compatible_candidates']}")
+    print(f"Character resources at active BG char bases: {report['summary']['character_resources_at_active_bg_char_bases']}")
+    print(f"Same-BG candidates: {report['summary']['same_bg_resource_candidates']}")
     print(f"Report: {args.out}")
     return 0
 
