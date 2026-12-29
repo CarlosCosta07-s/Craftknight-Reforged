@@ -34,6 +34,22 @@ if ! grep -Eq 'bool[[:space:]]+linear_filter[[:space:]]*=[[:space:]]*false;' "$R
     echo "Original Mode regression: linear filtering is enabled by default." >&2
     exit 1
 fi
+HOST_WINDOW_CPP="$ENGINE_DIR/src/runtime/host_window.cpp"
+if ! grep -Fq 'layout = {0, 0, drawable_w, drawable_h, 0};' "$HOST_WINDOW_CPP"; then
+    echo "Fullscreen regression: nearest-neighbour fill policy is missing." >&2
+    exit 1
+fi
+MOD_RUNTIME_CPP="$ENGINE_DIR/src/runtime/mod_runtime.cpp"
+if ! grep -Fq 'bool mandatory = false;' "$MOD_RUNTIME_CPP" ||
+   ! grep -Fq 'return feature.mandatory ||' "$MOD_RUNTIME_CPP" ||
+   ! grep -Fq 'feature->mandatory && !enabled' "$MOD_RUNTIME_CPP"; then
+    echo "PC menu regression: mandatory mod feature policy is incomplete." >&2
+    exit 1
+fi
+if grep -Fq 'PC command menu' "$ROOT_DIR/src/settings_menu.cpp"; then
+    echo "PC menu regression: a disable switch remains in the Options screen." >&2
+    exit 1
+fi
 MANIFEST="$ROOT_DIR/mods/preloaded/packages/craftknight.display-enhancements/1.2.0/manifest.toml"
 if ! grep -A8 '^id = "pixel-smoothing"' "$MANIFEST" | grep -q 'default_enabled = false'; then
     echo "Original Mode regression: optional smoothing is not disabled by default." >&2
