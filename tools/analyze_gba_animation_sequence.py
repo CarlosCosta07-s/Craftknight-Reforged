@@ -197,15 +197,19 @@ def validate_sprite(sprite: Any, frame_index: int) -> dict[str, Any]:
         result["palette_bank"] = require_int(bank, 0, 15, "sprite palette bank")
     elif bank is not None:
         raise AnimationAnalysisError(f"frame {frame_index} 8bpp sprite must not have an OBJ palette bank")
-    if sprite.get("object_mode") not in (0, 1):
-        raise AnimationAnalysisError(f"frame {frame_index} sprite uses unsupported object mode metadata")
+    result["object_mode"] = require_int(sprite.get("object_mode"), 0, 1, "sprite object mode")
     if not isinstance(sprite.get("hflip"), bool) or not isinstance(sprite.get("vflip"), bool):
         raise AnimationAnalysisError(f"frame {frame_index} sprite flip flags must be booleans")
     result["visible_pixels"] = require_int(sprite.get("visible_pixels"), 1, 4096, "sprite visible pixel count")
+    if result["visible_pixels"] > result["width"] * result["height"]:
+        raise AnimationAnalysisError(f"frame {frame_index} sprite visible pixel count exceeds its dimensions")
     anchor = sprite.get("screen_foot_anchor")
     if (not isinstance(anchor, list) or len(anchor) != 2
             or any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in anchor)):
         raise AnimationAnalysisError(f"frame {frame_index} sprite has an invalid foot anchor")
+    expected_anchor = (result["x"] + result["width"] / 2.0, result["y"] + result["height"])
+    if any(abs(float(actual) - expected) > 1e-6 for actual, expected in zip(anchor, expected_anchor)):
+        raise AnimationAnalysisError(f"frame {frame_index} sprite foot anchor disagrees with its OAM coordinates")
     supported = sprite.get("catalog_supported")
     if not isinstance(supported, bool) or supported != (sprite["object_mode"] == 0):
         raise AnimationAnalysisError(f"frame {frame_index} sprite catalog support flag is inconsistent")
@@ -247,6 +251,8 @@ def analyze_animation_sequence(
     requested = require_int(sequence.get("frame_count_requested"), 2, 120, "requested frame count")
     if not isinstance(frames, list) or not frames or len(frames) > requested:
         raise AnimationAnalysisError("sequence contains no completed frames or too many frames")
+    if status == "complete" and len(frames) != requested:
+        raise AnimationAnalysisError("a complete sequence must contain every requested frame")
     include_ewram = sequence.get("include_ewram")
     if not isinstance(include_ewram, bool):
         raise AnimationAnalysisError("sequence EWRAM flag is invalid")
