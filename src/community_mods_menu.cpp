@@ -26,6 +26,7 @@ constexpr int kFirstRowY = 154, kRowStep = 60, kVisibleRows = 7;
 
 struct FeatureInfo {
     std::string package_id, id, package_name, name, author, description, group, status;
+    std::string toggle_warning;
     bool enabled = false, has_error = false;
 };
 struct SavedFeature {
@@ -35,9 +36,11 @@ struct SavedFeature {
 
 bool g_visible = false;
 bool g_dirty = false;
+bool g_confirm_open = false;
+bool g_confirm_enable = false;
 int g_selected = 0, g_scroll = 0;
 std::uint16_t g_host_before = 0x03FF, g_resume_block = 0;
-std::string g_status;
+std::string g_status, g_confirm_package, g_confirm_feature, g_confirm_warning;
 std::vector<SavedFeature> g_original;
 std::uint16_t (*g_previous_input)(const gbarecomp::TouchFrameInfo*) = nullptr;
 void (*g_previous_overlay)(gbarecomp::HostOverlay*) = nullptr;
@@ -64,6 +67,9 @@ std::vector<FeatureInfo> read_features() {
         item.description = source.description;
         item.group = source.group;
         item.status = source.status;
+#if defined(RECOMP_LAUNCHER_HAS_MOD_TOGGLE_WARNING)
+        item.toggle_warning = source.toggle_warning;
+#endif
         item.enabled = source.enabled != 0;
         item.has_error = source.has_error != 0;
         result.push_back(std::move(item));
@@ -103,19 +109,51 @@ void set_error_from_provider(const char* fallback) {
     g_status = error && *error ? error : fallback;
 }
 
-void toggle_feature(int index) {
-    const std::vector<FeatureInfo> features = read_features();
-    if (index < 0 || static_cast<std::size_t>(index) >= features.size()) return;
-    const FeatureInfo& feature = features[static_cast<std::size_t>(index)];
+void set_feature_enabled(const std::string& package_id,
+                         const std::string& feature_id, bool enabled) {
     const auto* p = provider();
     if (!p || !p->feature_enable ||
-        !p->feature_enable(p->ctx, feature.package_id.c_str(),
-                           feature.id.c_str(), feature.enabled ? 0 : 1)) {
+        !p->feature_enable(p->ctx, package_id.c_str(), feature_id.c_str(),
+                           enabled ? 1 : 0)) {
         set_error_from_provider("This feature could not be changed.");
         return;
     }
     g_dirty = true;
     g_status = "Unsaved selection. Choose Apply to save it for this game.";
+}
+
+void clear_toggle_confirmation() {
+    g_confirm_open = false;
+    g_confirm_enable = false;
+    g_confirm_package.clear();
+    g_confirm_feature.clear();
+    g_confirm_warning.clear();
+}
+
+void toggle_feature(int index) {
+    const std::vector<FeatureInfo> features = read_features();
+    if (index < 0 || static_cast<std::size_t>(index) >= features.size()) return;
+    const FeatureInfo& feature = features[static_cast<std::size_t>(index)];
+    const bool enable = !feature.enabled;
+    if (!feature.toggle_warning.empty()) {
+        g_confirm_open = true;
+        g_confirm_enable = enable;
+        g_confirm_package = feature.package_id;
+        g_confirm_feature = feature.id;
+        g_confirm_warning = feature.toggle_warning;
+        return;
+    }
+    set_feature_enabled(feature.package_id, feature.id, enable);
+}
+
+void resolve_toggle_confirmation(bool accept) {
+    if (!g_confirm_open) return;
+    if (accept) {
+        set_feature_enabled(g_confirm_package, g_confirm_feature, g_confirm_enable);
+    } else {
+        g_status = "Community mod activation cancelled.";
+    }
+    clear_toggle_confirmation();
 }
 
 void apply_changes() {
@@ -132,6 +170,7 @@ void apply_changes() {
 }
 
 void discard_changes() {
+    clear_toggle_confirmation();
     const auto* p = provider();
     if (p && p->feature_enable) {
         for (const SavedFeature& feature : g_original) {
@@ -165,6 +204,27 @@ std::uint16_t input() {
     const std::vector<FeatureInfo> features = read_features();
     keep_selection_visible(features.size());
     const ui::Input& mouse = ui::input();
+
+    // Save-changing features expose an engine-owned warning. Require an
+    // explicit confirmation before staging the requested activation.
+    if (g_confirm_open) {
+        int modal_x = 0, modal_y = 0;
+        const bool modal_pointed = ui::pointer(modal_x, modal_y);
+        if (down & kA) {
+            resolve_toggle_confirmation(true);
+        } else if ((down & kB) || mouse.right) {
+            resolve_toggle_confirmation(false);
+        } else if (mouse.left && modal_pointed) {
+            if (modal_y >= 430 && modal_y <= 510) {
+                if (modal_x >= 650 && modal_x <= 930)
+                    resolve_toggle_confirmation(true);
+                else if (modal_x >= 950 && modal_x <= 1200)
+                    resolve_toggle_confirmation(false);
+            }
+        }
+        return 0x03FF;
+    }
+
     if (down & kUp) move_selection(-1, features.size());
     if (down & kDown) move_selection(1, features.size());
     if (mouse.wheel) move_selection(mouse.wheel > 0 ? -1 : 1, features.size());
@@ -278,6 +338,19 @@ void compose() {
     ui::text(919, 660, 25, "Apply changes", ui::kInk, Align::Center);
     ui::framed(1028, 638, 200, 44, ui::kCream, ui::kEdge);
     ui::text(1128, 660, 25, "Discard / back", ui::kInk, Align::Center);
+
+    if (g_confirm_open) {
+        ui::fill(0, 0, 1280, 720, 0xB020160Du);
+        ui::framed(172, 204, 936, 318, ui::kCream, ui::kRim);
+        ui::title(212, 244, "CONFIRM COMMUNITY MOD");
+        ui::paragraph(218, 300, 844, 25, 34, g_confirm_warning, ui::kInk);
+        ui::framed(650, 444, 270, 58, ui::kLight, ui::kEdge);
+        ui::text(785, 473, 28, "Confirm", ui::kInk, Align::Center);
+        ui::framed(950, 444, 250, 58, ui::kGold, ui::kEdge);
+        ui::text(1075, 473, 28, "Cancel", ui::kInk, Align::Center);
+        ui::hint(610, 473, ui::key_name(0), "Confirm");
+        ui::hint(610, 506, ui::key_name(1), "Cancel");
+    }
 }
 
 void draw(gbarecomp::HostOverlay* overlay) {
@@ -320,6 +393,7 @@ void open_community_mods_menu() {
     g_selected = 0;
     g_scroll = 0;
     g_status.clear();
+    clear_toggle_confirmation();
     capture_original();
 }
 void configure_community_mods_menu(gbarecomp::RunOptions& opts) {

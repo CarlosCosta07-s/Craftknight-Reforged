@@ -25,6 +25,15 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertIn('p->commit(p->ctx, "")', self.menu)
         self.assertIn("gba_mod_runtime_activate_plugins_c();", self.menu)
 
+    def test_save_changing_features_require_engine_warning_confirmation(self):
+        self.assertIn("source.toggle_warning", self.menu)
+        self.assertIn("item.toggle_warning = source.toggle_warning;", self.menu)
+        self.assertIn("if (!feature.toggle_warning.empty())", self.menu)
+        self.assertIn("void resolve_toggle_confirmation(bool accept)", self.menu)
+        self.assertIn("CONFIRM COMMUNITY MOD", self.menu)
+        self.assertIn("g_confirm_warning", self.menu)
+        self.assertIn("if (g_confirm_open)", self.menu)
+
     def test_pending_changes_can_be_discarded(self):
         self.assertIn("void discard_changes()", self.menu)
         self.assertIn("g_original", self.menu)
