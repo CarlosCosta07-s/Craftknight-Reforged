@@ -98,11 +98,12 @@ class CommunityModsMenuContractTests(unittest.TestCase):
 
     def test_engine_patch_accepts_zip_and_legacy_gbamod(self):
         root = Path(__file__).resolve().parents[1]
-        patch = (root / "patches" / "0009-community-zip-packages.patch").read_text(encoding="utf-8")
-        self.assertIn('extension != ".zip" && extension != ".gbamod"', patch)
+        patch = (root / "patches" / "0008-native-pc-feature-runtime.patch").read_text(encoding="utf-8")
+        self.assertIn('archive.extension() != ".gbamod" &&', patch)
+        self.assertIn('archive.extension() != ".zip"', patch)
         self.assertIn('    ".zip",', patch)
-        self.assertIn('    "ZIP community mod package",', patch)
-        self.assertIn("std::tolower(ch)", patch)
+        self.assertIn('    "Community mod package (.zip)",', patch)
+        self.assertIn('set_error(error, "Community mod archives must use .zip or .gbamod");', patch)
 
     def test_overlay_is_chained_after_options(self):
         self.assertIn("configure_community_mods_menu(opts);", self.main)
