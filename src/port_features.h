@@ -1,11 +1,11 @@
-// The port's own switches, so the Options screen can change them while running.
-// Each keeps its Mods-page value until the player picks one there.
+// Native PC title settings. The Options screen controls these systems directly;
+// their preferences are stored in craftknight-settings.ini, not in a mod catalog.
 #pragma once
 
 namespace craftknight::features {
 int difficulty();  // 0 normal, 1 hard, 2 very hard
 void set_difficulty(int level);
-void apply_difficulty();  // call every frame: mod reloads drop the hook
+void apply_difficulty();  // keeps the built-in difficulty hook synchronized
 bool widescreen();
 void set_widescreen(bool on);
 bool mouse_menus();
