@@ -166,7 +166,7 @@ class AnalyzeGbaAnimationSequenceTests(unittest.TestCase):
     def test_tracks_same_oam_slot_while_tile_and_position_change(self):
         self.make_sequence([
             [self.sprite(tile_number=100, x=10)],
-            [self.sprite(tile_number=102, x=12, hflip=False)],
+            [self.sprite(tile_number=102, x=12)],
             [self.sprite(tile_number=104, x=14)],
         ])
         # Exercise a flip change without making it part of the track identity.
