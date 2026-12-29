@@ -175,11 +175,18 @@ conteúdo comunitário compatível; ela não ativa nem substitui esses recursos
 nativos. Consulte **[docs/COMMUNITY_MODS.md](docs/COMMUNITY_MODS.md)** e use
 `tools/build_community_mod.py` para validar e empacotar mods da comunidade.
 
-A auditoria tem três partes: scanner LZ77, pré-visualização de tiles em
-4bpp/8bpp e captura do estado gráfico ao vivo pelo TCP de diagnóstico do runtime.
+A auditoria agora reconhece os contêineres SC4/SC8 (dados de tela) e
+CG4/CG8 (tiles e paletas BGR555), valida cabeçalhos, tamanhos e limites e
+extrai hipóteses de layout para mapas de tiles 8×8. O visualizador usa a área
+de tiles e as paletas reais dos contêineres CG4/CG8, em vez de tratar cabeçalhos
+e paletas como pixels. Para CG4, `--palette-bank` escolhe o banco a visualizar.
+A associação entre cada mapa SC e seu conjunto CG, a ordem final de cena,
+prioridade e grupos OAM ainda precisam de capturas reais do jogo.
+
 Os recursos decodificados, imagens de contato, capturas VRAM/paleta/OAM e
-screenshots ficam em `build/`, nunca no Git. Os blocos candidatos ainda não
-são considerados assets de menu até serem correlacionados com uma captura real.
+screenshots ficam em `build/`, nunca no Git. Consulte
+**[docs/GBA_RESOURCE_FORMATS.md](docs/GBA_RESOURCE_FORMATS.md)** para a leitura
+dos contêineres e os limites atuais.
 
 Instale a dependência opcional de pré-visualização e rode a auditoria:
 
@@ -187,7 +194,7 @@ Instale a dependência opcional de pré-visualização e rode a auditoria:
 python -m pip install -r requirements-asset-audit.txt
 python -m unittest discover -s tests -v
 python tools/scan_gba_graphics.py caminho/para/SummonNight2.gba --out build/asset-audit --extract
-python tools/render_gba_tile_atlas.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --out build/asset-audit/previews
+python tools/render_gba_tile_atlas.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --out build/asset-audit/previews --mode both --palette-bank 0
 ```
 
 O CMake oferece os alvos opcionais `CraftknightAssetAudit`,
@@ -590,11 +597,13 @@ pessoa, Windows e o restante da campanha.
 
 ## Auditoria de assets
 
-A auditoria da ROM USA confirmou SHA-1 e CRC32. O scanner encontrou 2.810
-candidatos LZ77; 722 têm tamanho alinhado a tiles 4bpp e 139 também alinham a
-tiles 8bpp na faixa de tamanhos usada para triagem. Esses números são filtros
-estruturais, não uma identificação de 861 imagens nem de assets de menu. O
-mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
+A auditoria da ROM USA confirmou SHA-1 e CRC32 e encontrou 2.810
+candidatos LZ77. Entre eles, 774 contêineres SC4, 36 SC8, 612 CG4 e 32 CG8
+passaram pelas verificações estruturais. Os 810 recursos SC têm tamanhos
+compatíveis com layouts candidatos de mapa BG; os 644 recursos CG têm contagem
+de tiles e limites de paleta coerentes. Isso identifica estruturas de dados,
+não 1.454 sprites ou menus. O pareamento SC↔CG e o uso em cena dependem de
+capturas ao vivo de VRAM, paletas, OAM e tela.
 ## Estrutura
 
 | Arquivo | Para quê |
@@ -602,7 +611,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `game.toml` | Endereços de funções e rotinas copiadas para a RAM |
 | `tools/find_pointer_funcs.py` | Acha funções chamadas só por tabelas de ponteiros |
 | `tools/scan_gba_graphics.py` | Indexa recursos LZ77 da ROM local |
-| `tools/render_gba_tile_atlas.py` | Gera folhas locais de tiles 4bpp/8bpp |
+| `tools/render_gba_tile_atlas.py` | Gera prévias coloridas CG4/CG8 com paleta BGR555 |
 | `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
 | `tools/capture_gba_animation_sequence.py` | Captura sequências ordenadas de snapshots com hashes e índice local |
 | `tools/analyze_gba_animation_sequence.py` | Valida capturas e gera trilhas de continuidade por índice OAM |
