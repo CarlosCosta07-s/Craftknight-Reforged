@@ -185,7 +185,7 @@ std::vector<Row> video_rows() {
                           {"Window", "Fullscreen"}, host::get(Key::Fullscreen) ? 1 : 0,
                           [](int v) { choose("fullscreen", v); }));
     rows.push_back(choice("Aspect ratio", "Wide shows more of the map while exploring.",
-                          {"Original 3:2", "Wide 16:9"}, host::wide_view(),
+                          {"Original 3:2", "Wide 16:9"}, feature::widescreen(),
                           [](int v) { choose("widescreen", v); }));
     rows.push_back(toggle("Integer scale", "Keep pixel edges sharp. Fullscreen fills the display using nearest-neighbour sampling.",
                           host::get(Key::IntegerScale), "integer_scale"));
