@@ -1,4 +1,4 @@
-// Optional "Hard Mode": scales battle damage at the game's apply-damage routine.
+// Native PC difficulty: scales battle damage at the game apply-damage routine.
 //
 // 0x08036C30 (THUMB): r0 = combatant, r1 = damage (negative heals). Current HP
 // is combatant+0xB0, the combo damage counter combatant+0xC0, and the player is
@@ -51,9 +51,6 @@ namespace craftknight::features {
 int difficulty() { return g_level; }
 void set_difficulty(int level) {
     g_level = level < 0 ? 0 : level > 2 ? 2 : level;
-    use_level(g_level);
-}
-void apply_difficulty() {
     use_level(g_level);
 }
 }  // namespace craftknight::features
