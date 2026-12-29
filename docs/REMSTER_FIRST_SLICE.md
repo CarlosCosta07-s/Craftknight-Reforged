@@ -53,15 +53,16 @@ memory read takes time, so do not infer exact animation frame durations from
 the interval value. All outputs stay in ignored `build/`; the helper refuses
 to overwrite existing sequence files.
 
-Render every completed sample and build conservative OAM-slot tracks:
+Build conservative OAM-slot tracks and render any missing OBJ samples:
 
 ```sh
-for capture in build/ui-captures/remaster-town-player-walk-*.json; do
-  python tools/render_gba_ui_capture.py "$capture" --export-obj-catalog --export-bg-tiles
-done
 python tools/analyze_gba_animation_sequence.py \
-  build/ui-captures/remaster-town-player-walk.sequence.json
+  build/ui-captures/remaster-town-player-walk.sequence.json --render-missing
 ```
+
+With `--render-missing`, the tool generates the regular OBJ texture export
+for captures without a render manifest, reuses complete existing exports, and
+refuses to overwrite a directory that contains partial output.
 
 The analyzer verifies the sequence index, every capture manifest, screenshots,
 raw memory dumps, render manifests and exported RGBA textures using their
