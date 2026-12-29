@@ -39,7 +39,8 @@ class PCControlCatalogTests(unittest.TestCase):
     def test_mouse_wheel_navigates_regular_rows_and_adjusts_sliders(self):
         self.assertIn("if (in.wheel && hovered >= 0) {", self.source)
         self.assertIn("std::clamp(in.wheel, -12, 12)", self.source)
-        self.assertIn("for (int step = 0; step < wheel_steps; ++step) r.adjust(wheel_direction);", self.source)
+        self.assertIn("r.adjust(wheel_direction);", self.source)
+        self.assertNotIn("for (int step = 0; step < wheel_steps; ++step) r.adjust", self.source)
         self.assertIn("const int row_direction = -wheel_direction;", self.source)
         self.assertIn("g_row = (g_row + n + row_direction) % n;", self.source)
         self.assertIn("g_reset_confirm_frames = 0;", self.source)

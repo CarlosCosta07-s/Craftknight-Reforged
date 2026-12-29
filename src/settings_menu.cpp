@@ -431,7 +431,7 @@ void navigate(std::uint16_t held, std::uint16_t down) {
         const int wheel_steps = wheel_delta > 0 ? wheel_delta : -wheel_delta;
         const int wheel_direction = wheel_delta > 0 ? 1 : -1;
         if (r.meter >= 0 && r.adjust) {
-            for (int step = 0; step < wheel_steps; ++step) r.adjust(wheel_direction);
+            r.adjust(wheel_direction);  // One change per wheel event; callbacks use a row snapshot.
         } else {
             const int row_direction = -wheel_direction;
             for (int step = 0; step < wheel_steps; ++step)
