@@ -16,15 +16,21 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <iomanip>
+#include <limits>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace {
 constexpr std::uint16_t kA = 1, kB = 2, kSelect = 4, kStart = 8;
+constexpr std::uint16_t kRight = 1 << 4, kLeft = 1 << 5;
 constexpr std::uint16_t kUp = 1 << 6, kDown = 1 << 7;
 constexpr int kInstallPackageScancode = 12; // SDL_SCANCODE_I
+constexpr int kConfigureOptionsScancode = 6; // SDL_SCANCODE_C
 constexpr int kFirstRowY = 154, kRowStep = 60, kVisibleRows = 7;
+constexpr int kOptionFirstY = 252, kOptionRowStep = 62, kOptionVisibleRows = 5;
 
 struct FeatureDiagnostic {
     int severity = RECOMP_MOD_DIAGNOSTIC_INFO;
@@ -34,7 +40,15 @@ struct FeatureInfo {
     std::string package_id, id, package_version, package_name, name, author;
     std::string description, group, status, toggle_warning;
     std::vector<FeatureDiagnostic> diagnostics;
+    int option_count = 0;
     bool enabled = false, has_error = false;
+};
+struct ModOptionInfo {
+    RecompLauncherCModOption option{};
+    std::vector<RecompLauncherCModChoice> choices;
+};
+struct SavedOption {
+    std::string package_id, feature_id, option_id, value;
 };
 struct PackageInfo {
     std::string id, version, name;
@@ -51,11 +65,15 @@ bool g_confirm_open = false;
 bool g_confirm_enable = false;
 bool g_confirm_discard = false;
 bool g_confirm_remove = false;
+bool g_config_open = false;
+int g_option_selected = 0, g_option_scroll = 0;
+std::string g_config_package, g_config_feature;
 int g_selected = 0, g_scroll = 0;
 std::uint16_t g_host_before = 0x03FF, g_resume_block = 0;
 std::string g_status, g_confirm_package, g_confirm_feature;
 std::string g_confirm_version, g_confirm_warning;
 std::vector<SavedFeature> g_original;
+std::vector<SavedOption> g_original_options;
 std::uint16_t (*g_previous_input)(const gbarecomp::TouchFrameInfo*) = nullptr;
 void (*g_previous_overlay)(gbarecomp::HostOverlay*) = nullptr;
 
@@ -179,6 +197,7 @@ std::vector<FeatureInfo> read_features() {
 #endif
         item.enabled = source.enabled != 0;
         item.has_error = source.has_error != 0;
+        item.option_count = std::clamp(source.option_count, 0, 64);
         if (p->diagnostic_count && p->diagnostic_get) {
             const int diagnostic_count = std::clamp(
                 p->diagnostic_count(p->ctx, source.package_id, source.id), 0, 16);
@@ -221,10 +240,56 @@ bool read_package(const std::string& package_id, PackageInfo& result) {
     return false;
 }
 
+std::vector<ModOptionInfo> read_feature_options(const FeatureInfo& feature) {
+    std::vector<ModOptionInfo> result;
+    const auto* p = provider();
+    if (!p || !p->feature_option_get || feature.option_count <= 0) return result;
+    const int count = std::clamp(feature.option_count, 0, 64);
+    result.reserve(static_cast<std::size_t>(count));
+    for (int index = 0; index < count; ++index) {
+        ModOptionInfo item;
+        if (!p->feature_option_get(p->ctx, feature.package_id.c_str(),
+                                   feature.id.c_str(), index, &item.option))
+            continue;
+        if (item.option.type == RECOMP_MOD_OPTION_CHOICE &&
+            p->feature_choice_get) {
+            const int choices = std::clamp(item.option.choice_count, 0, 64);
+            item.choices.reserve(static_cast<std::size_t>(choices));
+            for (int choice_index = 0; choice_index < choices; ++choice_index) {
+                RecompLauncherCModChoice choice{};
+                if (p->feature_choice_get(
+                        p->ctx, feature.package_id.c_str(), feature.id.c_str(),
+                        item.option.id, choice_index, &choice))
+                    item.choices.push_back(choice);
+            }
+        }
+        result.push_back(std::move(item));
+    }
+    return result;
+}
+
+std::vector<SavedOption> read_all_option_values() {
+    std::vector<SavedOption> result;
+    for (const FeatureInfo& feature : read_features()) {
+        for (const ModOptionInfo& option : read_feature_options(feature)) {
+            result.push_back({feature.package_id, feature.id,
+                              option.option.id, option.option.value});
+        }
+    }
+    return result;
+}
+
 void capture_original() {
     g_original.clear();
-    for (const FeatureInfo& feature : read_features())
+    g_original_options.clear();
+    for (const FeatureInfo& feature : read_features()) {
         g_original.push_back({feature.package_id, feature.id, feature.enabled});
+        for (const ModOptionInfo& option : read_feature_options(feature)) {
+            g_original_options.push_back({
+                feature.package_id, feature.id, option.option.id, option.option.value
+            });
+        }
+    }
     g_dirty = false;
 }
 
@@ -259,6 +324,163 @@ void set_feature_enabled(const std::string& package_id,
     }
     g_dirty = true;
     g_status = "Unsaved selection. Choose Apply to save it for this game.";
+}
+
+bool parse_option_integer(const std::string& value, std::int64_t& result) {
+    try {
+        std::size_t used = 0;
+        const long long parsed = std::stoll(value, &used, 10);
+        if (used != value.size()) return false;
+        result = static_cast<std::int64_t>(parsed);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+std::string option_display_value(const ModOptionInfo& option) {
+    const RecompLauncherCModOption& value = option.option;
+    if (value.type == RECOMP_MOD_OPTION_BOOLEAN)
+        return std::string(value.value) == "true" ? "ON" : "OFF";
+    if (value.type == RECOMP_MOD_OPTION_CHOICE) {
+        for (const auto& choice : option.choices)
+            if (std::string(choice.value) == value.value) return choice.label;
+        return value.value;
+    }
+    if (value.type == RECOMP_MOD_OPTION_INTEGER) {
+        std::int64_t number = 0;
+        if (!parse_option_integer(value.value, number)) return value.value;
+        const std::int64_t divisor = value.display_divisor > 0
+            ? value.display_divisor : 1;
+        if (divisor == 1) return std::to_string(number);
+        std::int64_t reduced = divisor;
+        int precision = 0;
+        while (reduced > 1 && reduced % 10 == 0 && precision < 6) {
+            reduced /= 10;
+            ++precision;
+        }
+        if (reduced == 1) {
+            std::ostringstream formatted;
+            formatted << std::fixed << std::setprecision(precision)
+                      << (static_cast<long double>(number) /
+                          static_cast<long double>(divisor));
+            return formatted.str();
+        }
+        return std::to_string(number) + " / " + std::to_string(divisor);
+    }
+    return "Unsupported";
+}
+
+void keep_option_selection_visible(std::size_t count) {
+    if (count == 0) {
+        g_option_selected = 0;
+        g_option_scroll = 0;
+        return;
+    }
+    g_option_selected = std::clamp(
+        g_option_selected, 0, static_cast<int>(count) - 1);
+    if (g_option_selected < g_option_scroll)
+        g_option_scroll = g_option_selected;
+    if (g_option_selected >= g_option_scroll + kOptionVisibleRows)
+        g_option_scroll = g_option_selected - kOptionVisibleRows + 1;
+    g_option_scroll = std::clamp(
+        g_option_scroll, 0,
+        std::max(0, static_cast<int>(count) - kOptionVisibleRows));
+}
+
+void open_option_editor(const FeatureInfo& feature) {
+    const std::vector<ModOptionInfo> options = read_feature_options(feature);
+    if (options.empty()) {
+        g_status = feature.option_count > 0
+            ? "The option interface is unavailable for this feature."
+            : "This feature has no configurable options.";
+        return;
+    }
+    g_config_package = feature.package_id;
+    g_config_feature = feature.id;
+    g_option_selected = 0;
+    g_option_scroll = 0;
+    g_config_open = true;
+}
+
+void edit_option(const FeatureInfo& feature, int option_index, int direction) {
+    const std::vector<ModOptionInfo> options = read_feature_options(feature);
+    if (option_index < 0 ||
+        static_cast<std::size_t>(option_index) >= options.size())
+        return;
+    const ModOptionInfo& selected = options[static_cast<std::size_t>(option_index)];
+    const RecompLauncherCModOption& option = selected.option;
+    if (option.disabled) {
+        g_status = "This option is currently controlled by another option.";
+        return;
+    }
+
+    std::string next_value = option.value;
+    if (option.type == RECOMP_MOD_OPTION_BOOLEAN) {
+        next_value = option.value == "true" ? "false" : "true";
+    } else if (option.type == RECOMP_MOD_OPTION_CHOICE) {
+        if (selected.choices.empty()) {
+            g_status = "This choice option has no available values.";
+            return;
+        }
+        int current = -1;
+        for (std::size_t i = 0; i < selected.choices.size(); ++i) {
+            if (option.value == selected.choices[i].value) {
+                current = static_cast<int>(i);
+                break;
+            }
+        }
+        if (current < 0) current = direction >= 0
+            ? -1 : static_cast<int>(selected.choices.size());
+        const int count = static_cast<int>(selected.choices.size());
+        const int next = (current + (direction >= 0 ? 1 : -1) + count) % count;
+        next_value = selected.choices[static_cast<std::size_t>(next)].value;
+    } else if (option.type == RECOMP_MOD_OPTION_INTEGER) {
+        std::int64_t current = 0;
+        if (!parse_option_integer(option.value, current)) {
+            g_status = "The current numeric value is invalid.";
+            return;
+        }
+        if (option.max_value < option.min_value || option.step <= 0) {
+            g_status = "This numeric option has an invalid range.";
+            return;
+        }
+        const long double candidate =
+            static_cast<long double>(current) +
+            static_cast<long double>(option.step) *
+                static_cast<long double>(direction >= 0 ? 1 : -1);
+        const long double bounded = std::clamp(
+            candidate, static_cast<long double>(option.min_value),
+            static_cast<long double>(option.max_value));
+        const std::int64_t next = static_cast<std::int64_t>(bounded);
+        if (next == current) {
+            g_status = "The option is already at its limit.";
+            return;
+        }
+        next_value = std::to_string(next);
+    } else {
+        g_status = "This option type is not supported by the in-game editor.";
+        return;
+    }
+
+    const auto* p = provider();
+    if (!p || !p->feature_set_option ||
+        !p->feature_set_option(p->ctx, feature.package_id.c_str(),
+                               feature.id.c_str(), option.id, next_value.c_str())) {
+        set_error_from_provider("The option value was rejected by the package.");
+        return;
+    }
+    g_dirty = true;
+    g_status = "Unsaved option changes. Choose Apply to save them.";
+}
+
+const FeatureInfo* configured_feature(const std::vector<FeatureInfo>& features) {
+    const auto found = std::find_if(features.begin(), features.end(),
+        [](const FeatureInfo& feature) {
+            return feature.package_id == g_config_package &&
+                   feature.id == g_config_feature;
+        });
+    return found == features.end() ? nullptr : &*found;
 }
 
 void clear_toggle_confirmation() {
@@ -475,14 +697,51 @@ void request_remove_package() {
 void discard_changes() {
     clear_toggle_confirmation();
     const auto* p = provider();
-    if (p && p->feature_enable) {
-        for (const SavedFeature& feature : g_original) {
-            (void)p->feature_enable(p->ctx, feature.package_id.c_str(),
-                                    feature.id.c_str(), feature.enabled ? 1 : 0);
-        }
+    if (!p) {
+        g_status = "The community mod provider is unavailable; changes were kept.";
+        return;
     }
+
+    const std::vector<FeatureInfo> staged_features = read_features();
+    const std::vector<SavedOption> staged_options = read_all_option_values();
+    bool restored = true;
+    for (const SavedOption& option : g_original_options) {
+        if (!p->feature_set_option ||
+            !p->feature_set_option(p->ctx, option.package_id.c_str(),
+                                   option.feature_id.c_str(),
+                                   option.option_id.c_str(), option.value.c_str()))
+            restored = false;
+    }
+    for (const SavedFeature& feature : g_original) {
+        if (!p->feature_enable ||
+            !p->feature_enable(p->ctx, feature.package_id.c_str(),
+                               feature.id.c_str(), feature.enabled ? 1 : 0))
+            restored = false;
+    }
+
+    if (!restored) {
+        // Keep the staged view intact if any rollback callback rejects its
+        // saved value. Restore the pre-discard snapshot on a best-effort basis.
+        for (const SavedOption& option : staged_options) {
+            if (p->feature_set_option)
+                (void)p->feature_set_option(
+                    p->ctx, option.package_id.c_str(), option.feature_id.c_str(),
+                    option.option_id.c_str(), option.value.c_str());
+        }
+        for (const FeatureInfo& feature : staged_features) {
+            if (p->feature_enable)
+                (void)p->feature_enable(
+                    p->ctx, feature.package_id.c_str(), feature.id.c_str(),
+                    feature.enabled ? 1 : 0);
+        }
+        set_error_from_provider(
+            "Some changes could not be discarded. The staged values were kept.");
+        return;
+    }
+
     g_dirty = false;
     g_visible = false;
+    g_config_open = false;
     g_resume_block = 0x03FF;
     g_status.clear();
 }
@@ -540,8 +799,60 @@ std::uint16_t input() {
         return 0x03FF;
     }
 
+    if (g_config_open) {
+        const FeatureInfo* feature = configured_feature(features);
+        if (!feature) {
+            g_config_open = false;
+            g_status = "The selected feature is no longer installed.";
+            return 0x03FF;
+        }
+        const std::vector<ModOptionInfo> options = read_feature_options(*feature);
+        keep_option_selection_visible(options.size());
+        if ((down & kB) || mouse.right) {
+            g_config_open = false;
+            g_config_package.clear();
+            g_config_feature.clear();
+        } else {
+            if (down & kUp) --g_option_selected;
+            if (down & kDown) ++g_option_selected;
+            keep_option_selection_visible(options.size());
+            if (mouse.wheel)
+                g_option_selected += mouse.wheel > 0 ? -1 : 1;
+            keep_option_selection_visible(options.size());
+            if ((down & kLeft) && !options.empty())
+                edit_option(*feature, g_option_selected, -1);
+            else if ((down & kRight) && !options.empty())
+                edit_option(*feature, g_option_selected, 1);
+            else if ((down & kA) && !options.empty())
+                edit_option(*feature, g_option_selected, 1);
+
+            int mouse_x = 0, mouse_y = 0;
+            if (mouse.left && ui::pointer(mouse_x, mouse_y) &&
+                mouse_y >= kOptionFirstY - 22 &&
+                mouse_y < kOptionFirstY - 22 +
+                    kOptionVisibleRows * kOptionRowStep) {
+                const int row = (mouse_y - (kOptionFirstY - 22)) /
+                                kOptionRowStep;
+                const int index = g_option_scroll + row;
+                if (row >= 0 && row < kOptionVisibleRows &&
+                    index >= 0 && static_cast<std::size_t>(index) < options.size()) {
+                    g_option_selected = index;
+                    if (mouse_x >= 1080 && mouse_x < 1142)
+                        edit_option(*feature, index, 1);
+                    else if (mouse_x >= 1008 && mouse_x < 1070)
+                        edit_option(*feature, index, -1);
+                }
+            }
+        }
+        return 0x03FF;
+    }
+
     if (mouse.key == kInstallPackageScancode) {
         import_package();
+        return 0x03FF;
+    }
+    if (mouse.key == kConfigureOptionsScancode && !features.empty()) {
+        open_option_editor(features[static_cast<std::size_t>(g_selected)]);
         return 0x03FF;
     }
 
@@ -560,7 +871,10 @@ std::uint16_t input() {
     } else if ((down & kB) || mouse.right) {
         request_discard();
     } else if (mouse.left && pointed) {
-        if (x >= 1020 && x < 1214 && y >= 104 && y < 148) {
+        if (x >= 50 && x < 242 && y >= 638 && y < 682) {
+            if (!features.empty())
+                open_option_editor(features[static_cast<std::size_t>(g_selected)]);
+        } else if (x >= 1020 && x < 1214 && y >= 104 && y < 148) {
             import_package();
         } else if (x >= 830 && x < 1220 && y >= 548 && y < 598) {
             request_remove_package();
@@ -692,19 +1006,82 @@ void compose() {
             "the native PC features to work.", ui::kInk);
     }
 
+    const bool can_configure = !features.empty() &&
+        features[static_cast<std::size_t>(g_selected)].option_count > 0;
+    ui::framed(50, 638, 192, 44, ui::kCream,
+               can_configure ? ui::kEdge : ui::kRim);
+    ui::text(146, 660, 18, "C / Configure",
+             can_configure ? ui::kRed : ui::kFaint, Align::Center);
     if (g_dirty)
-        ui::text(56, 660, 20,
+        ui::text(262, 660, 18,
                  fit_text(g_status.empty() ? "Unsaved mod selections" : g_status,
-                          20, 738), ui::kRed);
+                          18, 520), ui::kRed);
     else if (!g_status.empty())
-        ui::text(56, 660, 20, fit_text(g_status, 20, 738), ui::kInk);
+        ui::text(262, 660, 18, fit_text(g_status, 18, 520), ui::kInk);
     else
-        ui::hint(620, 660, ui::key_name(0), "Toggle selected feature");
+        ui::hint(760, 660, ui::key_name(0), "Toggle selected feature");
 
     ui::framed(820, 638, 198, 44, ui::kCream, ui::kEdge);
     ui::text(919, 660, 25, "Apply changes", ui::kInk, Align::Center);
     ui::framed(1028, 638, 200, 44, ui::kCream, ui::kEdge);
     ui::text(1128, 660, 25, "Discard / back", ui::kInk, Align::Center);
+
+    if (g_config_open) {
+        const FeatureInfo* feature = configured_feature(features);
+        if (feature) {
+            const std::vector<ModOptionInfo> options = read_feature_options(*feature);
+            keep_option_selection_visible(options.size());
+            ui::fill(0, 0, 1280, 720, 0xB020160Du);
+            ui::framed(130, 112, 1020, 504, ui::kCream, ui::kRim);
+            ui::title(174, 154, "FEATURE OPTIONS");
+            ui::text(188, 198, 23, fit_text(feature->name, 23, 860), ui::kInk);
+            if (options.empty()) {
+                ui::text(210, 286, 24,
+                         "No configurable options are available for this feature.",
+                         ui::kFaint);
+            } else {
+                const int end = std::min<int>(
+                    static_cast<int>(options.size()),
+                    g_option_scroll + kOptionVisibleRows);
+                for (int index = g_option_scroll; index < end; ++index) {
+                    const ModOptionInfo& option =
+                        options[static_cast<std::size_t>(index)];
+                    const int row = index - g_option_scroll;
+                    const int y = kOptionFirstY + row * kOptionRowStep;
+                    const bool selected = index == g_option_selected;
+                    const std::uint32_t frame = selected ? ui::kEdge : ui::kRim;
+                    const std::uint32_t ink = option.option.disabled
+                        ? ui::kFaint : ui::kInk;
+                    ui::framed(174, y - 22, 932, 52,
+                               selected ? ui::kLight : ui::kCream, frame);
+                    const std::string heading = option.option.group[0]
+                        ? std::string(option.option.group) + " / " +
+                              option.option.label
+                        : std::string(option.option.label);
+                    ui::text(198, y - 7, 21,
+                             fit_text(heading, 21, 590), ink);
+                    ui::text(198, y + 13, 15,
+                             fit_text(option.option.description, 15, 610),
+                             ui::kFaint);
+                    ui::text(954, y, 19,
+                             fit_text(option_display_value(option), 19, 150),
+                             ink, Align::Right);
+                    ui::framed(1008, y - 16, 58, 32, ui::kCream, ui::kRim);
+                    ui::text(1037, y, 19, "-", ui::kInk, Align::Center);
+                    ui::framed(1080, y - 16, 58, 32, ui::kCream, ui::kRim);
+                    ui::text(1109, y, 19, "+", ui::kInk, Align::Center);
+                }
+                if (options.size() > kOptionVisibleRows)
+                    ui::text(1078, 554, 17,
+                        std::to_string(g_option_scroll + 1) + "-" +
+                        std::to_string(end) + " / " +
+                        std::to_string(options.size()), ui::kFaint, Align::Right);
+            }
+            ui::text(188, 574, 18,
+                "UP/DOWN select   LEFT/RIGHT change   A edit   B return",
+                ui::kFaint);
+        }
+    }
 
     if (g_confirm_open) {
         ui::fill(0, 0, 1280, 720, 0xB020160Du);
@@ -763,6 +1140,9 @@ void open_community_mods_menu() {
     g_selected = 0;
     g_scroll = 0;
     g_status.clear();
+    g_config_open = false;
+    g_config_package.clear();
+    g_config_feature.clear();
     clear_toggle_confirmation();
     capture_original();
 }
