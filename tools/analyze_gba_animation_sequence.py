@@ -19,6 +19,8 @@ from typing import Any
 
 from PIL import Image
 
+from tools.render_gba_ui_capture import render_capture
+
 
 HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 REQUIRED_REGIONS = ("vram", "palette", "oam", "io")
@@ -234,6 +236,7 @@ def analyze_animation_sequence(
     sequence_path: Path,
     output_path: Path | None = None,
     root: Path | None = None,
+    render_missing: bool = False,
 ) -> dict[str, Any]:
     """Validate source evidence and assemble consecutive OAM-slot observations."""
     repo_root = (root or repository_root()).resolve()
@@ -268,6 +271,21 @@ def analyze_animation_sequence(
             repo_root, sequence_path.parent, frame_record, expected_index, label, include_ewram
         )
         frame_label = frame_record["label"]
+        render_dir = sequence_path.parent / f"{frame_label}-rendered"
+        expected_render_path = render_dir / f"{frame_label}.render.json"
+        if not expected_render_path.is_file() and render_missing:
+            if render_dir.exists() or render_dir.is_symlink():
+                raise AnimationAnalysisError(
+                    f"{frame_label} render directory already exists without a complete render manifest; "
+                    "refusing to overwrite partial output"
+                )
+            render_capture(
+                capture_path,
+                render_dir,
+                scale=1,
+                export_obj_catalog=True,
+                export_bg_tiles=False,
+            )
         rendered, render_path = load_render_frame(repo_root, sequence_path.parent, frame_label)
         capture_dimensions = capture["screenshot"]
         if rendered.get("display_mode") not in (0, 1):
@@ -452,6 +470,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sequence", type=Path, help="Sequence index created by capture_gba_animation_sequence.py")
     parser.add_argument("--out", type=Path, help="Output JSON; default is <sequence-label>.animation-tracks.json beside sequence")
+    parser.add_argument(
+        "--render-missing",
+        action="store_true",
+        help="Render missing frame manifests with regular OBJ textures; reuse existing renders and refuse partial directories",
+    )
     args = parser.parse_args(argv)
     return args
 
@@ -459,7 +482,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     try:
-        result = analyze_animation_sequence(args.sequence, args.out)
+        result = analyze_animation_sequence(args.sequence, args.out, render_missing=args.render_missing)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"GBA animation sequence analysis failed: {exc}", file=sys.stderr)
         return 2
