@@ -37,15 +37,13 @@ class PCControlCatalogTests(unittest.TestCase):
 
 
     def test_reset_to_default_controls_requires_second_confirmation(self):
-        action = re.search(
-            r'Row d\\{"Restore default controls".*?d\\.activate = \\[\\] \\{(.*?)\\n    \\};',
-            self.source,
-            re.S,
-        )
-        self.assertIsNotNone(action)
-        self.assertIn("if (g_reset_confirm_frames > 0)", action.group(1))
-        self.assertIn("host::reset_bindings();", action.group(1))
-        self.assertIn("g_reset_confirm_frames = 180;", action.group(1))
+        row_start = self.source.index('Row d{"Restore default controls"')
+        action_start = self.source.index("d.activate = [] {", row_start)
+        action_end = self.source.index("\n    };", action_start)
+        action = self.source[action_start:action_end]
+        self.assertIn("if (g_reset_confirm_frames > 0)", action)
+        self.assertIn("host::reset_bindings();", action)
+        self.assertIn("g_reset_confirm_frames = 180;", action)
         self.assertIn('g_reset_confirm_frames > 0 ? "Confirm" : "Reset"', self.source)
 
 
