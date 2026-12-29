@@ -185,6 +185,135 @@ def _palette_matches(
             })
     return matches
 
+
+def _active_obj_sprites(oam: bytes, dispcnt: int) -> list[dict[str, Any]]:
+    """Decode regular OAM entries into exact OBJ tile-byte row intervals."""
+    if len(oam) != 1024:
+        raise CaptureMatchError("OAM capture must contain exactly 1024 bytes")
+    mapping_1d = bool(dispcnt & (1 << 6))
+    sprites: list[dict[str, Any]] = []
+
+    for index in range(128):
+        base = index * 8
+        attr0 = read_u16(oam, base)
+        attr1 = read_u16(oam, base + 2)
+        attr2 = read_u16(oam, base + 4)
+        if attr0 & (1 << 8):
+            continue  # Affine matrix/size interpretation is a separate pass.
+        if attr1 & (1 << 9):
+            continue
+
+        object_mode = (attr0 >> 10) & 3
+        if object_mode in (2, 3):
+            continue
+        shape = (attr0 >> 14) & 3
+        size = (attr1 >> 14) & 3
+        if shape not in OBJ_SIZES:
+            continue
+        width, height = OBJ_SIZES[shape][size]
+        color_8bpp = bool(attr0 & (1 << 13))
+        tile_stride_units = 2 if color_8bpp else 1
+        tile_number = attr2 & 0x03FF
+        if color_8bpp:
+            tile_number &= ~1
+        tiles_per_row = width // 8
+        tile_rows = height // 8
+        row_stride_units = tiles_per_row * tile_stride_units if mapping_1d else 32
+        row_bytes = tiles_per_row * tile_stride_units * 32
+        start = OBJ_VRAM_BASE + tile_number * 32
+        row_ranges = [
+            (
+                start + row * row_stride_units * 32,
+                start + row * row_stride_units * 32 + row_bytes,
+            )
+            for row in range(tile_rows)
+        ]
+        x = attr1 & 0x01FF
+        if x >= 256:
+            x -= 512
+        y = attr0 & 0x00FF
+        if y >= 160:
+            y -= 256
+
+        sprites.append({
+            "oam_index": index,
+            "x": x,
+            "y": y,
+            "width": width,
+            "height": height,
+            "shape": shape,
+            "size_code": size,
+            "color_depth": "8bpp" if color_8bpp else "4bpp",
+            "object_mode": object_mode,
+            "tile_number": tile_number,
+            "palette_bank": None if color_8bpp else (attr2 >> 12) & 15,
+            "priority": (attr2 >> 10) & 3,
+            "hflip": bool(attr1 & (1 << 12)),
+            "vflip": bool(attr1 & (1 << 13)),
+            "mapping_1d": mapping_1d,
+            "row_ranges_bytes": row_ranges,
+        })
+    return sprites
+
+
+def _obj_resource_sprite_matches(
+    bpp: int,
+    tile_data_size: int,
+    obj_tile_offsets: list[int],
+    obj_sprites: list[dict[str, Any]],
+    palette_matches: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Join exact OBJ tile residency to sprites whose OAM ranges and palettes use it."""
+    results: list[dict[str, Any]] = []
+    for resource_start in obj_tile_offsets:
+        resource_end = resource_start + tile_data_size
+        for sprite in obj_sprites:
+            if sprite.get("color_depth") != ("8bpp" if bpp == 8 else "4bpp"):
+                continue
+            sprite_palette = sprite.get("palette_bank")
+            palette_match = (
+                any(item.get("obj_palette_base_match") for item in palette_matches)
+                if bpp == 8
+                else any(
+                    sprite_palette in item.get("obj_palette_bank_ids", [])
+                    for item in palette_matches
+                )
+            )
+            if not palette_match:
+                continue
+            intersections: list[list[int]] = []
+            covered = 0
+            for row_start, row_end in sprite["row_ranges_bytes"]:
+                begin = max(resource_start, row_start)
+                end = min(resource_end, row_end)
+                if begin < end:
+                    intersections.append([begin, end])
+                    covered += end - begin
+            if covered <= 0:
+                continue
+            results.append({
+                "oam_index": sprite["oam_index"],
+                "sprite_position": [sprite["x"], sprite["y"]],
+                "sprite_dimensions": [sprite["width"], sprite["height"]],
+                "sprite_tile_number": sprite["tile_number"],
+                "sprite_palette_bank": sprite_palette,
+                "sprite_priority": sprite["priority"],
+                "sprite_hflip": sprite["hflip"],
+                "sprite_vflip": sprite["vflip"],
+                "mapping_1d": sprite["mapping_1d"],
+                "resource_obj_vram_range": [
+                    f"0x{resource_start:05X}", f"0x{resource_end:05X}"
+                ],
+                "sprite_resource_overlap_ranges": [
+                    [f"0x{begin:05X}", f"0x{end:05X}"]
+                    for begin, end in intersections
+                ],
+                "resource_tile_data_coverage": round(covered / tile_data_size, 4),
+                "palette_match": True,
+                "status": "same-capture-obj-tile-and-palette-candidate",
+            })
+    return results
+
 def match_resources(
     index_path: Path,
     blocks_dir: Path,
