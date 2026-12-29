@@ -1,6 +1,7 @@
 {
   "comment": "Hand-authored relief for one area. Coordinates are map pixels; no game assets.",
   "tree_sample": [256, 300],
+  "stone_area": [176, 0, 330, 440],
   "heights": [
     {"name": "terrace",      "x": [0, 96],    "y": [0, 144],   "kind": "cliff",  "top": 96,  "bottom": 144},
     {"name": "terrace-side", "x": [96, 120],  "y": [0, 152],   "kind": "blend",  "from": "terrace", "to": "stair-ramp"},

@@ -374,8 +374,14 @@ python tools/build_field_scene.py --map build/remaster-scenes/field-start/map \
   --render build/ui-captures/field-start-rendered/field-start.render.json \
   --out build/remaster-scenes/field-start/scene --yaw 28 --pitch 48
 build/remaster-prototype/CraftknightRemasterFieldPreview \
-  build/remaster-scenes/field-start/scene/scene.txt build/remaster-scenes/field-start/view.ppm
+  build/remaster-scenes/field-start/scene/scene.txt build/remaster-scenes/field-start/key.ppm
+python tools/render_field_clouds.py build/remaster-scenes/field-start/key.ppm \
+  --capture build/ui-captures/field-start.json --map build/remaster-scenes/field-start/map \
+  --yaw 28 --pitch 48 --out build/remaster-scenes/field-start/view.ppm
 ```
+
+The scene and cloud tools need NumPy, SciPy and Pillow. The renderer leaves the
+sky in a key colour, which the cloud pass replaces.
 
 Run the capture with the game started using `--window --tcp-observe PORT`
 (`--tcp` alone stays at frame 0 and ignores `--load-state`). Where the server
@@ -396,11 +402,17 @@ platforms. A point raised L pixels is also placed L pixels further south, so the
 original camera angle reproduces the game's composition for any L, while other
 angles show real walls.
 
-**Trees.** Every copy of the area's tree (one sample point in the area file) is
-found by exact pixel match, front to back, and drawn as its own whole card.
-Wooden arches and posts are cards too; other trim stays flat on the ground.
-Ground hidden under trees is filled with neighbouring grass only.
+**Solids.** Every copy of the area's tree (one sample point in the area file) is
+found by exact pixel match. Each becomes a volume inflated from its silhouette;
+wooden arches and posts are extruded. Depth is added along the original camera's
+view, so that view stays the same. The floating stones get real side faces from
+their painted dark edge. Ground hidden under trees is filled with neighbouring
+grass only. Characters remain sprites.
 
-Status: offline image of one area only. Arches are single flat cards, the sky is
-a solid colour (no clouds), there is no lighting or shadow, and nothing is
-connected to the game window.
+**Clouds.** The game's sky layer supplies cloud shapes, placement and colours.
+Each bank is ray-marched as a soft volume at its own depth.
+
+Status: offline images of one area only. The back of a solid repeats its front
+texture, trees look taller when the camera turns far, there is no scene lighting
+or shadow, and nothing is connected to the game window. The CPU renderer is far
+too slow for play; the game needs a GPU version.

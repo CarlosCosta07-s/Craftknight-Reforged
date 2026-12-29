@@ -24,10 +24,17 @@ except ImportError:  # pragma: no cover - direct "python tools/..." entry point
 
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
+<<<<<<< Updated upstream
 DEFAULT_PITCH_DEGREES = 40.0      # original view, measured from straight down
 SKY = (31, 123, 255)
 CARD_BIAS = 13.0                  # clears the highest raised ground
+=======
+PITCH = math.radians(40)          # original view, measured from straight down
+TREE_LEAN = math.radians(20)      # away from the original camera
+SKY = (255, 0, 255)               # key replaced by the cloud pass
+>>>>>>> Stashed changes
 
 
 def save(image: Image.Image, path: Path) -> None:
@@ -175,6 +182,58 @@ def split_trees(objects: Image.Image, sample: tuple[int, int]):
     return card, positions, Image.fromarray(rest[pad:-pad, pad:-pad], "RGBA")
 
 
+def half_thickness(image: Image.Image, radius: float, scale: float) -> np.ndarray:
+    """Depth of the volume at every pixel corner, from the silhouette alone.
+
+    Round near the outline, flat once further than `radius` from it.
+    """
+    opaque = np.pad(np.array(image)[..., 3] > 0, 1)
+    inside = ndimage.distance_transform_edt(opaque)[1:-1, 1:-1]
+    # A corner is on the outline if any pixel touching it is empty.
+    around = np.pad(inside, 1)
+    corners = np.minimum.reduce([around[:-1, :-1], around[1:, :-1],
+                                 around[:-1, 1:], around[1:, 1:]])
+    d = np.minimum(corners, radius)
+    return scale * np.sqrt(d * (2 * radius - d))
+
+
+def stone_faces(ground: Image.Image, area: list[int]):
+    """Stone pixels, and per column run the length of its painted dark side."""
+    pixels = np.array(ground).astype(int)
+    r, g, b, a = (pixels[..., i] for i in range(4))
+    stone = ((a > 0) & (abs(r - g) <= 30) & (g - b > 20) & (g - b < 90))
+    left, top, right, bottom = area
+    stone[:top] = stone[bottom:] = False
+    stone[:, :left] = stone[:, right:] = False
+    dark = stone & (r + g + b < 420)
+    height, width = stone.shape
+    # Painted side length under each stone pixel run, per column.
+    runs = np.zeros(stone.shape)
+    segments = []
+    for x in range(width):
+        y = height - 1
+        while y >= 0:
+            if not stone[y, x]:
+                y -= 1
+                continue
+            end = y
+            while y >= 0 and stone[y, x]:
+                y -= 1
+            start, run = y + 1, 0
+            while end - run >= start and dark[end - run, x]:
+                run += 1
+            runs[start:end + 1, x] = min(run, 9)
+            segments.append((x, start, end))
+    # Cracks and outlines make single columns jump; neighbours must agree or the
+    # face breaks into hanging strips when seen from the side.
+    smooth = ndimage.median_filter(runs, size=(1, 11))
+    columns: dict[int, list[tuple[int, int, int]]] = {}
+    for x, start, end in segments:
+        run = min(int(smooth[end, x]), end - start)
+        columns.setdefault(x, []).append((start, end + 1, run if run >= 3 else 0))
+    return stone, columns
+
+
 def is_wood(card: Image.Image) -> bool:
     pixels = np.array(card).reshape(-1, 4)
     r, g, b = pixels[pixels[:, 3] > 0][:, :3].mean(axis=0)
@@ -205,17 +264,6 @@ def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
     toward_camera = (math.sin(pitch) * math.sin(yaw), -math.sin(pitch) * math.cos(yaw),
                      math.cos(pitch))
 
-    def sprite_line(name: str, foot, image: Image.Image, row: float) -> None:
-        # Cards are ordered by the map row they stand on, as the 2D game layers
-        # them, and kept in front of raised ground. Sliding a card along the
-        # view changes only its depth (the camera is orthographic).
-        flat = world(width / 2, row)
-        flat = (foot[0], flat[1], 0.0)
-        slide = CARD_BIAS + sum(d * (g - f) for d, g, f in zip(toward_camera, flat, foot))
-        x, y, z = (f + slide * d for f, d in zip(foot, toward_camera))
-        lines.append(f"sprite {name} {x:.4f} {y:.4f} {z:.4f} "
-                     f"{image.width / 8} {image.height / 8}")
-
     def quad(name: str, tint: float, corners) -> None:
         lines.append(f"quad {name} {tint} " +
                      " ".join(f"{x:.4f} {y:.4f} {z:.4f} {u:.5f} {v:.5f}"
@@ -233,6 +281,33 @@ def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
             standing.append((left, top, card))
         else:
             ground.alpha_composite(card, (left, top))
+
+    stones, columns = stone_faces(ground, config["stone_area"])
+    stone_pixels = np.array(ground)
+    stone_pixels[~stones] = 0
+    flat = np.array(ground)
+    flat[stones] = 0
+    ground = Image.fromarray(flat, "RGBA")
+    save(Image.fromarray(stone_pixels, "RGBA"), out / "stone.rgba")
+
+    def shared(x: int, end: int, run: int) -> tuple[float, float]:
+        """Bottom row and face height where this run meets column x."""
+        for _, other_end, other_run in columns.get(x, []):
+            if abs(other_end - end) <= 5:
+                return (end + other_end) / 2, (run + other_run) / 2
+        return end, run
+
+    for x, column in columns.items():
+        for start, end, run in column:
+            (left_end, left_run), (right_end, right_run) = (shared(x - 1, end, run),
+                                                            shared(x + 1, end, run))
+            edges = ((x, left_end, left_run), (x + 1, right_end, right_run))
+            top = [(world(px, start), px / width, start / height) for px, _, _ in edges]
+            lip = [(world(px, e - n), px / width, (e - n) / height) for px, e, n in edges]
+            quad("stone.rgba", 1.0, [top[0], top[1], lip[1], lip[0]])
+            if left_run or right_run:
+                foot = [(world(px, e, -n), px / width, (e - 0.5) / height) for px, e, n in edges]
+                quad("stone.rgba", 0.8, [lip[0], lip[1], foot[1], foot[0]])
 
     save(ground, out / "ground.rgba")
     for top in range(0, height, 8):
@@ -280,36 +355,89 @@ def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
                           (world(run, y, first, -depth), u0, 1)])
                 run = x if edge else None
 
-    # One whole card per tree and per wooden piece, standing on its lowest row.
-    def stand(name: str, image: Image.Image, left: int, top: int) -> None:
-        foot_x, foot_y = left + image.width / 2, top + image.height
-        level = heights.at(foot_x, min(foot_y, height - 1))
-        sprite_line(name, world(foot_x, foot_y, level, 0.02), image, foot_y)
+    # Trees and wooden pieces are solids standing on their lowest row. The
+    # front view from the original camera is still the original graphic: depth
+    # is added along that camera's view, which does not move anything on screen.
+    view = (0.0, -math.sin(PITCH), math.cos(PITCH))
+
+    def solid(name: str, image: Image.Image, left: int, top: int,
+              depth: np.ndarray, rim: float, lean: float = 0.0) -> None:
+        # Screen rows become height along a slightly leaning axis: fully upright
+        # solids come out half as tall again when seen from the side.
+        axis = (0.0, math.sin(lean), math.cos(lean))
+        foot_row = top + image.height
+        level = heights.at(left + image.width / 2, min(foot_row, height - 1))
+        _, base_y, base_z = world(width / 2, foot_row, level)
+        alpha = np.array(image)[..., 3] > 0
+
+        def point(x: int, y: int, offset: float):
+            up = (image.height - y) / 8 / math.sin(PITCH + lean)
+            return ((left + x - width / 2) / 8 + view[0] * offset,
+                    base_y + axis[1] * up + view[1] * offset,
+                    base_z + axis[2] * up + view[2] * offset)
+
+        step = 2
+        for y in range(0, image.height, step):
+            for x in range(0, image.width, step):
+                if not alpha[y:y + step, x:x + step].any():
+                    continue
+                x1, y1 = min(x + step, image.width), min(y + step, image.height)
+                corners = ((x, y), (x1, y), (x1, y1), (x, y1))
+                for side, tint in ((1, 1.0), (-1, 0.72)):
+                    quad(name, tint, [
+                        (point(cx, cy, side * (depth[cy, cx] + rim) / 8),
+                         cx / image.width, cy / image.height) for cx, cy in corners])
+        if not rim:
+            return
+        # Extruded pieces need walls along their outline.
+        padded = np.pad(alpha, 1)
+        for y, x in zip(*np.nonzero(alpha)):
+            u, v = (x + 0.5) / image.width, (y + 0.5) / image.height
+            for dx, dy, edge in ((-1, 0, ((0, 0), (0, 1))), (1, 0, ((1, 0), (1, 1))),
+                                 (0, -1, ((0, 0), (1, 0))), (0, 1, ((0, 1), (1, 1)))):
+                if padded[y + 1 + dy, x + 1 + dx]:
+                    continue
+                (ax, ay), (bx, by) = edge
+                quad(name, 0.62, [(point(x + cx, y + cy, side * rim / 8), u, v)
+                                  for cx, cy, side in ((ax, ay, 1), (bx, by, 1),
+                                                       (bx, by, -1), (ax, ay, -1))])
 
     save(tree, out / "tree.rgba")
+    canopy_depth = half_thickness(tree, 26, 0.8)
     for left, top in trees:
-        stand("tree.rgba", tree, left, top)
+        solid("tree.rgba", tree, left, top, canopy_depth, 0.0, TREE_LEAN)
     for index, (left, top, card) in enumerate(standing):
         save(card, out / f"card{index}.rgba")
-        stand(f"card{index}.rgba", card, left, top)
-    print(f"{len(trees)} trees, {len(standing)} wooden pieces")
+        solid(f"card{index}.rgba", card, left, top,
+              np.zeros((card.height + 1, card.width + 1)), 4.0)
+    print(f"{len(trees)} trees, {len(standing)} wooden pieces, "
+          f"{int(stones.sum())} stone pixels")
 
     record = json.loads(render.read_text())
-    placed: list[tuple[float, float]] = []  # foot x and draw row, front first
-    for sprite in sorted(record["sprites"], key=lambda item: item["oam_index"]):
+    for sprite in record["sprites"]:
         anchor_x, anchor_y = sprite["screen_foot_anchor"]
         if not sprite.get("visible_pixels") or not (0 <= anchor_x <= 240 and 0 <= anchor_y <= 192):
             continue  # unused and off-screen OAM slots
         image = Image.open(render.parent / sprite["texture_file"]).convert("RGBA")
-        foot_x = camera_x + sprite["screen_foot_anchor"][0]
-        foot_y = camera_y + sprite["screen_foot_anchor"][1]
-        save(image, out / f"actor{sprite['oam_index']}.rgba")
-        fx, fy, fz = world(foot_x, foot_y, heights.at(foot_x, foot_y))
-        # A later OAM entry never covers an earlier one it overlaps (a shadow
-        # stays under its character although it reaches further south).
-        row = min([foot_y] + [r - 0.1 for x, r in placed if abs(x - foot_x) < image.width])
-        placed.append((foot_x, row))
-        sprite_line(f"actor{sprite['oam_index']}.rgba", (fx, fy, fz + 0.05), image, row)
+        foot_x = camera_x + anchor_x
+        foot_y = camera_y + anchor_y
+        name = f"actor{sprite['oam_index']}.rgba"
+        save(image, out / name)
+        if image.height <= 8:  # shadow
+            quad(name, 1.0, [(world(px, py, heights.at(px, py), 0.05), u, v)
+                             for px, py, u, v in (
+                                 (foot_x - image.width / 2, foot_y - image.height, 0, 0),
+                                 (foot_x + image.width / 2, foot_y - image.height, 1, 0),
+                                 (foot_x + image.width / 2, foot_y, 1, 1),
+                                 (foot_x - image.width / 2, foot_y, 0, 1))])
+            continue
+        fx, fy, fz = world(foot_x, foot_y, heights.at(foot_x, foot_y), 0.05)
+        # A camera-facing card has one depth; take that of an upright figure
+        # at mid-body so it sorts correctly against the solids around it.
+        slide = image.height / 16 / math.tan(PITCH)
+        lines.append(f"sprite {name} {fx + slide * toward_camera[0]:.4f} "
+                     f"{fy + slide * toward_camera[1]:.4f} {fz + slide * toward_camera[2]:.4f} "
+                     f"{image.width / 8} {image.height / 8}")
 
     distance = 120.0
     target = world(width / 2, height / 2)
