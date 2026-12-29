@@ -72,7 +72,7 @@ de cor. O fluxo de captura também registra BGs e sprites OBJ originais em um
 manifesto com hashes do screenshot, VRAM, paleta, OAM, IO e metadados de
 renderização. O backend ainda não está integrado à janela do jogo e não possui
 renderer GPU deferred. A última validação completa passou com 8 suítes CTest e
-98 testes Python (commit `385b887`). Isso valida o renderer CPU, os pacotes
+101 testes Python (commit `c936a91`). Isso valida o renderer CPU, os pacotes
 de textura/tilemap, a montagem calibrada de cenas e a comparação de capturas;
 ainda não valida uma cena executando na janela do jogo.
 Veja **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
