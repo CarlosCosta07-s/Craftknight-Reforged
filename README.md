@@ -180,8 +180,11 @@ CG4/CG8 (tiles e paletas BGR555), valida cabeçalhos, tamanhos e limites e
 extrai hipóteses de layout para mapas de tiles 8×8. O visualizador usa a área
 de tiles e as paletas reais dos contêineres CG4/CG8, em vez de tratar cabeçalhos
 e paletas como pixels. Para CG4, `--palette-bank` escolhe o banco a visualizar.
-A associação entre cada mapa SC e seu conjunto CG, a ordem final de cena,
-prioridade e grupos OAM ainda precisam de capturas reais do jogo.
+A ferramenta de correlação usa uma captura real para exigir correspondência
+exata no endereço de mapa e nos blocos de caracteres/paleta indicados pelos
+registradores BG ativos. O resultado é uma lista de pares candidatos do mesmo
+BG, não uma declaração definitiva de ownership; prioridade final, composição
+de cena, animação e grupos OAM ainda exigem revisão.
 
 Os recursos decodificados, imagens de contato, capturas VRAM/paleta/OAM e
 screenshots ficam em `build/`, nunca no Git. Consulte
@@ -195,6 +198,8 @@ python -m pip install -r requirements-asset-audit.txt
 python -m unittest discover -s tests -v
 python tools/scan_gba_graphics.py caminho/para/SummonNight2.gba --out build/asset-audit --extract
 python tools/render_gba_tile_atlas.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --out build/asset-audit/previews --mode both --palette-bank 0
+python tools/capture_gba_ui_state.py --label title-screen
+python tools/match_gba_graphics_capture.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --capture build/ui-captures --out build/asset-audit/title-screen-matches.json
 ```
 
 O CMake oferece os alvos opcionais `CraftknightAssetAudit`,
@@ -613,6 +618,7 @@ capturas ao vivo de VRAM, paletas, OAM e tela.
 | `tools/scan_gba_graphics.py` | Indexa recursos LZ77 da ROM local |
 | `tools/render_gba_tile_atlas.py` | Gera prévias coloridas CG4/CG8 com paleta BGR555 |
 | `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
+| `tools/match_gba_graphics_capture.py` | Correlaciona SC/CG com VRAM, paletas e registradores BG de uma captura |
 | `tools/capture_gba_animation_sequence.py` | Captura sequências ordenadas de snapshots com hashes e índice local |
 | `tools/analyze_gba_animation_sequence.py` | Valida capturas e gera trilhas de continuidade por índice OAM |
 | `tools/pack_gba_animation_tracks.py` | Empacota trilhas OBJ completas para o runtime C++ de animação |
