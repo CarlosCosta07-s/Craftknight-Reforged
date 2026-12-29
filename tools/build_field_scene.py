@@ -15,12 +15,25 @@ import struct
 from collections import deque
 from pathlib import Path
 
+try:  # supports both direct script execution and "tools.build_field_scene" imports
+    from .remaster_area_validation import load_area_config
+except ImportError:  # pragma: no cover - direct "python tools/..." entry point
+    from remaster_area_validation import load_area_config
+
 import numpy as np
 from PIL import Image
 
-PITCH = math.radians(40)          # original view, measured from straight down
+DEFAULT_PITCH_DEGREES = 40.0      # original view, measured from straight down
 SKY = (31, 123, 255)
 CARD_BIAS = 13.0                  # clears the highest raised ground
+
+
+def camera_pitch_basis(pitch_degrees: float) -> tuple[float, float]:
+    """Return projection stretch/rise factors for the selected camera pitch."""
+    if not math.isfinite(pitch_degrees) or not 1.0 <= pitch_degrees <= 89.0:
+        raise ValueError("camera pitch must be finite and between 1 and 89 degrees")
+    pitch = math.radians(pitch_degrees)
+    return 1.0 / math.cos(pitch), 1.0 / math.sin(pitch)
 
 
 def save(image: Image.Image, path: Path) -> None:
@@ -176,17 +189,17 @@ def is_wood(card: Image.Image) -> bool:
 
 def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
           pitch_deg: float) -> None:
+    if not math.isfinite(yaw_deg):
+        raise ValueError("camera yaw must be finite")
+    stretch, rise = camera_pitch_basis(pitch_deg)
     out.mkdir(parents=True, exist_ok=True)
     layers = json.loads((map_dir / "layers.json").read_text())
     ground = Image.open(map_dir / "bg2.png").convert("RGBA")
     objects = Image.open(map_dir / "bg1.png").convert("RGBA")
     width, height = ground.size
     camera_x, camera_y = layers["bg2"]["camera"]
-    stretch = 1 / math.cos(PITCH)     # keeps the original proportions on screen
-
-    config = json.loads(area.read_text())
+    config = load_area_config(area)
     heights = Heights(config["heights"])
-    rise = 1 / math.sin(PITCH)
 
     def world(px: float, py: float, level: float = 0.0,
               z: float = 0.0) -> tuple[float, float, float]:
@@ -323,9 +336,12 @@ def main() -> int:
     parser.add_argument("--render", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--yaw", type=float, default=0.0)
-    parser.add_argument("--pitch", type=float, default=math.degrees(PITCH))
+    parser.add_argument("--pitch", type=float, default=DEFAULT_PITCH_DEGREES)
     args = parser.parse_args()
-    build(args.map, args.area, args.render, args.out, args.yaw, args.pitch)
+    try:
+        build(args.map, args.area, args.render, args.out, args.yaw, args.pitch)
+    except ValueError as exc:
+        parser.error(str(exc))
     return 0
 
 
