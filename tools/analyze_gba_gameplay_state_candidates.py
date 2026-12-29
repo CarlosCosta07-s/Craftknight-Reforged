@@ -200,8 +200,8 @@ def analyze_state_candidates(
         raise StateAnalysisError("min_samples_per_state must be between 2 and 32")
 
     specs = list(sample_specs)
-    if len(specs) < 4:
-        raise StateAnalysisError("at least two state labels with two samples each are required")
+    if len(specs) < 2:
+        raise StateAnalysisError("at least two labelled capture samples are required")
     groups: dict[str, list[Sample]] = defaultdict(list)
     seen_paths: set[Path] = set()
     for state_id, path in specs:
