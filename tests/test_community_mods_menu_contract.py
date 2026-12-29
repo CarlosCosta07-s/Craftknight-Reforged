@@ -25,6 +25,13 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertIn('p->commit(p->ctx, "")', self.menu)
         self.assertIn("gba_mod_runtime_activate_plugins_c();", self.menu)
 
+    def test_manager_displays_engine_validation_diagnostics(self):
+        self.assertIn("p->diagnostic_count", self.menu)
+        self.assertIn("p->diagnostic_get", self.menu)
+        self.assertIn("RecompLauncherCModDiagnostic diagnostic", self.menu)
+        self.assertIn("diagnostic.resource + \": \" + diagnostic.message", self.menu)
+        self.assertIn("feature.diagnostics.size()", self.menu)
+
     def test_save_changing_features_require_engine_warning_confirmation(self):
         self.assertIn("source.toggle_warning", self.menu)
         self.assertIn("item.toggle_warning = source.toggle_warning;", self.menu)

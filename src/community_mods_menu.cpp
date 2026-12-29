@@ -24,9 +24,14 @@ constexpr std::uint16_t kA = 1, kB = 2, kStart = 8;
 constexpr std::uint16_t kUp = 1 << 6, kDown = 1 << 7;
 constexpr int kFirstRowY = 154, kRowStep = 60, kVisibleRows = 7;
 
+struct FeatureDiagnostic {
+    int severity = RECOMP_MOD_DIAGNOSTIC_INFO;
+    std::string resource, message;
+};
 struct FeatureInfo {
     std::string package_id, id, package_name, name, author, description, group, status;
     std::string toggle_warning;
+    std::vector<FeatureDiagnostic> diagnostics;
     bool enabled = false, has_error = false;
 };
 struct SavedFeature {
@@ -72,6 +77,20 @@ std::vector<FeatureInfo> read_features() {
 #endif
         item.enabled = source.enabled != 0;
         item.has_error = source.has_error != 0;
+        if (p->diagnostic_count && p->diagnostic_get) {
+            const int diagnostic_count = std::clamp(
+                p->diagnostic_count(p->ctx, source.package_id, source.id), 0, 16);
+            for (int diagnostic_index = 0;
+                 diagnostic_index < diagnostic_count; ++diagnostic_index) {
+                RecompLauncherCModDiagnostic diagnostic{};
+                if (!p->diagnostic_get(p->ctx, source.package_id, source.id,
+                                       diagnostic_index, &diagnostic))
+                    continue;
+                item.diagnostics.push_back({
+                    diagnostic.severity, diagnostic.resource, diagnostic.message
+                });
+            }
+        }
         result.push_back(std::move(item));
     }
     return result;
@@ -314,13 +333,32 @@ void compose() {
             feature.description.empty()
                 ? "No description was supplied by the package author."
                 : feature.description, ui::kInk);
-        ui::text(842, 496, 22,
+        ui::text(842, 466, 21,
                  feature.author.empty() ? "Author not listed" : feature.author,
                  ui::kInk);
-        if (feature.has_error)
-            ui::paragraph(842, 538, 354, 20, 25,
+        if (!feature.diagnostics.empty()) {
+            const int shown = std::min<int>(2, feature.diagnostics.size());
+            for (int i = 0; i < shown; ++i) {
+                const FeatureDiagnostic& diagnostic =
+                    feature.diagnostics[static_cast<std::size_t>(i)];
+                const std::string message = diagnostic.resource.empty()
+                    ? diagnostic.message
+                    : diagnostic.resource + ": " + diagnostic.message;
+                const std::uint32_t color =
+                    diagnostic.severity == RECOMP_MOD_DIAGNOSTIC_ERROR
+                        ? ui::kRed : ui::kFaint;
+                ui::paragraph(842, 508 + i * 42, 354, 18, 22,
+                              message, color);
+            }
+            if (feature.diagnostics.size() > shown)
+                ui::text(842, 590, 18,
+                    "+" + std::to_string(feature.diagnostics.size() - shown) +
+                        " more diagnostics", ui::kFaint);
+        } else if (feature.has_error) {
+            ui::paragraph(842, 520, 354, 20, 25,
                 feature.status.empty() ? "This feature needs attention."
                                        : feature.status, ui::kRed);
+        }
     } else {
         ui::paragraph(842, 214, 354, 25, 32,
             "Community packages are optional. They must never be required for "
