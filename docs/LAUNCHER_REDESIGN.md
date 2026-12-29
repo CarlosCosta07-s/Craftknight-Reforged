@@ -30,8 +30,10 @@ The page must reflow at smaller window sizes. The hero and controller panels can
 - Per-game palette at `assets/launcher/theme_game.ini`.
 - CMake post-build staging to `assets/theme_game.ini`, read by the pinned `recomp-ui` launcher.
 - A Craftknight-only dashboard composition patch in `tools/patch_launcher_ui.py`. CMake builds a generated copy of the pinned ImGui launcher translation unit; the original `recomp-ui` submodule checkout is not modified.
-- On wide GBA launcher windows (at least 980 logical pixels), the game/artwork card gets a larger left column and the controller plus available system panels are grouped on the right. Other profiles and narrow windows keep the shared upstream layout.
-- A small unit test suite covers patch insertion, idempotency, and safe failure when the upstream source shape changes.
+- On wide GBA launcher windows (at least 980 logical pixels), the game/artwork card receives roughly 62% of the available width and the controller plus available system panels are grouped on the right. Both columns fill the available dashboard height; other profiles and narrow windows keep the shared upstream layout.
+- The patcher verifies that the required upstream panel declarations still exist before modifying the generated source. Unknown renderer shapes fail closed instead of generating a likely broken build.
+- A unit test suite covers patch insertion, idempotency, missing upstream panel contracts, and the responsive child sizing.
+- CI checks out the exact pinned `recomp-ui` revision and runs the patcher against its real `launcher_imgui.cpp`, in addition to the synthetic unit tests.
 - Optional local artwork inputs:
   - `CRAFTKNIGHT_LAUNCHER_BOXART`: local 24-bit or 32-bit TGA staged as `assets/img/boxart.tga`.
   - `CRAFTKNIGHT_LAUNCHER_BRAND`: local 32-bit TGA staged as `assets/img/brand_game.tga`.
@@ -54,4 +56,4 @@ The next visual pass should refine the game card and supporting cards, then comp
 
 ## Validation status
 
-The patch-generation script has been checked for syntax, insertion, idempotency, and fail-closed behavior. The Windows executable has not yet been rebuilt and launched with the new dashboard, so its visual layout, focus movement, and controller behavior still require an in-game validation pass.
+The patch-generation script is covered for syntax, insertion, idempotency, fail-closed behavior, and responsive child sizing. CI now also generates the patched translation unit from the exact pinned renderer source. The Windows executable has not yet been rebuilt and launched with the new dashboard, so its visual layout, focus movement, and controller behavior still require an in-game validation pass.
