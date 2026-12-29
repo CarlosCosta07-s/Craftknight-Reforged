@@ -16,7 +16,6 @@
 #include "gba_io.h"
 #include "host_overlay.h"
 #include "host_settings.h"
-#include "mod_runtime.h"
 #include "runtime_arm.h"
 #include "runtime_bus_bridge.h"
 #include "touch_input.h"
@@ -38,7 +37,6 @@ namespace host = gbarecomp::host_settings;
 namespace feature = craftknight::features;
 using host::Key;
 
-constexpr const char* kPlugin = "craftknight.settings-menu";
 constexpr std::uint16_t kA = 1, kB = 2, kStart = 8, kRight = 1 << 4, kLeft = 1 << 5,
                         kUp = 1 << 6, kDown = 1 << 7, kR = 1 << 8, kL = 1 << 9;
 constexpr std::uint32_t kList = 0x03003190u, kPage2 = 0x084FCA64u;
@@ -47,7 +45,7 @@ constexpr std::uint32_t kMove = 0x020003ECu, kColor = 0x020003CFu, kBright = 0x0
 constexpr std::uint32_t kCursor = 0x03000372u;
 constexpr int kBrightMax = 8;
 
-bool g_enabled = false, g_visible = false, g_closing = false;
+bool g_enabled = true, g_visible = false, g_closing = false;
 bool g_own_art = false;  // the frames on screen were copied from this screen
 int g_age = 0, g_tab = 0, g_row = 0, g_column = 0, g_repeat = 0;
 std::uint16_t g_before = 0x03FF, g_block = 0;
@@ -570,12 +568,6 @@ void draw(gbarecomp::HostOverlay* overlay) {
     ui::present(overlay);
 }
 
-void reset() { g_enabled = false; }
-void activate() {
-    ui::watch_input();
-    g_enabled = true;
-}
-
 std::uint16_t (*g_previous)(const gbarecomp::TouchFrameInfo*) = nullptr;
 std::uint16_t chained(const gbarecomp::TouchFrameInfo* info) {
     const std::uint16_t other = g_previous ? g_previous(info) : 0x03FF;
@@ -585,14 +577,11 @@ std::uint16_t chained(const gbarecomp::TouchFrameInfo* info) {
 }
 }  // namespace
 
-GBA_MOD_CONSTRUCTOR(register_craftknight_settings_menu) {
-    gba_mod_register_reset_callback(reset);
-    gba_mod_register_activation_plugin(kPlugin, activate);
-}
-
 namespace craftknight {
 bool settings_menu_visible() { return g_visible; }
 void configure_settings_menu(gbarecomp::RunOptions& opts) {
+    g_enabled = true;
+    ui::watch_input();
     g_previous = opts.input_frame;
     opts.input_frame = chained;
     opts.host_overlay = draw;
