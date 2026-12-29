@@ -68,6 +68,17 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertIn("draw_bounded_paragraph(218, 300, 844, 23, 34, 4", self.menu)
         self.assertIn("fit_text(g_status, 20, 738)", self.menu)
 
+    def test_package_removal_requires_disabled_features_and_confirmation(self):
+        self.assertIn("p->package_get", self.menu)
+        self.assertIn("p->remove_package", self.menu)
+        self.assertIn("if (g_dirty)", self.menu)
+        self.assertIn("if (package.enabled)", self.menu)
+        self.assertIn("g_confirm_remove = true;", self.menu)
+        self.assertIn("Remove package", self.menu)
+        self.assertIn("p->commit(p->ctx, \"\")", self.menu)
+        self.assertIn("gba_mod_runtime_activate_plugins_c();", self.menu)
+        self.assertIn("Package removal cancelled.", self.menu)
+
     def test_overlay_is_chained_after_options(self):
         self.assertIn("configure_community_mods_menu(opts);", self.main)
         self.assertIn("g_previous_overlay = opts.host_overlay;", self.menu)
