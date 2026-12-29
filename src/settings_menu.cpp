@@ -424,7 +424,22 @@ void navigate(std::uint16_t held, std::uint16_t down) {
     // While the game is still applying a change, wait for the new value.
     if (g_order.count > 0) return;
     const Row& r = rows[g_row];
-    if (in.wheel && hovered >= 0 && r.meter >= 0 && r.adjust) r.adjust(in.wheel > 0 ? 1 : -1);
+    if (in.wheel && hovered >= 0) {
+        // Wheel input follows the focused row: sliders change value, while
+        // ordinary options move focus just like Up/Down. Bound trackpad bursts.
+        const int wheel_delta = std::clamp(in.wheel, -12, 12);
+        const int wheel_steps = wheel_delta > 0 ? wheel_delta : -wheel_delta;
+        const int wheel_direction = wheel_delta > 0 ? 1 : -1;
+        if (r.meter >= 0 && r.adjust) {
+            for (int step = 0; step < wheel_steps; ++step) r.adjust(wheel_direction);
+        } else {
+            const int row_direction = -wheel_direction;
+            for (int step = 0; step < wheel_steps; ++step)
+                g_row = (g_row + n + row_direction) % n;
+            g_reset_confirm_frames = 0;
+        }
+        return;
+    }
     if (down & kLeft) {
         if (r.adjust) r.adjust(-1);
     } else if (down & kRight) {
