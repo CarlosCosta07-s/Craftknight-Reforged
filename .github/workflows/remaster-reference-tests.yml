@@ -97,6 +97,10 @@ jobs:
           git -C gbarecomp submodule update --init external/arm-recomp-core
           git -C gbarecomp submodule update --init external/shared-cores/recomp-presentation-core
           c++ -std=c++20 -Wall -Wextra -Wpedantic -fsyntax-only \
+            -DGBAGAME_RECOMP_UI=1 \
+            -DGBARECOMP_GAME_VERSION=\\\"0.0.1\\\" \
+            -DGBARECOMP_DEFAULT_GAME_CONFIG=\\\"game.toml\\\" \
+            -DGBARECOMP_PROGRAM_NAME=\\\"./CraftknightReforged\\\" \
             -I/usr/include/SDL2 -I src -I src/ui \
             -I gbarecomp/src/runtime -I gbarecomp/src/armv4t \
             -I gbarecomp/src/gba -I gbarecomp/src \
