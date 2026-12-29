@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Render local, grayscale tile atlases from a Craftknight asset-audit index.
+"""Render resource-aware CG4/CG8 tile previews from a local asset-audit index.
 
-This is a triage aid, not a palette-aware game screenshot renderer. Tile bytes
-are visualized in 4bpp and 8bpp interpretations; the correct VRAM palette,
-tilemap order, flips, priority, and screen usage still require runtime evidence.
+Version-2 indexes render the actual character tile sections with their BGR555
+palette data. A selected CG4 palette bank is a diagnostic view, not a complete
+screen reconstruction; map pairing, OAM grouping, flips, priority and live
+scene usage still require runtime evidence.
 
 Requires Pillow:
     python -m pip install -r requirements-asset-audit.txt
