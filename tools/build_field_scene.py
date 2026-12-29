@@ -26,15 +26,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-<<<<<<< Updated upstream
 DEFAULT_PITCH_DEGREES = 40.0      # original view, measured from straight down
-SKY = (31, 123, 255)
-CARD_BIAS = 13.0                  # clears the highest raised ground
-=======
-PITCH = math.radians(40)          # original view, measured from straight down
 TREE_LEAN = math.radians(20)      # away from the original camera
 SKY = (255, 0, 255)               # key replaced by the cloud pass
->>>>>>> Stashed changes
 
 
 def save(image: Image.Image, path: Path) -> None:
@@ -282,7 +276,7 @@ def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
         else:
             ground.alpha_composite(card, (left, top))
 
-    stones, columns = stone_faces(ground, config["stone_area"])
+    stones, columns = stone_faces(ground, config.get("stone_area", [0, 0, 0, 0]))
     stone_pixels = np.array(ground)
     stone_pixels[~stones] = 0
     flat = np.array(ground)
@@ -358,7 +352,8 @@ def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
     # Trees and wooden pieces are solids standing on their lowest row. The
     # front view from the original camera is still the original graphic: depth
     # is added along that camera's view, which does not move anything on screen.
-    view = (0.0, -math.sin(PITCH), math.cos(PITCH))
+    reference = math.radians(pitch_deg)  # the pitch the shapes are built for
+    view = (0.0, -math.sin(reference), math.cos(reference))
 
     def solid(name: str, image: Image.Image, left: int, top: int,
               depth: np.ndarray, rim: float, lean: float = 0.0) -> None:
@@ -371,7 +366,7 @@ def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
         alpha = np.array(image)[..., 3] > 0
 
         def point(x: int, y: int, offset: float):
-            up = (image.height - y) / 8 / math.sin(PITCH + lean)
+            up = (image.height - y) / 8 / math.sin(reference + lean)
             return ((left + x - width / 2) / 8 + view[0] * offset,
                     base_y + axis[1] * up + view[1] * offset,
                     base_z + axis[2] * up + view[2] * offset)
@@ -434,7 +429,7 @@ def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
         fx, fy, fz = world(foot_x, foot_y, heights.at(foot_x, foot_y), 0.05)
         # A camera-facing card has one depth; take that of an upright figure
         # at mid-body so it sorts correctly against the solids around it.
-        slide = image.height / 16 / math.tan(PITCH)
+        slide = image.height / 16 / math.tan(reference)
         lines.append(f"sprite {name} {fx + slide * toward_camera[0]:.4f} "
                      f"{fy + slide * toward_camera[1]:.4f} {fz + slide * toward_camera[2]:.4f} "
                      f"{image.width / 8} {image.height / 8}")
