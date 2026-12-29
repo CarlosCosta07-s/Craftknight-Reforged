@@ -97,18 +97,29 @@ def build_fixture(root: Path, rom_sha1: str = ROM_SHA1):
     # Active BG0 uses screen block 1 at 0x800 and char base block 0.
     vram[0x800:0x802] = sc4[32:34]
     vram[32:32 + len(tiles)] = tiles
+    # The same CG4 tile resource is also resident in OBJ VRAM at tile index 1.
+    vram[0x10000 + 32:0x10000 + 32 + len(tiles)] = tiles
 
     palette_ram = bytearray(1024)
-    # Palette bank 1 is at BG palette byte offset 32.
+    # Palette bank 1 is present for both BG and OBJ.
     palette_ram[32:64] = palette_bank
+    palette_ram[512 + 32:512 + 64] = palette_bank
 
     io = bytearray(0x400)
-    struct.pack_into("<H", io, 0x00, 0x0100)  # BG0 enabled, mode 0.
+    struct.pack_into("<H", io, 0x00, 0x0140)  # BG0 enabled, mode 0, OBJ 1D mapping.
     struct.pack_into("<H", io, 0x08, 0x0100)  # Screen base 1, char base 0, 4bpp.
+
+    oam = bytearray(1024)
+    for index in range(128):
+        struct.pack_into("<H", oam, index * 8 + 2, 0x0200)  # Disable unused entries.
+    struct.pack_into("<H", oam, 0x00, 0x0000)  # Regular 8x8 4bpp OBJ at (0, 0).
+    struct.pack_into("<H", oam, 0x02, 0x0000)
+    struct.pack_into("<H", oam, 0x04, 0x1001)  # Tile index 1, OBJ palette bank 1.
 
     (capture_dir / "live.vram.bin").write_bytes(vram)
     (capture_dir / "live.pal.bin").write_bytes(palette_ram)
     (capture_dir / "live.io.bin").write_bytes(io)
+    (capture_dir / "live.oam.bin").write_bytes(oam)
     manifest = {
         "format_version": 1,
         "rom_identity": {"sha1": rom_sha1, "crc32": ROM_CRC32},
@@ -118,6 +129,7 @@ def build_fixture(root: Path, rom_sha1: str = ROM_SHA1):
             "vram": {"file": "live.vram.bin", "bytes": len(vram)},
             "palette": {"file": "live.pal.bin", "bytes": len(palette_ram)},
             "io": {"file": "live.io.bin", "bytes": len(io)},
+            "oam": {"file": "live.oam.bin", "bytes": len(oam)},
         },
     }
     (capture_dir / "live.json").write_text(json.dumps(manifest), encoding="utf-8")
@@ -149,6 +161,14 @@ class GraphicsCaptureMatcherTests(unittest.TestCase):
             bg_match = graphics["bg_char_matches"][0]
             self.assertEqual(bg_match["base_tile_index"], 1)
             self.assertEqual(bg_match["bg_palette_bank_ids"], [1])
+
+            self.assertEqual(report["summary"]["character_resources_at_obj_vram"], 1)
+            self.assertEqual(report["summary"]["obj_sprite_candidates"], 1)
+            obj_match = graphics["obj_sprite_matches"][0]
+            self.assertEqual(obj_match["oam_index"], 0)
+            self.assertEqual(obj_match["sprite_palette_bank"], 1)
+            self.assertEqual(obj_match["resource_tile_data_coverage"], 0.5)
+            self.assertEqual(obj_match["status"], "same-capture-obj-tile-and-palette-candidate")
 
             association = report["same_bg_resource_candidates"][0]
             self.assertEqual(association["bg"], 0)
