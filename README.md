@@ -15,7 +15,8 @@ Pacotes comunitários são opcionais e separados dos recursos nativos do port.
 Durante o jogo, abra **COMMAND → Community Mods** e use **Import ZIP**
 (ou pressione **I**) para instalar pacotes `.zip` diretamente. Também é possível
 instalá-los pela página **Mods** do launcher antes de iniciar o jogo. O menu do
-jogo permite consultar, ativar/desativar, aplicar e remover pacotes. As opções nativas de PC continuam em
+jogo permite consultar, ativar/desativar, configurar opções booleanas/de escolha/
+numéricas, aplicar e remover pacotes. As opções nativas de PC continuam em
 **COMMAND → Options** e nunca dependem de mods.
 
 A ferramenta `tools/build_community_mod.py` cria pacotes ZIP validados. Nesta
