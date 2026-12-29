@@ -403,7 +403,14 @@ def match_resources(
             tile_data = raw[tile_offset:tile_offset + tile_size]
             tile_matches = find_all(vram, tile_data)
             palette_matches = _palette_matches(raw, resource, palette_ram)
-            if not tile_matches and not palette_matches:
+            obj_region = vram[OBJ_VRAM_BASE:]
+            obj_alignment = 64 if bpp == 8 else 32
+            obj_tile_matches = [
+                OBJ_VRAM_BASE + offset
+                for offset in range(0, len(obj_region) - tile_size + 1, obj_alignment)
+                if obj_region[offset:offset + tile_size] == tile_data
+            ] if tile_size <= len(obj_region) else []
+            if not tile_matches and not obj_tile_matches and not palette_matches:
                 continue
             bytes_per_tile = 32 if bpp == 4 else 64
             bg_char_matches: list[dict[str, Any]] = []
@@ -442,6 +449,9 @@ def match_resources(
                         "bg_palette_bank_ids": palette_bg_banks,
                         "bg_palette_base_match": palette_bg_base,
                     })
+            obj_sprite_matches = _obj_resource_sprite_matches(
+                bpp, tile_size, obj_tile_matches, active_obj_sprites, palette_matches
+            )
             matched_graphics.append({
                 "rom_offset": rom_offset,
                 "container_magic": signature,
@@ -450,9 +460,12 @@ def match_resources(
                 "tile_data_bytes": tile_size,
                 "tile_data_sha1": hashlib.sha1(tile_data).hexdigest(),
                 "tile_vram_offsets": [f"0x{offset:05X}" for offset in tile_matches],
+                "obj_tile_vram_offsets": [f"0x{offset:05X}" for offset in obj_tile_matches],
                 "palette_matches": palette_matches,
                 "bg_char_matches": bg_char_matches,
+                "obj_sprite_matches": obj_sprite_matches,
                 "full_tile_data_match": bool(tile_matches),
+                "full_obj_tile_data_match": bool(obj_tile_matches),
             })
 
     associations: list[dict[str, Any]] = []
