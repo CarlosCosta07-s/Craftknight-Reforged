@@ -362,6 +362,7 @@ def write_index(
     blocks: list[Lz77Block] = []
     resource_counts: dict[str, int] = {}
     invalid_resource_headers = 0
+    screen_map_layout_counts: dict[str, int] = {}
     for offset, compressed_size, expanded in candidates:
         resource = inspect_game_resource(expanded)
         if resource is not None:
@@ -369,6 +370,10 @@ def write_index(
             resource_counts[signature] = resource_counts.get(signature, 0) + 1
             if not resource["container_header_valid"]:
                 invalid_resource_headers += 1
+            screen_map = resource.get("screen_map_candidate")
+            if isinstance(screen_map, dict):
+                layout = str(screen_map.get("layout_hypothesis", "unknown"))
+                screen_map_layout_counts[layout] = screen_map_layout_counts.get(layout, 0) + 1
         entry = Lz77Block(
             rom_offset=offset,
             compressed_size=compressed_size,
@@ -396,6 +401,7 @@ def write_index(
             "minimum_expanded_block_size": min_output_size,
             "candidate_count": len(blocks),
             "resource_container_counts": resource_counts,
+            "screen_map_candidate_layout_counts": screen_map_layout_counts,
             "invalid_recognized_resource_headers": invalid_resource_headers,
             "pointer_matches_exclude_compressed_ranges": True,
             "pointer_match_note": (
