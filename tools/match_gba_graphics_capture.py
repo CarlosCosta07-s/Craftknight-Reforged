@@ -136,6 +136,7 @@ def _palette_matches(
     resource: dict[str, Any],
     palette_ram: bytes,
 ) -> list[dict[str, Any]]:
+    """Match CG palette banks only at real 16-colour BG/OBJ bank boundaries."""
     palette_offset = resource.get("palette_offset")
     palette_size = resource.get("palette_data_size")
     bpp = resource.get("bits_per_pixel")
@@ -149,10 +150,19 @@ def _palette_matches(
         return []
 
     matches: list[dict[str, Any]] = []
+    if bpp == 4:
+        palette_positions = range(0, len(palette_ram) - bank_size + 1, bank_size)
+    else:
+        palette_positions = (0, BG_PALETTE_BYTES)
+
     for bank in range(palette_size // bank_size):
         bank_bytes = raw[palette_offset + bank * bank_size:
                          palette_offset + (bank + 1) * bank_size]
-        found = find_all(palette_ram, bank_bytes)
+        found = [
+            offset for offset in palette_positions
+            if offset + bank_size <= len(palette_ram)
+            and palette_ram[offset:offset + bank_size] == bank_bytes
+        ]
         if found:
             matches.append({
                 "resource_palette_bank": bank,
@@ -169,7 +179,6 @@ def _palette_matches(
                 "bytes": bank_size,
             })
     return matches
-
 
 def match_resources(
     index_path: Path,
@@ -215,16 +224,20 @@ def match_resources(
             if not matches:
                 continue
             expected_8bpp = signature == "SC8"
-            bg_matches = [
-                {
+            bg_matches = []
+            for bg in active_bgs:
+                screen_base = int(bg["screen_base"])
+                if bool(bg["color_8bpp"]) != expected_8bpp:
+                    continue
+                if screen_base + len(payload) > len(vram):
+                    continue
+                if vram[screen_base:screen_base + len(payload)] != payload:
+                    continue
+                bg_matches.append({
                     **bg,
                     "screen_payload_match": True,
-                    "vram_screen_base": f"0x{bg['screen_base']:05X}",
-                }
-                for bg in active_bgs
-                if bool(bg["color_8bpp"]) == expected_8bpp
-                and bg["screen_base"] in matches
-            ]
+                    "vram_screen_base": f"0x{screen_base:05X}",
+                })
             matched_screens.append({
                 "rom_offset": rom_offset,
                 "container_magic": signature,
@@ -261,14 +274,19 @@ def match_resources(
             for bg in active_bgs:
                 if bool(bg["color_8bpp"]) != (bpp == 8):
                     continue
-                for offset in tile_matches:
-                    char_base = int(bg["char_base"])
-                    char_limit = char_base + 0x4000
-                    if (
-                        offset < char_base
-                        or offset + tile_size > char_limit
-                        or (offset - char_base) % bytes_per_tile
-                    ):
+                char_base = int(bg["char_base"])
+                char_limit = min(len(vram), char_base + 1024 * bytes_per_tile)
+                # Search the BG's addressable character range directly rather
+                # than relying on a capped global hit list; common patterns can
+                # occur more than the metadata limit elsewhere in VRAM.
+                bg_char_region = vram[char_base:char_limit]
+                bg_relative_matches = find_all(
+                    bg_char_region, tile_data,
+                    limit=max(1, len(bg_char_region) // max(1, tile_size))
+                )
+                for relative_offset in bg_relative_matches:
+                    offset = char_base + relative_offset
+                    if (offset - char_base) % bytes_per_tile:
                         continue
                     palette_bg_banks = sorted({
                         bank
