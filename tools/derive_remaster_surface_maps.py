@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from array import array
 import math
 import re
 import sys
@@ -80,9 +81,86 @@ def _sobel(height: list[int], width: int, image_height: int,
     return grad_x, grad_y
 
 
-def derive_maps(source: Image.Image, normal_strength: float) -> tuple[Image.Image, Image.Image]:
+def _alpha_silhouette_height(
+    alpha_values: list[int], width: int, height: int, depth_pixels: float,
+) -> list[int]:
+    """Build a shallow bevel from the original alpha silhouette only.
+
+    A two-pass  chamfer distance transform uses 3:4 axial/diagonal weights.
+    The image border is treated as transparent, so fully opaque tiles still
+    receive an edge profile. The original RGBA albedo is never modified.
+    """
+    infinity = 0x3FFFFFFF
+    distances = array("I", (0 if alpha < 128 else infinity for alpha in alpha_values))
+
+    # Seed the opaque side of the image boundary one texel from transparency.
+    for y in range(height):
+        for x in range(width):
+            index = y * width + x
+            if alpha_values[index] >= 128 and (
+                x == 0 or y == 0 or x == width - 1 or y == height - 1
+            ):
+                distances[index] = 3
+
+    # Forward pass: left, up, and the two upper diagonals.
+    for y in range(height):
+        row = y * width
+        for x in range(width):
+            index = row + x
+            best = distances[index]
+            if best == 0:
+                continue
+            if x > 0:
+                best = min(best, distances[index - 1] + 3)
+            if y > 0:
+                best = min(best, distances[index - width] + 3)
+                if x > 0:
+                    best = min(best, distances[index - width - 1] + 4)
+                if x + 1 < width:
+                    best = min(best, distances[index - width + 1] + 4)
+            distances[index] = best
+
+    # Backward pass: right, down, and the two lower diagonals.
+    for y in range(height - 1, -1, -1):
+        row = y * width
+        for x in range(width - 1, -1, -1):
+            index = row + x
+            best = distances[index]
+            if best == 0:
+                continue
+            if x + 1 < width:
+                best = min(best, distances[index + 1] + 3)
+            if y + 1 < height:
+                best = min(best, distances[index + width] + 3)
+                if x > 0:
+                    best = min(best, distances[index + width - 1] + 4)
+                if x + 1 < width:
+                    best = min(best, distances[index + width + 1] + 4)
+            distances[index] = best
+
+    scale = 255.0 / (3.0 * depth_pixels)
+    return [
+        0 if alpha < 128 else max(0, min(255, round(distance * scale)))
+        for alpha, distance in zip(alpha_values, distances)
+    ]
+
+
+def derive_maps(
+    source: Image.Image,
+    normal_strength: float,
+    height_source: str = "luminance",
+    alpha_depth_pixels: float = 4.0,
+) -> tuple[Image.Image, Image.Image]:
     if not math.isfinite(normal_strength) or normal_strength < 0.0 or normal_strength > 8.0:
         raise DerivationError("normal strength must be between 0 and 8")
+    if height_source not in {"luminance", "alpha_silhouette"}:
+        raise DerivationError("height source must be 'luminance' or 'alpha_silhouette'")
+    if (
+        not math.isfinite(alpha_depth_pixels)
+        or alpha_depth_pixels < 1.0
+        or alpha_depth_pixels > 64.0
+    ):
+        raise DerivationError("alpha depth must be between 1 and 64 pixels")
     rgba = source.convert("RGBA")
     width, height = rgba.size
     if width < 1 or height < 1 or width > 4096 or height > 4096 or width * height > 1024 * 1024:
@@ -90,7 +168,13 @@ def derive_maps(source: Image.Image, normal_strength: float) -> tuple[Image.Imag
 
     get_flattened = getattr(rgba, "get_flattened_data", None)
     source_pixels = list(get_flattened() if get_flattened is not None else rgba.getdata())
-    heights = [_srgb_luminance(pixel) for pixel in source_pixels]
+    if height_source == "luminance":
+        heights = [_srgb_luminance(pixel) for pixel in source_pixels]
+    else:
+        heights = _alpha_silhouette_height(
+            [pixel[3] for pixel in source_pixels], width, height,
+            alpha_depth_pixels,
+        )
     height_image = Image.new("LA", (width, height))
     normal_image = Image.new("RGBA", (width, height))
     height_pixels: list[tuple[int, int]] = []
@@ -131,7 +215,17 @@ def generate_surface_maps(
     output_dir: str | None = None,
     normal_strength: float = 1.6,
     material_id: str | None = None,
+    height_source: str = "luminance",
+    alpha_depth_pixels: float = 4.0,
 ) -> dict[str, Any]:
+    if height_source not in {"luminance", "alpha_silhouette"}:
+        raise DerivationError("height source must be 'luminance' or 'alpha_silhouette'")
+    if (
+        not math.isfinite(alpha_depth_pixels)
+        or alpha_depth_pixels < 1.0
+        or alpha_depth_pixels > 64.0
+    ):
+        raise DerivationError("alpha depth must be between 1 and 64 pixels")
     if not ASSET_ID_RE.fullmatch(parent_asset_id):
         raise DerivationError("parent asset id contains unsupported characters")
     if material_id is not None and not ASSET_ID_RE.fullmatch(material_id):
@@ -216,7 +310,9 @@ def generate_surface_maps(
     try:
         with Image.open(source_path) as opened:
             opened.load()
-            height_map, normal_map = derive_maps(opened, normal_strength)
+            height_map, normal_map = derive_maps(
+                opened, normal_strength, height_source, alpha_depth_pixels
+            )
     except OSError as exc:
         raise DerivationError(f"cannot decode original albedo PNG: {exc}") from exc
 
@@ -232,8 +328,16 @@ def generate_surface_maps(
         height_relative = (base / height_name).as_posix()
         normal_relative = (base / normal_name).as_posix()
 
+        height_method = (
+            "original_albedo_luminance_sobel_v1"
+            if height_source == "luminance"
+            else (
+                "original_albedo_alpha_silhouette_chamfer_v1; "
+                f"alpha_depth_pixels={alpha_depth_pixels:.6g}"
+            )
+        )
         method = (
-            "original_albedo_luminance_sobel_v1; "
+            f"{height_method}; "
             f"normal_strength={normal_strength:.6g}; "
             "normal_encoding=tangent_rgb_0_255; "
             f"source_sha256={source_hash}"
@@ -285,6 +389,8 @@ def generate_surface_maps(
         "capture_id": capture_id,
         "material_count_updated": len(matching),
         "normal_strength": normal_strength,
+        "height_source": height_source,
+        "alpha_depth_pixels": alpha_depth_pixels,
     }
 
 
@@ -296,6 +402,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--output-dir", help="Derived output directory under build/")
     parser.add_argument("--normal-strength", type=float, default=1.6)
     parser.add_argument("--material-id", help="Update one material linked to this albedo")
+    parser.add_argument(
+        "--height-source", choices=("luminance", "alpha_silhouette"),
+        default="luminance",
+        help="Height source: original pixel luminance or the alpha silhouette (default: luminance)",
+    )
+    parser.add_argument(
+        "--alpha-depth-pixels", type=float, default=4.0,
+        help="Silhouette bevel depth in source texels, 1-64 (default: 4)",
+    )
     return parser.parse_args(argv)
 
 
@@ -305,12 +420,16 @@ def main(argv: list[str] | None = None) -> int:
         result = generate_surface_maps(
             args.manifest, args.root, args.source_asset, args.output_dir,
             args.normal_strength, args.material_id,
+            args.height_source, args.alpha_depth_pixels,
         )
     except (DerivationError, OSError, ValueError) as exc:
         print(f"surface-map derivation failed: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result, indent=2))
-    print("PASS: maps derived only from the verified original Summon Night albedo.")
+    print(
+        "PASS: maps derived only from the verified original Summon Night albedo "
+        f"(height source: {result['height_source']})."
+    )
     return 0
 
 

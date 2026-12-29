@@ -127,6 +127,50 @@ class DeriveRemasterSurfaceMapsTests(unittest.TestCase):
         self.assertEqual(height_a.tobytes(), height_b.tobytes())
         self.assertEqual(normal_a.tobytes(), normal_b.tobytes())
 
+    def test_alpha_silhouette_uses_alpha_not_color_and_adds_edge_bevel(self) -> None:
+        alpha_a = Image.new("RGBA", (7, 7), (250, 0, 0, 0))
+        alpha_b = Image.new("RGBA", (7, 7), (0, 220, 255, 0))
+        for y in range(1, 6):
+            for x in range(1, 6):
+                alpha_a.putpixel((x, y), (255, x * 20, y * 15, 255))
+                alpha_b.putpixel((x, y), (x * 7, 255, y * 31, 255))
+
+        height_a, normal_a = derive_maps(
+            alpha_a, 1.6, "alpha_silhouette", alpha_depth_pixels=3.0,
+        )
+        height_b, normal_b = derive_maps(
+            alpha_b, 1.6, "alpha_silhouette", alpha_depth_pixels=3.0,
+        )
+        self.assertEqual(height_a.tobytes(), height_b.tobytes())
+        self.assertEqual(normal_a.tobytes(), normal_b.tobytes())
+        self.assertEqual(height_a.getpixel((0, 0)), (0, 0))
+        self.assertLess(height_a.getpixel((1, 3))[0], height_a.getpixel((3, 3))[0])
+        self.assertEqual(normal_a.getpixel((0, 0)), (128, 128, 255, 0))
+
+    def test_generate_manifest_records_alpha_silhouette_derivation(self) -> None:
+        result = generate_surface_maps(
+            self.manifest_path, self.root, "house_wall_albedo",
+            height_source="alpha_silhouette", alpha_depth_pixels=2.5,
+        )
+        self.assertEqual(result["height_source"], "alpha_silhouette")
+        self.assertEqual(result["alpha_depth_pixels"], 2.5)
+        manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        methods = [
+            item["source"]["method"]
+            for item in manifest["assets"]
+            if item["kind"] in {"height_map", "normal_map"}
+        ]
+        self.assertEqual(len(methods), 2)
+        self.assertTrue(all("original_albedo_alpha_silhouette_chamfer_v1" in item for item in methods))
+        self.assertTrue(all("alpha_depth_pixels=2.5" in item for item in methods))
+        validate_manifest(self.manifest_path, self.root)
+
+    def test_rejects_invalid_height_source_and_alpha_depth(self) -> None:
+        with self.assertRaisesRegex(DerivationError, "height source"):
+            derive_maps(Image.new("RGBA", (2, 2)), 1.0, "guessed")
+        with self.assertRaisesRegex(DerivationError, "between 1 and 64"):
+            derive_maps(Image.new("RGBA", (2, 2)), 1.0, "alpha_silhouette", 0.0)
+
     def test_rejects_tampered_source_hash(self) -> None:
         self.albedo_path.write_bytes(self.albedo_path.read_bytes() + b"changed")
         with self.assertRaisesRegex(DerivationError, "SHA-256"):

@@ -99,9 +99,14 @@ python tools/validate_remaster_asset_manifest.py build/remaster-scenes/town/mani
 ```
 
 A ferramenta adiciona os mapas derivados e seus hashes ao manifesto, liga-os
-ao material indicado e mantém todos os arquivos em `build/`. O mapa é uma
-estimativa técnica baseada em luminância, não uma medição física de relevo;
-deve ser revisado por asset contra a arte original antes de ser aprovado.
+ao material indicado e mantém todos os arquivos em `build/`. O modo padrão
+estima altura pela luminância. Para sprites ou elementos com transparência,
+`--height-source alpha_silhouette` cria um chanfro raso usando apenas a máscara
+alpha original; `--alpha-depth-pixels 4` controla a profundidade em texels.
+Esse modo ignora as cores internas e não altera o albedo, mas também não
+reconstrói volume real: é somente um perfil de borda derivado da silhueta.
+Ambos os métodos devem ser revisados por asset contra a arte original antes
+de serem aprovados.
 
 Para compilar e testar o núcleo isolado, sem SDL ou dependência do motor (o blockout sintético é somente depuração e não representa a arte final):
 
