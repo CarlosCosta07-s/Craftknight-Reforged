@@ -21,7 +21,7 @@ from tools.capture_gba_ui_state import capture, safe_label
 
 
 CaptureFunction = Callable[..., dict[str, Any]]
-REGION_SUFFIXES = (".vram.bin", ".pal.bin", ".oam.bin", ".io.bin", ".ewram.bin")
+REGION_SUFFIXES = (".vram.bin", ".pal.bin", ".oam.bin", ".io.bin", ".ewram.bin", ".iwram.bin")
 
 
 class CaptureSequenceError(ValueError):
@@ -46,13 +46,18 @@ def _resolve_output_dir(repository_root: Path, output_dir: Path) -> Path:
     return resolved
 
 
-def _expected_files(output_dir: Path, labels: list[str], sequence_path: Path,
-                    include_ewram: bool) -> list[Path]:
+def _expected_files(
+    output_dir: Path, labels: list[str], sequence_path: Path,
+    include_ewram: bool, include_iwram: bool,
+) -> list[Path]:
     paths = [sequence_path]
+    region_suffixes = [".vram.bin", ".pal.bin", ".oam.bin", ".io.bin"]
+    if include_ewram:
+        region_suffixes.append(".ewram.bin")
+    if include_iwram:
+        region_suffixes.append(".iwram.bin")
     for label in labels:
-        paths.extend(output_dir / f"{label}{suffix}" for suffix in (".png", ".json", *REGION_SUFFIXES))
-        if not include_ewram:
-            paths.pop()
+        paths.extend(output_dir / f"{label}{suffix}" for suffix in (".png", ".json", *region_suffixes))
     return paths
 
 
@@ -68,6 +73,7 @@ def capture_sequence(
     frame_count: int = 8,
     interval_ms: int = 250,
     include_ewram: bool = False,
+    include_iwram: bool = False,
     timeout: float = 5.0,
     repository_root: Path | None = None,
     capture_fn: CaptureFunction = capture,
@@ -94,7 +100,9 @@ def capture_sequence(
 
     sequence_path = out_dir / f"{clean}.sequence.json"
     frame_labels = [f"{clean}-{index:04d}" for index in range(frame_count)]
-    expected = _expected_files(out_dir, frame_labels, sequence_path, include_ewram)
+    expected = _expected_files(
+        out_dir, frame_labels, sequence_path, include_ewram, include_iwram
+    )
     occupied = [path for path in expected if path.exists() or path.is_symlink()]
     if occupied:
         names = ", ".join(path.name for path in occupied[:5])
@@ -115,6 +123,7 @@ def capture_sequence(
         "interval_ms": interval_ms,
         "interval_semantics": "delay after each completed capture; not synchronized to GBA frame timing",
         "include_ewram": include_ewram,
+        "include_iwram": include_iwram,
         "frames": frames,
         "copyright_notice": (
             "Local diagnostic captures derived from the user's own game image. "
@@ -127,7 +136,8 @@ def capture_sequence(
             capture_started = time.monotonic()
             frame_manifest = capture_fn(
                 host, port, frame_label, out_dir,
-                include_ewram=include_ewram, timeout=timeout,
+                include_ewram=include_ewram,
+                include_iwram=include_iwram, timeout=timeout,
             )
             capture_elapsed_ms = round((time.monotonic() - capture_started) * 1000, 3)
             if frame_manifest.get("label") != frame_label:
@@ -162,6 +172,8 @@ def capture_sequence(
             required_regions = ("vram", "palette", "oam", "io")
             if include_ewram:
                 required_regions += ("ewram",)
+            if include_iwram:
+                required_regions += ("iwram",)
             for region_name in required_regions:
                 metadata = region_metadata.get(region_name)
                 if not isinstance(metadata, dict):
@@ -235,6 +247,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="Output directory below repository build/ (default: build/ui-captures)")
     parser.add_argument("--include-ewram", action="store_true",
                         help="Capture EWRAM on every frame; increases capture size substantially")
+    parser.add_argument("--include-iwram", action="store_true",
+                        help="Capture IWRAM on every frame for gameplay-state correlation")
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
@@ -253,7 +267,8 @@ def main(argv: list[str] | None = None) -> int:
         result = capture_sequence(
             args.host, args.port, args.label, args.out,
             frame_count=args.frames, interval_ms=args.interval_ms,
-            include_ewram=args.include_ewram, timeout=args.timeout,
+            include_ewram=args.include_ewram,
+            include_iwram=args.include_iwram, timeout=args.timeout,
         )
     except (OSError, ValueError, RuntimeError, ConnectionError) as exc:
         print(f"GBA capture sequence failed: {exc}", file=sys.stderr)
