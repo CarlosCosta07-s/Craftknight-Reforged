@@ -76,6 +76,12 @@ class RemasterAreaValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(AreaValidationError, "kind"):
             validate_area_config(profile)
 
+    def test_rejects_non_string_region_kind(self):
+        profile = valid_profile()
+        profile["heights"][0]["kind"] = []
+        with self.assertRaisesRegex(AreaValidationError, "kind"):
+            validate_area_config(profile)
+
     def test_rejects_missing_blend_references(self):
         profile = valid_profile()
         profile["heights"][2]["from"] = "missing"
