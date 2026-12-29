@@ -13,7 +13,6 @@
 #include "port_features.h"
 #include "settings_menu.h"
 
-#include "mod_runtime.h"
 #include "runtime_arm.h"
 #include "touch_input.h"
 #include "ui_kit.h"
@@ -21,13 +20,10 @@
 #include <SDL.h>
 
 namespace {
-constexpr const char* kPlugin = "craftknight.mouse-menus";
 constexpr std::uint16_t kA = 1, kB = 2, kUp = 1 << 6, kDown = 1 << 7;
 
-bool g_enabled = false;
-
-int g_override = -1;  // set on the Options screen
-bool enabled() { return g_override >= 0 ? g_override != 0 : g_enabled; }
+bool g_enabled = true;
+bool enabled() { return g_enabled; }
 
 int g_target = -1;       // item the cursor should reach
 bool g_confirm = false;  // press A once it is there
@@ -150,26 +146,20 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo* info) {
     return keys;
 }
 
-void reset() { g_enabled = false; }
-void activate() {
-    ui::watch_input();
-    g_enabled = true;
-}
 }  // namespace
-
-GBA_MOD_CONSTRUCTOR(register_craftknight_mouse_menus) {
-    gba_mod_register_reset_callback(reset);
-    gba_mod_register_activation_plugin(kPlugin, activate);
-}
 
 namespace craftknight::features {
 bool mouse_menus() { return enabled(); }
 void set_mouse_menus(bool on) {
+    g_enabled = on;
     ui::watch_input();
-    g_override = on;
 }
 }  // namespace craftknight::features
 
 namespace craftknight {
-void configure_mouse_menu(gbarecomp::RunOptions& opts) { opts.input_frame = input; }
+void configure_mouse_menu(gbarecomp::RunOptions& opts) {
+    g_enabled = true;
+    ui::watch_input();
+    opts.input_frame = input;
+}
 }  // namespace craftknight
