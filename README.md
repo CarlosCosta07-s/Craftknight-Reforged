@@ -191,6 +191,23 @@ sincronização com os frames do GBA. São aceitas de 2 a 120 amostras, todas
 dentro de `build/`. Uma falha posterior deixa o índice marcado como
 `partial`, preservando a lista de amostras concluídas.
 
+Renderize os arquivos de captura da sequência e gere as trilhas OAM:
+
+```sh
+for capture in build/ui-captures/town-player-walk-*.json; do
+  python tools/render_gba_ui_capture.py "$capture" --export-obj-catalog --export-bg-tiles
+done
+python tools/analyze_gba_animation_sequence.py \
+  build/ui-captures/town-player-walk.sequence.json
+```
+
+O analisador valida hashes, referências de captura e dimensões das texturas.
+Ele acompanha o mesmo índice OAM em amostras consecutivas e guarda tile,
+paleta, posição, tamanho, prioridade e flips por frame. A ausência de um slot
+quebra a trilha. Isso é continuidade de um slot de hardware, não identificação
+semântica de personagem; partes com índices OAM diferentes continuam em
+trilhas separadas. O relatório não inventa frames nem estima FPS.
+
 O importador C++ em `src/remaster/gba_sprite_catalog.*` lê o catálogo OBJ e
 converte a âncora inferior central em posição 3D somente com uma transformação
 tela→mundo calibrada para a cena. Uma escala única por texel preserva a
