@@ -287,6 +287,7 @@ void toggle_feature(int index) {
 }
 
 void discard_changes();
+void remove_package(const std::string& package_id, const std::string& version);
 
 void resolve_toggle_confirmation(bool accept) {
     if (!g_confirm_open) return;
