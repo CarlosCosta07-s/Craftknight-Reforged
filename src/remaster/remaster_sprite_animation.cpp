@@ -59,7 +59,8 @@ bool finite(Vec3 value) noexcept {
     return std::isfinite(value.x)&&std::isfinite(value.y)&&std::isfinite(value.z);
 }
 bool valid_frame(const RemasterSpriteAnimationFrame& frame) noexcept {
-    if(frame.duration_ms==0||frame.duration_ms>60000||
+    if(frame.source_frame_index>=120||
+       frame.duration_ms==0||frame.duration_ms>60000||
        frame.screen_x < -256||frame.screen_x > 255||
        frame.screen_y < -96||frame.screen_y > 159||
        frame.texture.width==0||frame.texture.width>64||
