@@ -8,11 +8,11 @@ class LauncherDashboardPatchTests(unittest.TestCase):
         self.source = """#include <algorithm>
 void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {
     const SystemProfile* prof = (const SystemProfile*)m->profile;
-    const LauncherPanel* game_p = nullptr;
-    const LauncherPanel* ctrl_p = nullptr;
-    const LauncherPanel* save_p = nullptr;
-    const LauncherPanel* tpak_p = nullptr;
-    const LauncherPanel* ident_p = nullptr;
+    const LauncherPanel* game_p = find_composed(prof->panels_dashboard, "game", m);
+    const LauncherPanel* ctrl_p = find_composed(prof->panels_dashboard, "controller", m);
+    const LauncherPanel* save_p = find_composed(prof->panels_dashboard, "save", m);
+    const LauncherPanel* tpak_p = find_composed(prof->panels_dashboard, "tpak", m);
+    const LauncherPanel* ident_p = find_composed(prof->panels_dashboard, "identity", m);
 
     if (logical_w >= 820) {
         draw_original_layout();
