@@ -66,7 +66,7 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertIn("draw_bounded_paragraph(842, 292, 354, 20, 24, 3", self.menu)
         self.assertIn("fit_text(message, 16, 354)", self.menu)
         self.assertIn("draw_bounded_paragraph(218, 300, 844, 23, 34, 4", self.menu)
-        self.assertIn("fit_text(g_status, 20, 738)", self.menu)
+        self.assertIn("fit_text(g_status, 18, 520)", self.menu)
 
     def test_package_removal_requires_disabled_features_and_confirmation(self):
         self.assertIn("p->package_get", self.menu)
