@@ -72,7 +72,7 @@ de cor. O fluxo de captura também registra BGs e sprites OBJ originais em um
 manifesto com hashes do screenshot, VRAM, paleta, OAM, IO e metadados de
 renderização. O backend ainda não está integrado à janela do jogo e não possui
 renderer GPU deferred. A última validação completa passou com 9 suítes CTest e
-111 testes Python (commit `b9372a9`). Isso valida o renderer CPU, os pacotes
+111 testes Python (commit `01cfa4f`). Isso valida o renderer CPU, os pacotes
 de textura/tilemap, a montagem calibrada de cenas e a comparação de capturas;
 ainda não valida uma cena executando na janela do jogo.
 Veja **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
@@ -233,6 +233,29 @@ manter o último frame; os pixels RGBA, flips, prioridade e índice OAM são
 preservados, sem iluminação, fog, mistura entre frames ou interpolação. Essa
 ponte já está testada no renderer CPU isolado, mas ainda não está conectada à
 janela nem ao relógio do jogo.
+
+Para compor um personagem a partir de vários slots OAM, declare explicitamente
+os índices das trilhas e IDs estáveis dos sprites:
+
+```cpp
+RemasterSpriteAnimationActorDefinition actor;
+actor.actor_id = 1;
+actor.parts = {{0, 1001}, {1, 1002}}; // track_index, sprite_id
+
+RemasterSpriteAnimationActorPose pose;
+if (update_remaster_sprite_animation_actor(
+        animation_catalog, actor, elapsed_ms, true,
+        scene_mapping, &pose, &error)) {
+    apply_remaster_sprite_animation_actor_pose(&scene, pose, &error);
+}
+```
+
+O controlador atualiza todos os slots com o mesmo relógio e só aceita trilhas
+com a mesma faixa de frames de origem e as mesmas durações por amostra. Ele
+não deduz quais slots formam um personagem: essa associação deve vir de uma
+captura e perfil verificados. A aplicação da pose substitui os IDs do ator na
+cena CPU e preserva os demais sprites. Isso ainda não liga o controlador ao
+loop de jogo nem cria perfis automáticos para NPCs.
 
 O importador C++ em `src/remaster/gba_sprite_catalog.*` lê o catálogo OBJ e
 converte a âncora inferior central em posição 3D somente com uma transformação
