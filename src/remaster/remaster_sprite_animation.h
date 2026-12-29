@@ -142,6 +142,37 @@ bool update_remaster_sprite_animation_actor(
     RemasterSpriteAnimationActorPose* output,
     std::string* error=nullptr);
 
+// Prepares an actor clip library once, validating all named clips and caching
+// measured durations. Retain the result and use its overloads in the frame loop.
+bool prepare_remaster_sprite_animation_actor_clip_library(
+    const std::vector<RemasterSpriteAnimationActorClip>& clips,
+    std::uint32_t actor_id,
+    RemasterSpriteAnimationActorClipLibrary* output,
+    std::string* error=nullptr);
+
+bool select_remaster_sprite_animation_actor_clip(
+    const RemasterSpriteAnimationActorClipLibrary& library,
+    const std::string& clip_id,
+    bool restart,
+    RemasterSpriteAnimationActorPlayer* player,
+    std::string* error=nullptr);
+
+bool advance_remaster_sprite_animation_actor_player(
+    const RemasterSpriteAnimationActorClipLibrary& library,
+    std::uint64_t delta_ms,
+    const ScreenWorldMapping& mapping,
+    RemasterSpriteAnimationActorPlayer* player,
+    RemasterSpriteAnimationActorPose* output,
+    std::string* error=nullptr);
+
+bool update_remaster_sprite_animation_actor_scene(
+    const RemasterSpriteAnimationActorClipLibrary& library,
+    std::uint64_t delta_ms,
+    const ScreenWorldMapping& mapping,
+    RemasterSpriteAnimationActorPlayer* player,
+    Scene* scene,
+    std::string* error=nullptr);
+
 // Validates a set of caller-named clips for one actor. Every clip must map
 // the same stable sprite IDs so changing states cannot leave stale body parts.
 bool select_remaster_sprite_animation_actor_clip(
