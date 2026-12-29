@@ -4,8 +4,8 @@ project(CraftknightReforged VERSION 0.0.1 LANGUAGES C CXX)
 set(GBARECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/gbarecomp" CACHE PATH "Shared engine")
 set(GBARECOMP_ROM "${CMAKE_CURRENT_SOURCE_DIR}/roms/swordcraft2_usa.gba" CACHE FILEPATH "Your own ROM dump")
 
-# The PC port owns its presentation path directly. No bundled gameplay or
-# display option is registered as a Mods package/plugin.
+# Core PC features are linked directly into this title. The separate Mods
+# catalog is reserved for data-only community packages, never core options.
 set(GBARECOMP_ENABLE_PIXEL_FILTERS OFF CACHE BOOL "No package-based pixel filters in the native port" FORCE)
 
 include("${GBARECOMP_ROOT}/cmake/GbaGame.cmake")

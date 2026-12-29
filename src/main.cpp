@@ -15,6 +15,10 @@ void configure_game(gbarecomp::RunOptions& opts, bool /*mobile*/) {
     opts.launcher_region = "USA";
     opts.launcher_game_config = GBARECOMP_DEFAULT_GAME_CONFIG;
 
+    // Expose the community package catalog only. Built-in title features below
+    // remain native and do not depend on a package being installed or enabled.
+    opts.mod_game_id = "swordcraft2";
+
     // PC quality-of-life features provided by the engine.
     opts.expose_assist_tools = true;           // in-game menu: speed, rewind, states
     opts.assist_fast_forward_multiplier_default = 4;

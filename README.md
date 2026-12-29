@@ -132,7 +132,7 @@ e a pesquisa de integração gráfica em **[docs/RENDER_BACKEND_RESEARCH.md](doc
 
 A janela inicial está sendo reformulada como uma página do jogo, com fundo preto/grafite, azul para seleção e navegação e verde para a ação principal. A primeira etapa usa uma composição responsiva: capa e informações do jogo à esquerda; controle do jogador e painéis disponíveis à direita. Em janelas menores, o launcher mantém o layout compartilhado original.
 
-A composição é gerada a partir do renderer da versão fixada de `recomp-ui`; o submódulo não é alterado no checkout. O launcher cuida da identificação/seleção da ROM, configuração do controle, preferências gerais de inicialização e início do jogo. As opções de gameplay, widescreen, dificuldade e navegação por mouse são controladas dentro do próprio jogo. A aba genérica de Mods não é exibida nesta build.
+A composição é gerada a partir do renderer da versão fixada de `recomp-ui`; o submódulo não é alterado no checkout. O launcher cuida da identificação/seleção da ROM, configuração do controle, preferências gerais de inicialização e início do jogo. A página **Mods** é separada e destinada exclusivamente a pacotes criados pela comunidade, distribuídos como arquivos ZIP com manifesto TOML. As opções nativas de gameplay, widescreen, dificuldade e navegação por mouse continuam controladas dentro do próprio jogo — nunca dependem de mods.
 
 Consulte **[docs/LAUNCHER_REDESIGN.md](docs/LAUNCHER_REDESIGN.md)**. A capa pode ser colocada localmente em `assets/launcher/SummonNight2_BoxArt.tga`; ela não é incluída no repositório público.
 
@@ -149,8 +149,10 @@ exceção vale só para o texto desses menus, não para o remaster.
 O objetivo é reorganizá-los para PC com navegação por mouse, teclado e controle,
 sem mudar a lógica do jogo ou os dados do salvamento. COMMAND, Options,
 widescreen, dificuldade e navegação por mouse são recursos compilados no port:
-não exigem pacote, mod ou plugin instalado. O launcher não administra essas
-opções; elas ficam dentro do próprio jogo.
+não exigem pacote, mod ou plugin instalado. A página Mods instala apenas
+conteúdo comunitário compatível; ela não ativa nem substitui esses recursos
+nativos. Consulte **[docs/COMMUNITY_MODS.md](docs/COMMUNITY_MODS.md)** para o
+contrato atual e os próximos formatos de conteúdo.
 
 A auditoria tem três partes: scanner LZ77, pré-visualização de tiles em
 4bpp/8bpp e captura do estado gráfico ao vivo pelo TCP de diagnóstico do runtime.

@@ -12,19 +12,14 @@ from pathlib import Path
 
 MARKER = "// CRAFTKNIGHT_GAME_HUB_LAYOUT_BEGIN"
 
-# This title's options are implemented in-game. Keep the shared renderer's
-# Mods support for other ports, but do not expose its Mods page in this build.
+# Keep the shared Mods navigation available for community-created packages.
+# Native gameplay options remain part of the game and are not catalog entries.
 MODS_NAVIGATION = """            if (m->mods) {
                 ImGui::SameLine(0, gap);
                 if (rui_mods_button(launcher_model_can_open_mods(m),
                                     ui_text("Mods"), ImVec2(w, px(34))))
                     launcher_model_set_view(m, LNG_VIEW_MODS);
             }"""
-
-DASHBOARD_NAV_COUNT = """            const int count = 1 + (m->mods ? 1 : 0) +
-                              (launcher_model_custom_content_available(m) ? 1 : 0) +
-                              (m->has_assist_tools ? 1 : 0) +
-                              ((m->credits_text && m->credits_text[0]) ? 1 : 0);"""
 
 DASHBOARD_INSERT = r"""
 #if defined(CRAFTKNIGHT_GAME_HUB_LAYOUT)
@@ -78,28 +73,10 @@ def patch_source_text(source: str) -> str:
         return source
 
     if source.count(MODS_NAVIGATION) != 1:
-        raise PatchError("Could not find exactly one launcher Mods navigation block")
-    if source.count(DASHBOARD_NAV_COUNT) != 1:
-        raise PatchError("Could not find exactly one dashboard navigation count")
-
-    # Hide the generic Mods entry only in this title-specific launcher build.
-    # Other recomp-ui consumers compile the untouched branch.
-    mods_guarded = (
-        "#if !defined(CRAFTKNIGHT_GAME_HUB_LAYOUT)\n"
-        + MODS_NAVIGATION
-        + "\n#endif"
-    )
-    source = source.replace(MODS_NAVIGATION, mods_guarded, 1)
-
-    native_count = """#if defined(CRAFTKNIGHT_GAME_HUB_LAYOUT)
-            const int count = 1 +
-                              (launcher_model_custom_content_available(m) ? 1 : 0) +
-                              (m->has_assist_tools ? 1 : 0) +
-                              ((m->credits_text && m->credits_text[0]) ? 1 : 0);
-#else
-""" + DASHBOARD_NAV_COUNT + """
-#endif"""
-    source = source.replace(DASHBOARD_NAV_COUNT, native_count, 1)
+        raise PatchError(
+            "Could not find exactly one community Mods navigation block; "
+            "refusing to hide or silently drop package management"
+        )
 
     signature = (
         "void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {"
@@ -113,9 +90,6 @@ def patch_source_text(source: str) -> str:
     if insert_at < 0:
         raise PatchError("draw_dashboard() layout anchor changed; refusing a blind patch")
 
-    # Validate the symbols used by our composition before inserting it. A
-    # future upstream refactor must fail closed instead of generating C++ that
-    # only fails much later in a Windows build.
     dashboard = source[start:insert_at]
     required = (
         "const SystemProfile* prof",
@@ -132,7 +106,6 @@ def patch_source_text(source: str) -> str:
             + ", ".join(missing)
         )
 
-    # Make the marker part of the generated output for diagnostics/idempotency.
     block = (
         f"    {MARKER}\n"
         + DASHBOARD_INSERT.lstrip("\n")

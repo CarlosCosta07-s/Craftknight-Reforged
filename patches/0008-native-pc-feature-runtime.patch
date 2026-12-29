@@ -97,24 +97,99 @@ new file mode 100644
 +#ifdef __cplusplus
 +}
 +#endif
+diff --git a/src/runtime/mod_runtime.cpp b/src/runtime/mod_runtime.cpp
+--- a/src/runtime/mod_runtime.cpp
++++ b/src/runtime/mod_runtime.cpp
+@@ -1308,4 +1308,5 @@
+-    if (archive.extension() != ".gbamod") {
+-        set_error(error, "GBA mod archives must use the .gbamod extension");
++    if (archive.extension() != ".gbamod" &&
++        archive.extension() != ".zip") {
++        set_error(error, "Community mod archives must use .zip or .gbamod");
+         return false;
+     }
+
+@@ -1901,2 +1902,2 @@
+-    ".gbamod",
+-    "GBA mod package",
++    ".zip",
++    "Community mod package (.zip)",
 diff --git a/src/runtime/mod_function_hooks.cpp b/src/runtime/mod_function_hooks.cpp
 --- a/src/runtime/mod_function_hooks.cpp
 +++ b/src/runtime/mod_function_hooks.cpp
-@@ -98,3 +98,15 @@
+@@ -98,3 +98,73 @@
  extern "C" uint64_t gba_mod_function_hook_hits(void) {
      return g_hits.load(std::memory_order_relaxed);
  }
 +
-+// Built-in title systems use the always-linked registry through this native API.
++// Native title hooks have their own registry. Community package activation
++// resets only the gba_mod_* registry; first-party PC behavior stays active.
++namespace {
++constexpr int kMaxTitleFunctionHooks = 32;
++
++struct TitleFunctionHook {
++    const char* id = nullptr;
++    uint32_t addr = 0;
++    int thumb = 0;
++    std::atomic<int> enabled{0};
++    int (*callback)(uint32_t, int, ArmCpuState*) = nullptr;
++};
++
++TitleFunctionHook g_title_hooks[kMaxTitleFunctionHooks];
++int g_title_count = 0;
++std::atomic<int> g_title_active{0};
++}  // namespace
++
 +extern "C" int gba_title_register_function_hook(
-+    const char* id, uint32_t addr, int thumb, int (*cb)(uint32_t, int, ArmCpuState*) {
-+    return gba_mod_register_function_entry_plugin(id, addr, thumb, cb);
++    const char* id, uint32_t addr, int thumb,
++    int (*cb)(uint32_t, int, ArmCpuState*)) {
++    if (!id || !*id || !cb || (thumb != 0 && thumb != 1) ||
++        (thumb ? (addr & 1u) != 0 : (addr & 3u) != 0)) return 0;
++    for (int i = 0; i < g_title_count; ++i) {
++        const TitleFunctionHook& existing = g_title_hooks[i];
++        if (std::strcmp(existing.id, id) == 0 && existing.addr == addr &&
++            existing.thumb == thumb && existing.callback == cb)
++            return 1;
++    }
++    if (g_title_count == kMaxTitleFunctionHooks) return 0;
++    TitleFunctionHook& hook = g_title_hooks[g_title_count++];
++    hook.id = id;
++    hook.addr = addr;
++    hook.thumb = thumb;
++    hook.callback = cb;
++    hook.enabled.store(0, std::memory_order_relaxed);
++    return 1;
 +}
++
 +extern "C" int gba_title_set_function_hook_enabled(const char* id, int enabled) {
-+    return gba_mod_set_function_hook_enabled(id, enabled);
++    if (!id) return 0;
++    int found = 0;
++    for (int i = 0; i < g_title_count; ++i) {
++        TitleFunctionHook& hook = g_title_hooks[i];
++        if (std::strcmp(hook.id, id) != 0) continue;
++        found = 1;
++        const int want = enabled ? 1 : 0;
++        if (hook.enabled.exchange(want, std::memory_order_acq_rel) != want) {
++            if (want) g_title_active.fetch_add(1, std::memory_order_release);
++            else g_title_active.fetch_sub(1, std::memory_order_release);
++        }
++    }
++    return found;
 +}
++
 +extern "C" int gba_title_function_entry(uint32_t addr, int thumb, ArmCpuState* cpu) {
-+    return gba_mod_function_entry(addr, thumb, cpu);
++    if (g_title_active.load(std::memory_order_acquire) == 0 || !cpu) return 0;
++    const uint32_t pc = addr & ~1u;
++    const int mode = thumb ? 1 : 0;
++    for (int i = 0; i < g_title_count; ++i) {
++        const TitleFunctionHook& hook = g_title_hooks[i];
++        if (!hook.enabled.load(std::memory_order_acquire) ||
++            hook.addr != pc || hook.thumb != mode) continue;
++        const ArmCpuState before = *cpu;
++        if (hook.callback(pc, mode, cpu)) return 1;
++        *cpu = before;
++    }
++    return 0;
 +}
 diff --git a/src/armv4t/runtime_arm.h b/src/armv4t/runtime_arm.h
 --- a/src/armv4t/runtime_arm.h

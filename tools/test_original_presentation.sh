@@ -40,7 +40,6 @@ if ! grep -Fq 'layout = {0, 0, drawable_w, drawable_h, 0};' "$HOST_WINDOW_CPP"; 
     exit 1
 fi
 GAME_NATIVE_FILES=(
-    "$ROOT_DIR/src/main.cpp"
     "$ROOT_DIR/src/widescreen.cpp"
     "$ROOT_DIR/src/hard_mode.cpp"
     "$ROOT_DIR/src/command_menu.cpp"
@@ -49,6 +48,21 @@ GAME_NATIVE_FILES=(
 )
 if grep -Eq 'mod_game_id|mod_owns_adaptive_view|GBA_MOD_CONSTRUCTOR|gba_mod_register_activation_plugin|gba_mod_option_value' "${GAME_NATIVE_FILES[@]}"; then
     echo "Native PC regression: a built-in title feature still depends on the Mods catalog." >&2
+    exit 1
+fi
+if ! grep -Fq 'opts.mod_game_id = "swordcraft2";' "$ROOT_DIR/src/main.cpp"; then
+    echo "Community Mods regression: the title package catalog is not enabled." >&2
+    exit 1
+fi
+if ! grep -Fq 'archive.extension() != ".zip"' "$ENGINE_DIR/src/runtime/mod_runtime.cpp" ||
+   ! grep -Fq '"Community mod package (.zip)"' "$ENGINE_DIR/src/runtime/mod_runtime.cpp"; then
+    echo "Community Mods regression: standard ZIP package installation is unavailable." >&2
+    exit 1
+fi
+if ! grep -Fq 'struct TitleFunctionHook' "$ENGINE_DIR/src/runtime/mod_function_hooks.cpp" ||
+   ! grep -Fq 'g_title_active' "$ENGINE_DIR/src/runtime/mod_function_hooks.cpp" ||
+   grep -Fq 'return gba_mod_function_entry(addr, thumb, cpu);' "$ENGINE_DIR/src/runtime/mod_function_hooks.cpp"; then
+    echo "Native PC regression: title-owned hooks share the community Mods activation registry." >&2
     exit 1
 fi
 if ! grep -Fq 'adaptive_view_enabled_provider = adaptive_view_enabled' "$ROOT_DIR/src/widescreen.cpp"; then
@@ -106,4 +120,4 @@ fi
     -o "$BUILD_DIR/widescreen_validation_test"
 "$BUILD_DIR/widescreen_validation_test"
 
-echo "Original Mode presentation checks: PASS"
+echo "Original Mode presentation and community package checks: PASS"

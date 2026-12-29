@@ -1,6 +1,6 @@
 import unittest
 
-from tools.patch_launcher_ui import MARKER, PatchError, patch_source_text
+from tools.patch_launcher_ui import MARKER, MODS_NAVIGATION, PatchError, patch_source_text
 
 
 class LauncherDashboardPatchTests(unittest.TestCase):
@@ -40,13 +40,12 @@ void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {
         self.assertIn("available_w * 0.62f", patched)
         self.assertLess(patched.index(MARKER), patched.index("draw_original_layout()"))
 
-    def test_native_launcher_hides_mods_navigation_and_spacing(self):
+    def test_preserves_community_mods_navigation_and_spacing(self):
         patched = patch_source_text(self.source)
-        self.assertIn("#if !defined(CRAFTKNIGHT_GAME_HUB_LAYOUT)", patched)
-        self.assertIn("#if defined(CRAFTKNIGHT_GAME_HUB_LAYOUT)", patched)
-        self.assertIn("rui_mods_button", patched)  # retained only for other builds
-        native = patched.split("#if defined(CRAFTKNIGHT_GAME_HUB_LAYOUT)", 1)[1]
-        self.assertNotIn("(m->mods ? 1 : 0)", native.split("#else", 1)[0])
+        self.assertIn(MODS_NAVIGATION, patched)
+        self.assertIn("(m->mods ? 1 : 0)", patched)
+        self.assertIn("rui_mods_button", patched)
+        self.assertIn("LNG_VIEW_MODS", patched)
 
     def test_patch_is_idempotent(self):
         once = patch_source_text(self.source)
@@ -60,6 +59,11 @@ void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {
         incompatible = self.source.replace(
             '    const LauncherPanel* ctrl_p = find_composed(prof->panels_dashboard, "controller", m);', ""
         )
+        with self.assertRaises(PatchError):
+            patch_source_text(incompatible)
+
+    def test_missing_mods_navigation_fails_closed(self):
+        incompatible = self.source.replace(MODS_NAVIGATION, "")
         with self.assertRaises(PatchError):
             patch_source_text(incompatible)
 

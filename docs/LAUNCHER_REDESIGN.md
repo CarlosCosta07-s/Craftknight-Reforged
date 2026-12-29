@@ -17,8 +17,8 @@ Gold, parchment, and medieval ornamental frames are not part of the launcher UI.
 
 The target page is composed of:
 
-- A compact top navigation for Jogar, Configurações gerais, and Ferramentas. Gameplay options such as difficulty, aspect ratio, and mouse navigation are not launcher settings; they live in the game's own COMMAND/Options screens. A separate library browser is outside this single-game launcher's current scope.
-- The generic Mods navigation entry is hidden in this title-specific launcher build. The shared renderer keeps its existing Mods support for other ports, but Craftknight gameplay options are never exposed there.
+- A compact top navigation for Jogar, Configurações gerais, Ferramentas, and Mods when the community package provider is available. Gameplay options such as difficulty, aspect ratio, and mouse navigation are not launcher settings; they live in the game's own COMMAND/Options screens. A separate library browser is outside this single-game launcher's current scope.
+- The Mods page is reserved for community-created data packages. It does not host difficulty, widescreen, mouse navigation, COMMAND, Options, or any other feature already compiled into the game.
 - A large game-art/game-information card.
 - A supporting Player 1 area with the detected device, connection state, and Configure action.
 - Optional system panels under the controller when the active profile provides them.
@@ -32,7 +32,8 @@ The page must reflow at smaller window sizes. The hero and controller panels can
 - CMake post-build staging to `assets/theme_game.ini`, read by the pinned `recomp-ui` launcher.
 - A Craftknight-only dashboard composition patch in `tools/patch_launcher_ui.py`. CMake builds a generated copy of the pinned ImGui launcher translation unit; the original `recomp-ui` submodule checkout is not modified.
 - On wide GBA launcher windows (at least 980 logical pixels), the game/artwork card receives roughly 62% of the available width and the controller plus available system panels are grouped on the right. Both columns fill the available dashboard height; other profiles and narrow windows keep the shared upstream layout.
-- The patcher verifies that the required upstream panel declarations still exist before modifying the generated source. Unknown renderer shapes fail closed instead of generating a likely broken build.
+- The patcher verifies that the required upstream panel declarations and the community Mods navigation still exist before modifying the generated source. Unknown renderer shapes fail closed instead of generating a likely broken build.
+- The community Mods navigation and its dashboard spacing remain intact; the title enables the catalog separately through `mod_game_id`.
 - A unit test suite covers patch insertion, idempotency, missing upstream panel contracts, and the responsive child sizing.
 - CI checks out the exact pinned `recomp-ui` revision and runs the patcher against its real `launcher_imgui.cpp`, in addition to the synthetic unit tests.
 - Optional local artwork inputs:
@@ -51,10 +52,10 @@ Artwork is not bundled into the public repository. Use locally supplied material
 
 ## Remaining work
 
-The first renderer slice creates a responsive two-column game page while retaining the upstream model and the launcher actions needed to select the game and configure system input. It is not yet a full-bleed store-style hero with a separate synopsis, screenshots carousel, or library browser. Those elements should be added only when the launcher has reliable data/artwork and real actions to back them.
+The first renderer slice creates a responsive two-column game page while retaining the upstream model and the launcher actions needed to select the game and configure system input. It is not yet a full-bleed store-style hero with a separate synopsis, screenshots carousel, or library browser. The native game still needs an in-game Mod Manager comparable to Eidos' title-menu flow; the current first slice exposes package installation and selection in the launcher only. Those elements should be added only when the launcher has reliable data/artwork and real actions to back them.
 
 The next visual pass should refine the game card and supporting cards, then compare the live Windows executable at wide and narrow window sizes. Any future renderer change must preserve ROM selection/verification, controller discovery/configuration, system Settings, Assist Tools, skip-on-boot persistence, Play, quit, and error handling. No placeholder status, session time, install size, or progress indicator should be invented.
 
 ## Validation status
 
-The patch-generation script is covered for syntax, insertion, idempotency, fail-closed behavior, and responsive child sizing. CI now also generates the patched translation unit from the exact pinned renderer source. The Windows executable has not yet been rebuilt and launched with the new dashboard, so its visual layout, focus movement, and controller behavior still require an in-game validation pass.
+The patch-generation script is covered for syntax, insertion, idempotency, fail-closed behavior, preservation of the Mods navigation, and responsive child sizing. CI also generates the patched translation unit from the exact pinned renderer source. The Windows executable has not yet been rebuilt and launched with the new dashboard or a community package, so its visual layout, focus movement, package installation, and controller behavior still require runtime validation.
