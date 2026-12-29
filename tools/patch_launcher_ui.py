@@ -27,15 +27,14 @@ DASHBOARD_INSERT = r"""
         if (available_w - hero_w - gap < minimum_details_w)
             hero_w = available_w - gap - minimum_details_w;
 
-        const float body_h = ImGui::GetContentRegionAvail().y;
         g_game_fill_h = true;
-        begin_container("craftknight_game_hero", ImVec2(hero_w, body_h));
+        begin_container("craftknight_game_hero", ImVec2(hero_w, 0.0f));
         game_p->draw(m, &th);
         end_container();
         g_game_fill_h = false;
 
         ImGui::SameLine(0, gap);
-        begin_container("craftknight_game_details", ImVec2(0, body_h));
+        begin_container("craftknight_game_details", ImVec2(0, 0.0f));
         if (!m->lock_device) ctrl_p->draw(m, &th);
         if (tpak_p) {
             ImGui::Dummy(ImVec2(0, gap));
@@ -75,6 +74,25 @@ def patch_source_text(source: str) -> str:
     insert_at = source.find(anchor, start + len(signature))
     if insert_at < 0:
         raise PatchError("draw_dashboard() layout anchor changed; refusing a blind patch")
+
+    # Validate the symbols used by our composition before inserting it. A
+    # future upstream refactor must fail closed instead of generating C++ that
+    # only fails much later in a Windows build.
+    dashboard = source[start:insert_at]
+    required = (
+        "const SystemProfile* prof",
+        'find_composed(prof->panels_dashboard, "game", m)',
+        'find_composed(prof->panels_dashboard, "controller", m)',
+        'find_composed(prof->panels_dashboard, "save", m)',
+        'find_composed(prof->panels_dashboard, "tpak", m)',
+        'find_composed(prof->panels_dashboard, "identity", m)',
+    )
+    missing = [symbol for symbol in required if symbol not in dashboard]
+    if missing:
+        raise PatchError(
+            "draw_dashboard() no longer exposes the expected panel composition: "
+            + ", ".join(missing)
+        )
 
     # Make the marker part of the generated output for diagnostics/idempotency.
     block = (
