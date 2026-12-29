@@ -210,25 +210,25 @@ frames nem estima FPS.
 
 Empacote as trilhas elegíveis para o runtime C++:
 
-\`\`\`sh
+```sh
 python tools/pack_gba_animation_tracks.py \
   build/ui-captures/town-player-walk.animation-tracks.json \
   --rom /path/to/your/SummonNight2.gba \
   --out build/remaster-scenes/town-player-walk.sna \
   --frame-duration-ms 120
-\`\`\`
+```
 
 O packer exige uma sequência completa, confere novamente o SHA-1 da ROM USA,
 os hashes dos manifestos, screenshots, dumps brutos, renderizações e texturas
 e liga cada amostra aos metadados OAM originais. Só inclui trilhas consecutivas
 de OBJ regular opaco com textura em todos os frames; trilhas sem textura
-semitransparente/afim não são empacotadas. O parâmetro \`--frame-duration-ms\`
+semitransparente/afim não são empacotadas. O parâmetro `--frame-duration-ms`
 é uma duração de reprodução explicitamente escolhida, não uma inferência do
-intervalo de captura. O formato binário local é \`SNANIM01 v1\` e fica em \`build/\`.
+intervalo de captura. O formato binário local é `SNANIM01 v1` e fica em `build/`.
 
-O leitor \`src/remaster/remaster_sprite_animation.*\` carrega esse pack,
-seleciona a amostra por tempo decorrido e cria um \`PixelSprite\` usando o
-\`ScreenWorldMapping\` calibrado da cena. A reprodução pode repetir em loop ou
+O leitor `src/remaster/remaster_sprite_animation.*` carrega esse pack,
+seleciona a amostra por tempo decorrido e cria um `PixelSprite` usando o
+`ScreenWorldMapping` calibrado da cena. A reprodução pode repetir em loop ou
 manter o último frame; os pixels RGBA, flips, prioridade e índice OAM são
 preservados, sem iluminação, fog, mistura entre frames ou interpolação. Essa
 ponte já está testada no renderer CPU isolado, mas ainda não está conectada à
