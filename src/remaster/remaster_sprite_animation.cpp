@@ -99,6 +99,114 @@ bool validate_track(const RemasterSpriteAnimationTrack& track,
     if(total_duration)*total_duration=duration;
     return true;
 }
+
+constexpr std::size_t kMaximumActorClips=32;
+
+bool valid_actor_clip_id(const std::string& id) noexcept {
+    if(id.empty()||id.size()>64)return false;
+    for(const unsigned char character:id) {
+        const bool valid=(character>='a'&&character<='z')||
+                         (character>='A'&&character<='Z')||
+                         (character>='0'&&character<='9')||
+                         character=='_'||character=='-'||character=='.';
+        if(!valid)return false;
+    }
+    return true;
+}
+
+bool validate_actor_definition(
+    const RemasterSpriteAnimationCatalog& catalog,
+    const RemasterSpriteAnimationActorDefinition& definition,
+    std::set<std::uint32_t>* sprite_ids,
+    const RemasterSpriteAnimationTrack** reference_track_output,
+    std::string* error) {
+    if(catalog.source_rom_sha1!="cbc4382b1fff2e1b2d3112ae8fbf290aec662121"||
+       definition.actor_id==0||definition.parts.empty()||
+       definition.parts.size()>128) {
+        set_error(error,"animated actor identity or part list is invalid");
+        return false;
+    }
+
+    std::set<std::size_t> seen_track_indices;
+    std::set<std::uint32_t> seen_sprite_ids;
+    std::set<std::uint8_t> seen_oam_indices;
+    const RemasterSpriteAnimationTrack* reference_track=nullptr;
+    std::uint64_t shared_duration=0;
+    for(const RemasterSpriteAnimationActorPart& part:definition.parts) {
+        if(part.track_index>=catalog.tracks.size()||part.sprite_id==0||
+           !seen_track_indices.insert(part.track_index).second||
+           !seen_sprite_ids.insert(part.sprite_id).second) {
+            set_error(error,"animated actor contains an invalid or duplicate track/sprite binding");
+            return false;
+        }
+        const RemasterSpriteAnimationTrack& track=catalog.tracks[part.track_index];
+        std::uint64_t track_duration=0;
+        if(!validate_track(track,&track_duration)||
+           !seen_oam_indices.insert(track.oam_index).second) {
+            set_error(error,"animated actor references an invalid or duplicate OAM slot");
+            return false;
+        }
+        if(reference_track==nullptr) {
+            reference_track=&track;
+            shared_duration=track_duration;
+            continue;
+        }
+        if(track_duration!=shared_duration||
+           track.frames.size()!=reference_track->frames.size()) {
+            set_error(error,"animated actor parts do not share the same source timeline");
+            return false;
+        }
+        for(std::size_t frame_index=0;frame_index<track.frames.size();++frame_index) {
+            if(track.frames[frame_index].source_frame_index!=
+                   reference_track->frames[frame_index].source_frame_index||
+               track.frames[frame_index].duration_ms!=
+                   reference_track->frames[frame_index].duration_ms) {
+                set_error(error,"animated actor parts have mismatched source frames or durations");
+                return false;
+            }
+        }
+    }
+    if(reference_track==nullptr) {
+        set_error(error,"animated actor has no valid reference track");
+        return false;
+    }
+    if(sprite_ids)*sprite_ids=std::move(seen_sprite_ids);
+    if(reference_track_output)*reference_track_output=reference_track;
+    return true;
+}
+
+bool validate_actor_clip_library(
+    const std::vector<RemasterSpriteAnimationActorClip>& clips,
+    std::uint32_t actor_id,
+    std::string* error) {
+    if(actor_id==0||clips.empty()||clips.size()>kMaximumActorClips) {
+        set_error(error,"actor clip library identity or clip count is invalid");
+        return false;
+    }
+    std::set<std::string> seen_clip_ids;
+    std::set<std::uint32_t> stable_sprite_ids;
+    bool first_clip=true;
+    for(const RemasterSpriteAnimationActorClip& clip:clips) {
+        if(!valid_actor_clip_id(clip.id)||!clip.catalog||
+           clip.actor.actor_id!=actor_id||
+           !seen_clip_ids.insert(clip.id).second) {
+            set_error(error,"actor clip library contains an invalid or duplicate clip binding");
+            return false;
+        }
+        std::set<std::uint32_t> clip_sprite_ids;
+        if(!validate_actor_definition(
+               *clip.catalog,clip.actor,&clip_sprite_ids,nullptr,error))return false;
+        if(first_clip) {
+            stable_sprite_ids=std::move(clip_sprite_ids);
+            first_clip=false;
+        } else if(clip_sprite_ids!=stable_sprite_ids) {
+            set_error(error,"actor clips must preserve the same stable sprite IDs");
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 bool load_remaster_sprite_animation_catalog(
@@ -356,58 +464,10 @@ bool update_remaster_sprite_animation_actor(
         set_error(error,"animated actor pose output pointer is null");
         return false;
     }
-    if(catalog.source_rom_sha1!="cbc4382b1fff2e1b2d3112ae8fbf290aec662121"||
-       definition.actor_id==0||definition.parts.empty()||
-       definition.parts.size()>128||
-       !validate_screen_world_mapping(mapping,error)) {
-        set_error(error,"animated actor identity, parts or calibrated screen mapping is invalid");
-        return false;
-    }
-
-    std::set<std::size_t> seen_track_indices;
-    std::set<std::uint32_t> seen_sprite_ids;
-    std::set<std::uint8_t> seen_oam_indices;
     const RemasterSpriteAnimationTrack* reference_track=nullptr;
-    std::uint64_t shared_duration=0;
-    for(const RemasterSpriteAnimationActorPart& part:definition.parts) {
-        if(part.track_index>=catalog.tracks.size()||part.sprite_id==0||
-           !seen_track_indices.insert(part.track_index).second||
-           !seen_sprite_ids.insert(part.sprite_id).second) {
-            set_error(error,"animated actor contains an invalid or duplicate track/sprite binding");
-            return false;
-        }
-        const RemasterSpriteAnimationTrack& track=catalog.tracks[part.track_index];
-        std::uint64_t track_duration=0;
-        if(!validate_track(track,&track_duration)||
-           !seen_oam_indices.insert(track.oam_index).second) {
-            set_error(error,"animated actor references an invalid or duplicate OAM slot");
-            return false;
-        }
-        if(reference_track==nullptr) {
-            reference_track=&track;
-            shared_duration=track_duration;
-            continue;
-        }
-        if(track_duration!=shared_duration||
-           track.frames.size()!=reference_track->frames.size()) {
-            set_error(error,"animated actor parts do not share the same source timeline");
-            return false;
-        }
-        for(std::size_t frame_index=0;frame_index<track.frames.size();++frame_index) {
-            if(track.frames[frame_index].source_frame_index!=
-                   reference_track->frames[frame_index].source_frame_index||
-               track.frames[frame_index].duration_ms!=
-                   reference_track->frames[frame_index].duration_ms) {
-                set_error(error,"animated actor parts have mismatched source frames or durations");
-                return false;
-            }
-        }
-    }
-
-    if(reference_track==nullptr) {
-        set_error(error,"animated actor has no valid reference track");
-        return false;
-    }
+    if(!validate_actor_definition(
+           catalog,definition,nullptr,&reference_track,error)||
+       !validate_screen_world_mapping(mapping,error))return false;
     std::size_t selected_frame=0;
     if(!select_remaster_sprite_animation_frame(
            *reference_track,elapsed_ms,loop,&selected_frame,error))return false;
@@ -425,6 +485,111 @@ bool update_remaster_sprite_animation_actor(
         pose.sprites.push_back(std::move(sprite));
     }
 
+    *output=std::move(pose);
+    if(error)error->clear();
+    return true;
+}
+
+
+bool select_remaster_sprite_animation_actor_clip(
+    const std::vector<RemasterSpriteAnimationActorClip>& clips,
+    std::uint32_t actor_id,
+    const std::string& clip_id,
+    bool restart,
+    RemasterSpriteAnimationActorPlayer* player,
+    std::string* error) {
+    if(player==nullptr) {
+        set_error(error,"actor animation player pointer is null");
+        return false;
+    }
+    if(!validate_actor_clip_library(clips,actor_id,error))return false;
+    if(!valid_actor_clip_id(clip_id)) {
+        set_error(error,"requested actor animation clip ID is invalid");
+        return false;
+    }
+    const auto selected=std::find_if(
+        clips.begin(),clips.end(),
+        [&clip_id](const RemasterSpriteAnimationActorClip& clip) {
+            return clip.id==clip_id;
+        });
+    if(selected==clips.end()) {
+        set_error(error,"requested actor animation clip was not found");
+        return false;
+    }
+
+    const bool same_clip=player->actor_id==actor_id&&
+                         player->active_clip_id==clip_id;
+    if(!same_clip||restart) {
+        player->actor_id=actor_id;
+        player->active_clip_id=clip_id;
+        player->elapsed_ms=0;
+        player->finished=false;
+    }
+    if(error)error->clear();
+    return true;
+}
+
+bool advance_remaster_sprite_animation_actor_player(
+    const std::vector<RemasterSpriteAnimationActorClip>& clips,
+    std::uint64_t delta_ms,
+    const ScreenWorldMapping& mapping,
+    RemasterSpriteAnimationActorPlayer* player,
+    RemasterSpriteAnimationActorPose* output,
+    std::string* error) {
+    if(player==nullptr||output==nullptr) {
+        set_error(error,"actor animation player or pose output pointer is null");
+        return false;
+    }
+    if(player->active_clip_id.empty()||
+       !validate_actor_clip_library(clips,player->actor_id,error)) {
+        if(player->active_clip_id.empty())
+            set_error(error,"actor animation player has no selected clip");
+        return false;
+    }
+    const auto selected=std::find_if(
+        clips.begin(),clips.end(),
+        [player](const RemasterSpriteAnimationActorClip& clip) {
+            return clip.id==player->active_clip_id;
+        });
+    if(selected==clips.end()) {
+        set_error(error,"active actor animation clip no longer exists");
+        return false;
+    }
+
+    const RemasterSpriteAnimationActorClip& clip=*selected;
+    const RemasterSpriteAnimationActorPart& first_part=clip.actor.parts.front();
+    const RemasterSpriteAnimationTrack& reference_track=
+        clip.catalog->tracks[first_part.track_index];
+    std::uint64_t duration=0;
+    for(const RemasterSpriteAnimationFrame& frame:reference_track.frames) {
+        if(duration>std::numeric_limits<std::uint64_t>::max()-frame.duration_ms) {
+            set_error(error,"actor animation clip duration overflows");
+            return false;
+        }
+        duration+=frame.duration_ms;
+    }
+    if(duration==0) {
+        set_error(error,"actor animation clip has zero duration");
+        return false;
+    }
+
+    std::uint64_t next_elapsed=0;
+    if(clip.loop) {
+        const std::uint64_t current=player->elapsed_ms%duration;
+        const std::uint64_t step=delta_ms%duration;
+        next_elapsed=(current+step)%duration;
+    } else {
+        const std::uint64_t current=std::min(player->elapsed_ms,duration);
+        next_elapsed=delta_ms>=duration-current?duration:current+delta_ms;
+    }
+
+    RemasterSpriteAnimationActorPose pose;
+    if(!update_remaster_sprite_animation_actor(
+           *clip.catalog,clip.actor,next_elapsed,clip.loop,mapping,&pose,error))
+        return false;
+
+    player->elapsed_ms=next_elapsed;
+    player->finished=!clip.loop&&next_elapsed>=duration;
     *output=std::move(pose);
     if(error)error->clear();
     return true;
