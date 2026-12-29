@@ -1,0 +1,28 @@
+import re
+import unittest
+from pathlib import Path
+
+
+class PCControlCatalogTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        cls.source = (root / "src" / "settings_menu.cpp").read_text(encoding="utf-8")
+
+    def test_dpad_directions_can_be_remapped(self):
+        match = re.search(r"constexpr Button kMovementButtons\[\] = \{(.*?)\};", self.source, re.S)
+        self.assertIsNotNone(match)
+        bindings = re.findall(r'\{\s*"[^"]+"\s*,\s*(\d+)\s*\}', match.group(1))
+        self.assertEqual({int(bit) for bit in bindings}, {4, 5, 6, 7})
+
+    def test_movement_tab_is_reachable_and_uses_the_same_binding_ui(self):
+        self.assertIn('kTabs[5] = {"Game", "Video & Audio", "Controls", "Gameplay", "Movement"}', self.source)
+        self.assertIn("tab = (tab + 5) % 5;", self.source)
+        self.assertIn("tab == 2 || tab == 4", self.source)
+        self.assertIn("movement_rows()", self.source)
+        self.assertIn("host::bind_key(g_listen_bit, in.key);", self.source)
+        self.assertIn("host::bind_pad_button(g_listen_bit, in.button);", self.source)
+
+
+if __name__ == "__main__":
+    unittest.main()

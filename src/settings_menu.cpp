@@ -208,7 +208,9 @@ struct Button {
     int bit;
 };
 constexpr Button kButtons[] = {{"Confirm (A)", 0}, {"Cancel (B)", 1}, {"L button", 9},
-                               {"R button", 8},    {"Start", 3},      {"Select", 2}};
+                               {"R button", 8}, {"Start", 3}, {"Select", 2}};
+constexpr Button kMovementButtons[] = {{"Move up", 6}, {"Move down", 7},
+                                       {"Move left", 5}, {"Move right", 4}};
 
 std::string pad_name(int bit) {
     if (!host::pad_available()) return "-";
@@ -221,9 +223,10 @@ std::string pad_name(int bit) {
     return found != kPretty.end() ? found->second : s.empty() ? "-" : s;
 }
 
-std::vector<Row> control_rows() {
+std::vector<Row> binding_rows(const Button* buttons, int count) {
     std::vector<Row> rows;
-    for (const Button& b : kButtons) {
+    for (int i = 0; i < count; ++i) {
+        const Button& b = buttons[i];
         Row r{b.label, std::string("Change the key or button for ") + b.label + "."};
         r.bind_bit = b.bit;
         const int bit = b.bit;
@@ -236,6 +239,11 @@ std::vector<Row> control_rows() {
         };
         rows.push_back(r);
     }
+    return rows;
+}
+
+std::vector<Row> control_rows() {
+    std::vector<Row> rows = binding_rows(kButtons, static_cast<int>(sizeof(kButtons) / sizeof(kButtons[0])));
     const int speed = std::clamp(host::get(Key::FastForwardSpeed), 2, 10);
     Row f{"Fast forward speed", "Speed while the fast forward key is held.",
           std::to_string(speed) + "x"};
@@ -245,10 +253,15 @@ std::vector<Row> control_rows() {
     rows.push_back(f);
     rows.push_back(toggle("Mouse in menus", "Use the mouse in the game's own menus and dialogue.",
                           feature::mouse_menus(), "mouse_menus"));
-    Row d{"Restore default controls", "Reset keys and gamepad buttons."};
+    Row d{"Restore default controls", "Reset all keyboard and gamepad bindings."};
     d.activate = [] { host::reset_bindings(); };
     rows.push_back(d);
     return rows;
+}
+
+std::vector<Row> movement_rows() {
+    return binding_rows(kMovementButtons,
+                        static_cast<int>(sizeof(kMovementButtons) / sizeof(kMovementButtons[0])));
 }
 
 std::vector<Row> play_rows() {
@@ -259,22 +272,23 @@ std::vector<Row> play_rows() {
     return rows;
 }
 
-constexpr const char* kTabs[4] = {"Game", "Video & Audio", "Controls", "Gameplay"};
+constexpr const char* kTabs[5] = {"Game", "Video & Audio", "Controls", "Gameplay", "Movement"};
 std::vector<Row> rows_of(int tab) {
-    return tab == 0 ? game_rows() : tab == 1 ? video_rows() : tab == 2 ? control_rows() : play_rows();
+    return tab == 0 ? game_rows() : tab == 1 ? video_rows() : tab == 2 ? control_rows() :
+           tab == 3 ? play_rows() : movement_rows();
 }
 
 // ---- Layout (shared by drawing and the pointer) ----------------------------
 
 constexpr int kRowHeight = 52, kRowX = 48, kRowW = 744;
-int row_y(int tab, int row) { return tab == 2 ? 166 + row * 49 : 134 + row * kRowHeight; }
+int row_y(int tab, int row) { return tab == 2 || tab == 4 ? 166 + row * 49 : 134 + row * kRowHeight; }
 struct Span {
     int x, w;
 };
-Span g_tab_span[4];
+Span g_tab_span[5];
 void place_tabs() {
-    int x = 400;
-    for (int i = 0; i < 4; ++i) {
+    int x = 324;
+    for (int i = 0; i < 5; ++i) {
         g_tab_span[i] = {x, ui::text_width(kTabs[i], 30) + 40};
         x += g_tab_span[i].w + 10;
     }
@@ -358,9 +372,9 @@ void navigate(std::uint16_t held, std::uint16_t down) {
     int x = 0, y = 0;
     const bool pointed = ui::pointer(x, y);
     if (in.left && pointed && y >= 22 && y < 72)
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 5; ++i)
             if (x >= g_tab_span[i].x && x < g_tab_span[i].x + g_tab_span[i].w) tab = i;
-    tab = (tab + 4) % 4;
+    tab = (tab + 5) % 5;
     if (tab != g_tab) {
         g_tab = tab;
         g_row = 0;
@@ -458,12 +472,12 @@ void compose() {
     ui::title(40, 46, "OPTIONS");
 
     ui::badge(g_tab_span[0].x - 92, 47, "Q / LB");
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         const Span& s = g_tab_span[i];
         ui::framed(s.x, 22, s.w, 50, i == g_tab ? ui::kCream : ui::kGold, ui::kEdge);
         ui::text(s.x + s.w / 2, 47, 30, kTabs[i], i == g_tab ? ui::kRed : ui::kInk, Align::Center);
     }
-    ui::badge(g_tab_span[3].x + g_tab_span[3].w + 12, 47, "E / RB");
+    ui::badge(g_tab_span[4].x + g_tab_span[4].w + 12, 47, "E / RB");
 
     ui::panel(30, 90, 780, 516);
     ui::panel(834, 90, 404, 516);
@@ -472,7 +486,7 @@ void compose() {
     const std::vector<Row> rows = rows_of(g_tab);
     const int n = static_cast<int>(rows.size());
     const int selected = std::clamp(g_row, 0, n - 1);
-    if (g_tab == 2) {
+    if (g_tab == 2 || g_tab == 4) {
         ui::text(112, 126, 30, "Action", ui::kRed);
         ui::text(450, 126, 30, "Keyboard", ui::kRed);
         ui::text(630, 126, 30, "Gamepad", ui::kRed);
@@ -524,8 +538,13 @@ void compose() {
         heading("Rebinding");
         words(178, "Select a cell, then press the new key or gamepad button.");
         words(274, "Right click or Backspace cancels.");
-        words(360, "Movement uses the arrow keys or the D-pad.");
+        words(360, "Use the Movement tab to remap the four directions.");
         words(456, host::pad_available() ? "Gamepad connected." : "No gamepad connected.");
+    } else if (g_tab == 4) {
+        heading("Directional input");
+        words(178, "Remap Up, Down, Left and Right for keyboard and gamepad.");
+        words(274, "For analog sticks, move the stick in the direction requested.");
+        words(390, host::pad_available() ? "Gamepad connected." : "No gamepad connected.");
     } else {
         static const char* kLevel[3] = {"Normal", "Hard", "Very Hard"};
         static const int kTaken[3] = {100, 150, 200}, kDealt[3] = {100, 75, 60};

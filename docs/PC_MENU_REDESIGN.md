@@ -149,7 +149,8 @@ implemented and tested:
 - Graphics: original pixels, nearest-neighbour scaling, fullscreen fill and
   the native widescreen aspect setting. Any future high-resolution presentation
   must have a verified renderer path.
-- Input: keyboard remapping, gamepad remapping, mouse navigation, and focus
+- Input: keyboard remapping for all ten GBA inputs (six action buttons and
+  four movement directions), gamepad remapping, mouse navigation, and focus
   preference when multiple devices are active.
 - Audio: master volume and independent music/effects controls only if the
   original audio path supports independent channels without changing emulation.
@@ -185,6 +186,7 @@ persistence policy, and a test before it appears in the menu.
   cannot be disabled. Widescreen and difficulty are also native title systems;
   none of these features requires a Mods package or plugin. Other submenus are
   still the original screens.
+- The Options input catalog now has separate Controls and Movement tabs; all ten GBA KEYINPUT bits can be rebound for keyboard/gamepad, including the four D-pad directions.
 - The exact 16 MiB USA ROM identity was verified locally (SHA-1 and CRC32).
 - The scanner found 2,810 LZ77 candidates. In the selected 256-byte to 64-KiB
   range, 722 are 32-byte aligned and 139 are 64-byte aligned; the latter set
