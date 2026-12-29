@@ -63,8 +63,8 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertIn("std::vector<std::string> bounded_lines(", self.menu)
         self.assertIn("ui::text_width(candidate, px) <= width", self.menu)
         self.assertIn("last += \"...\";", self.menu)
-        self.assertIn("draw_bounded_paragraph(842, 294, 354, 21, 26, 4", self.menu)
-        self.assertIn("fit_text(message, 17, 354)", self.menu)
+        self.assertIn("draw_bounded_paragraph(842, 292, 354, 20, 24, 3", self.menu)
+        self.assertIn("fit_text(message, 16, 354)", self.menu)
         self.assertIn("draw_bounded_paragraph(218, 300, 844, 23, 34, 4", self.menu)
         self.assertIn("fit_text(g_status, 20, 738)", self.menu)
 
