@@ -132,7 +132,7 @@ e a pesquisa de integração gráfica em **[docs/RENDER_BACKEND_RESEARCH.md](doc
 
 A janela inicial está sendo reformulada como uma página do jogo, com fundo preto/grafite, azul para seleção e navegação e verde para a ação principal. A primeira etapa usa uma composição responsiva: capa e informações do jogo à esquerda; controle do jogador e painéis disponíveis à direita. Em janelas menores, o launcher mantém o layout compartilhado original.
 
-A composição é gerada a partir do renderer da versão fixada de `recomp-ui`; o submódulo não é alterado no checkout. O launcher cuida da identificação/seleção da ROM, configuração do controle, preferências gerais de inicialização e início do jogo. As opções de gameplay, widescreen, dificuldade e navegação por mouse são controladas dentro do próprio jogo.
+A composição é gerada a partir do renderer da versão fixada de `recomp-ui`; o submódulo não é alterado no checkout. O launcher cuida da identificação/seleção da ROM, configuração do controle, preferências gerais de inicialização e início do jogo. As opções de gameplay, widescreen, dificuldade e navegação por mouse são controladas dentro do próprio jogo. A aba genérica de Mods não é exibida nesta build.
 
 Consulte **[docs/LAUNCHER_REDESIGN.md](docs/LAUNCHER_REDESIGN.md)**. A capa pode ser colocada localmente em `assets/launcher/SummonNight2_BoxArt.tga`; ela não é incluída no repositório público.
 
