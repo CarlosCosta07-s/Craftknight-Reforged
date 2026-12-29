@@ -12,6 +12,20 @@ from pathlib import Path
 
 MARKER = "// CRAFTKNIGHT_GAME_HUB_LAYOUT_BEGIN"
 
+# This title's options are implemented in-game. Keep the shared renderer's
+# Mods support for other ports, but do not expose its Mods page in this build.
+MODS_NAVIGATION = """            if (m->mods) {
+                ImGui::SameLine(0, gap);
+                if (rui_mods_button(launcher_model_can_open_mods(m),
+                                    ui_text("Mods"), ImVec2(w, px(34))))
+                    launcher_model_set_view(m, LNG_VIEW_MODS);
+            }"""
+
+DASHBOARD_NAV_COUNT = """            const int count = 1 + (m->mods ? 1 : 0) +
+                              (launcher_model_custom_content_available(m) ? 1 : 0) +
+                              (m->has_assist_tools ? 1 : 0) +
+                              ((m->credits_text && m->credits_text[0]) ? 1 : 0);"""
+
 DASHBOARD_INSERT = r"""
 #if defined(CRAFTKNIGHT_GAME_HUB_LAYOUT)
     // Keep the shared launcher's model and callbacks, but give this GBA title
@@ -62,6 +76,30 @@ class PatchError(RuntimeError):
 def patch_source_text(source: str) -> str:
     if MARKER in source:
         return source
+
+    if source.count(MODS_NAVIGATION) != 1:
+        raise PatchError("Could not find exactly one launcher Mods navigation block")
+    if source.count(DASHBOARD_NAV_COUNT) != 1:
+        raise PatchError("Could not find exactly one dashboard navigation count")
+
+    # Hide the generic Mods entry only in this title-specific launcher build.
+    # Other recomp-ui consumers compile the untouched branch.
+    mods_guarded = (
+        "#if !defined(CRAFTKNIGHT_GAME_HUB_LAYOUT)\n"
+        + MODS_NAVIGATION
+        + "\n#endif"
+    )
+    source = source.replace(MODS_NAVIGATION, mods_guarded, 1)
+
+    native_count = """#if defined(CRAFTKNIGHT_GAME_HUB_LAYOUT)
+            const int count = 1 +
+                              (launcher_model_custom_content_available(m) ? 1 : 0) +
+                              (m->has_assist_tools ? 1 : 0) +
+                              ((m->credits_text && m->credits_text[0]) ? 1 : 0);
+#else
+""" + DASHBOARD_NAV_COUNT + """
+#endif"""
+    source = source.replace(DASHBOARD_NAV_COUNT, native_count, 1)
 
     signature = (
         "void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {"
