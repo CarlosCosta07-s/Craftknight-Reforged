@@ -133,12 +133,12 @@ project option CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER defaults to OFF.
 ## Integrated validation
 
 The dedicated GitHub Actions reference-test workflow passed on commit
-`538af00b12ca141b91d51498c9a7b60c1a125ae2`:
+`385b8877da8b14b4dc477004880c93aba8e54d79`:
 
 - The isolated C++20 CMake project configured and built successfully.
 - All eight CTest suites passed, including the calibrated preview-config
   parser and scene builder.
-- All 83 Python asset/capture/provenance/texture-packing/preview-comparison tests passed.
+- All 98 Python asset/capture/provenance/texture-packing/preview-comparison tests passed.
 - Renderer regressions verify OBJ-over-BG on equal numeric priority, OAM/BG
   index tie order, and true 3D camera depth taking precedence over the 2D key.
 - Sprite placement tests allow anisotropic/non-orthogonal
