@@ -64,3 +64,14 @@ jobs:
             git -C gbarecomp apply --reverse --check "../$patch" 2>/dev/null || git -C gbarecomp apply "../$patch"
           done
           git -C gbarecomp apply --reverse --check ../patches/0004-title-presentation-frame-observer.patch
+      - name: Checkout the pinned launcher UI submodule
+        run: git submodule update --init recomp-ui
+      - name: Verify the launcher renderer revision
+        run: test "$(git -C recomp-ui rev-parse HEAD)" = "4c50bf0937fb4acdbd842aedd97d683e8a6f9739"
+      - name: Generate the Craftknight launcher from the real upstream renderer
+        run: |
+          python tools/patch_launcher_ui.py \
+            --source recomp-ui/src/common/backends/imgui/launcher_imgui.cpp \
+            --output "$RUNNER_TEMP/craftknight-launcher-imgui.cpp"
+          test "$(grep -c 'CRAFTKNIGHT_GAME_HUB_LAYOUT_BEGIN' "$RUNNER_TEMP/craftknight-launcher-imgui.cpp")" -eq 1
+          grep -q 'logical_w >= 980' "$RUNNER_TEMP/craftknight-launcher-imgui.cpp"
