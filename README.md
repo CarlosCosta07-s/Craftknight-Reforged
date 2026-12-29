@@ -253,9 +253,23 @@ if (update_remaster_sprite_animation_actor(
 O controlador atualiza todos os slots com o mesmo relógio e só aceita trilhas
 com a mesma faixa de frames de origem e as mesmas durações por amostra. Ele
 não deduz quais slots formam um personagem: essa associação deve vir de uma
-captura e perfil verificados. A aplicação da pose substitui os IDs do ator na
-cena CPU e preserva os demais sprites. Isso ainda não liga o controlador ao
-loop de jogo nem cria perfis automáticos para NPCs.
+captura e perfil verificados.
+
+Para alternar entre estados do mesmo ator, crie um catálogo de clipes
+identificados pelo projeto (`idle`, `walk` ou `attack`). Cada clipe
+aponta para seu próprio catálogo `SNANIM01`, mantém a mesma lista de IDs
+estáveis das partes e declara se repete em loop. A seleção de outro clipe
+reinicia sua posição; selecionar o clipe ativo com `restart=false` preserva
+o tempo atual. `advance_remaster_sprite_animation_actor_player` recebe o delta
+de tempo do chamador e mantém um one-shot no último quadro. Não há cross-fade:
+a troca é direta entre amostras capturadas.
+
+A função `update_remaster_sprite_animation_actor_scene` reúne avanço e aplicação
+na cena CPU. Ela só confirma o novo relógio quando a pose também foi aplicada
+com sucesso. Isso cria uma fronteira simples para o futuro loop do jogo, mas
+ainda não liga o controlador à janela, à lógica de movimento ou aos eventos
+reais de personagem; as bibliotecas de clipes e associações continuam sendo
+fornecidas explicitamente pelo chamador.
 
 O importador C++ em `src/remaster/gba_sprite_catalog.*` lê o catálogo OBJ e
 converte a âncora inferior central em posição 3D somente com uma transformação
