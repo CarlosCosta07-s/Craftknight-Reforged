@@ -65,7 +65,7 @@ diff --git a/src/runtime/mod_function_hooks.h b/src/runtime/mod_function_hooks.h
                                             int thumb,
                                             GBAModFunctionEntryCallback cb);
  int gba_mod_set_function_hook_enabled(const char* id, int enabled);
- int gba_mod_disable_all_function_hooks(void);
+ void gba_mod_disable_all_function_hooks(void);
  int gba_mod_function_hook_enabled(const char* id);
 +int gba_title_register_function_hook(const char* id, uint32_t addr, int thumb,
 +                                     GBATitleFunctionEntryCallback cb);
