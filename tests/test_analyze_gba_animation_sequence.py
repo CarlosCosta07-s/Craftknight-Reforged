@@ -271,6 +271,7 @@ class AnalyzeGbaAnimationSequenceTests(unittest.TestCase):
     def test_render_missing_refuses_partially_existing_directory(self):
         self.make_sequence([[self.sprite()], [self.sprite()]])
         first_dir = self.capture_dir / "player-walk-0000-rendered"
+        (first_dir / "player-walk-0000.render.json").unlink()
         (first_dir / "unfinished.bin").write_bytes(b"keep")
         with patch("tools.analyze_gba_animation_sequence.render_capture") as render:
             with self.assertRaisesRegex(AnimationAnalysisError, "refusing to overwrite partial output"):
