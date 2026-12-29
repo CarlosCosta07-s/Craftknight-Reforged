@@ -33,7 +33,7 @@ class GbaLz77Tests(unittest.TestCase):
 class GameResourceContainerTests(unittest.TestCase):
     @staticmethod
     def sc4_fixture():
-        entries = [0x2005, 0x1403] + [0] * 30
+        entries = [0x2805, 0x1403] + [0] * 30
         payload = struct.pack("<32H", *entries)
         header = bytearray(32)
         header[:4] = b"SC4 "
