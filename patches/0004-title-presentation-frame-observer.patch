@@ -1,0 +1,142 @@
+diff --git a/src/runtime/runtime.h b/src/runtime/runtime.h
+--- a/src/runtime/runtime.h
++++ b/src/runtime/runtime.h
+@@ -47,6 +47,31 @@ struct ExtendedViewFrameInfo {
+     std::uint64_t state_epoch = 0;
+ };
+ 
++// Borrowed, read-only hardware view published after the PPU latches a complete
++// frame. Every pointer is valid only for the duration of the callback. The
++// title must not retain pointers, mutate guest memory, block, or throw.
++struct PresentationFrameInfo {
++    std::uint64_t frame_count = 0;
++    std::uint16_t dispcnt = 0;
++    const std::uint8_t* ewram = nullptr;
++    std::size_t ewram_size = 0;
++    const std::uint8_t* iwram = nullptr;
++    std::size_t iwram_size = 0;
++    const std::uint8_t* io = nullptr;
++    std::size_t io_size = 0;
++    const std::uint8_t* vram = nullptr;
++    std::size_t vram_size = 0;
++    const std::uint8_t* oam = nullptr;
++    std::size_t oam_size = 0;
++    const std::uint8_t* palette = nullptr;
++    std::size_t palette_size = 0;
++};
++
+ // Per-game built-in defaults baked into a game runner at compile time.
+@@ -157,6 +182,16 @@ struct RunOptions {
+     // A zero key, a changed key or an absent policy presents native frames.
+     std::uint32_t (*motion_scene)(const std::uint8_t* ewram) = nullptr;
+     unsigned motion_backgrounds = 0;  // bits 0..3, one per scrolling layer
++
++    // Optional, read-only hardware presentation observation. Called
++    // synchronously after a complete framebuffer latch on the guest thread.
++    // All memory pointers are borrowed and const; callbacks must be quick,
++    // non-blocking, and must not retain any pointer from the view.
++    void (*presentation_frame)(const PresentationFrameInfo*) = nullptr;
++    // Called after PPU reset or savestate restoration so title-owned sampling
++    // cursors can discard observations from the previous timeline.
++    void (*presentation_restored)() = nullptr;
+ 
+     // Resume the suspend state written when the OS backgrounded the app, if
+diff --git a/src/runtime/runtime.cpp b/src/runtime/runtime.cpp
+--- a/src/runtime/runtime.cpp
++++ b/src/runtime/runtime.cpp
+@@ -169,6 +169,66 @@ namespace gbarecomp {
+ namespace {
+ 
++// Adapts the PPU's existing presentation observer to the title-owned callback.
++// It publishes borrowed const views only at frame-latch boundaries; the guest
++// CPU, bus, renderer and save-state paths are never modified by this adapter.
++class TitlePresentationObserver final : public gba::GbaPpu::PresentationObserver {
++public:
++    TitlePresentationObserver(const RunOptions& options,
++                              gba::GbaBus& bus,
++                              gba::GbaPpu& ppu) noexcept
++        : options_(options), bus_(bus), ppu_(ppu) {}
++
++    void scanline(const gba::GbaPpu&, std::uint32_t,
++                  std::uint16_t, const std::uint8_t*,
++                  const std::uint8_t*, const std::uint8_t*,
++                  const std::uint8_t*) override {}
++
++    void frame_ready() override {
++        if (!options_.presentation_frame || failed_) return;
++        const std::uint8_t* io = bus_.io().raw();
++        const auto vram = bus_.vram_read_view();
++        PresentationFrameInfo frame{};
++        frame.frame_count = ppu_.frame_count();
++        frame.dispcnt = static_cast<std::uint16_t>(
++            static_cast<std::uint16_t>(io[0]) |
++            (static_cast<std::uint16_t>(io[1]) << 8));
++        frame.ewram = bus_.ewram_ptr();
++        frame.ewram_size = gba::kEwramSize;
++        frame.iwram = bus_.iwram_ptr();
++        frame.iwram_size = gba::kIwramSize;
++        frame.io = io;
++        frame.io_size = gba::kIoSize;
++        frame.vram = vram.data();
++        frame.vram_size = vram.size();
++        frame.oam = bus_.oam_ptr();
++        frame.oam_size = gba::kOamSize;
++        frame.palette = bus_.pal_ptr();
++        frame.palette_size = gba::kPalSize;
++        try {
++            options_.presentation_frame(&frame);
++        } catch (...) {
++            failed_ = true;
++            std::fprintf(stderr,
++                "[gbarecomp] title presentation observer threw; disabling callback\n");
++        }
++    }
++
++    void restored() noexcept override {
++        if (!options_.presentation_restored || failed_) return;
++        try {
++            options_.presentation_restored();
++        } catch (...) {
++            failed_ = true;
++            std::fprintf(stderr,
++                "[gbarecomp] title presentation restore callback threw; disabling callbacks\n");
++        }
++    }
++
++private:
++    const RunOptions& options_;
++    gba::GbaBus& bus_;
++    gba::GbaPpu& ppu_;
++    bool failed_ = false;
++};
++
+ // Standard carts expose at most 32 MiB. GBA Video movie cartridges use a
+ // Matrix Memory mapper to page a 64 MiB physical image into that window.
+@@ -1854,6 +1914,10 @@
+ 
+     gba::GbaBus bus;
+     gba::GbaPpu ppu;
++    TitlePresentationObserver title_presentation_observer(opts, bus, ppu);
++    if (opts.presentation_frame || opts.presentation_restored)
++        ppu.set_presentation_observer(&title_presentation_observer);
++
+ #if defined(GBARECOMP_DEFERRED_HD_EXPERIMENT) && !defined(GBARECOMP_GPU_HD_EXPERIMENT)
+     ppu.set_deferred_hd_rendering(true);
+diff --git a/src/gba/gba_ppu.cpp b/src/gba/gba_ppu.cpp
+--- a/src/gba/gba_ppu.cpp
++++ b/src/gba/gba_ppu.cpp
+@@ -252,6 +252,7 @@ void GbaPpu::deserialize(gbarecomp::debug::SnapshotReader& r) {
+     // accumulator. Reconstruct it from live BGxX/Y on the next scanline.
+     affine_line_ = {};
++    if (presentation_) presentation_->restored();
+ }
+ 
+ void GbaPpu::reset() {
+@@ -263,6 +264,7 @@ void GbaPpu::reset() {
+     frame_count_ = 0;
+     has_latched_fb_ = false;
+     affine_line_ = {};
++    if (presentation_) presentation_->restored();
+     std::memset(latched_fb_.data(), 0xFF, latched_fb_.size());
+     std::memset(work_fb_.data(), 0xFF, work_fb_.size());
+ }
