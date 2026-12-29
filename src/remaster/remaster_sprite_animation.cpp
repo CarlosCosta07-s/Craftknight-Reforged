@@ -596,6 +596,30 @@ bool advance_remaster_sprite_animation_actor_player(
     return true;
 }
 
+
+bool update_remaster_sprite_animation_actor_scene(
+    const std::vector<RemasterSpriteAnimationActorClip>& clips,
+    std::uint64_t delta_ms,
+    const ScreenWorldMapping& mapping,
+    RemasterSpriteAnimationActorPlayer* player,
+    Scene* scene,
+    std::string* error) {
+    if(player==nullptr||scene==nullptr) {
+        set_error(error,"actor animation player or CPU scene pointer is null");
+        return false;
+    }
+
+    RemasterSpriteAnimationActorPlayer next_player=*player;
+    RemasterSpriteAnimationActorPose pose;
+    if(!advance_remaster_sprite_animation_actor_player(
+           clips,delta_ms,mapping,&next_player,&pose,error))return false;
+    if(!apply_remaster_sprite_animation_actor_pose(scene,pose,error))return false;
+
+    *player=std::move(next_player);
+    if(error)error->clear();
+    return true;
+}
+
 bool apply_remaster_sprite_animation_actor_pose(
     Scene* scene,
     const RemasterSpriteAnimationActorPose& pose,
