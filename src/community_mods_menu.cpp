@@ -51,6 +51,98 @@ std::vector<SavedFeature> g_original;
 std::uint16_t (*g_previous_input)(const gbarecomp::TouchFrameInfo*) = nullptr;
 void (*g_previous_overlay)(gbarecomp::HostOverlay*) = nullptr;
 
+std::string fit_text(std::string value, int px, int width) {
+    if (ui::text_width(value, px) <= width) return value;
+    constexpr const char* suffix = "...";
+    while (!value.empty() && ui::text_width(value + suffix, px) > width)
+        value.pop_back();
+    return value + suffix;
+}
+
+std::vector<std::string> bounded_lines(const std::string& value, int width,
+                                       int px, int max_lines) {
+    std::vector<std::string> lines;
+    if (width <= 0 || max_lines <= 0) return lines;
+
+    std::string current;
+    bool clipped = false;
+    const auto commit_line = [&]() {
+        if (current.empty()) return;
+        if (static_cast<int>(lines.size()) < max_lines)
+            lines.push_back(current);
+        else
+            clipped = true;
+        current.clear();
+    };
+    const auto append_word = [&](const std::string& word) {
+        const std::string candidate = current.empty() ? word : current + " " + word;
+        if (ui::text_width(candidate, px) <= width) {
+            current = candidate;
+            return;
+        }
+        commit_line();
+        if (static_cast<int>(lines.size()) >= max_lines) {
+            clipped = true;
+            return;
+        }
+        current = word;
+    };
+
+    std::size_t at = 0;
+    while (at < value.size() && !clipped) {
+        while (at < value.size() &&
+               (value[at] == ' ' || value[at] == '\\t' ||
+                value[at] == '\\r' || value[at] == '\\n'))
+            ++at;
+        if (at >= value.size()) break;
+        std::size_t end = at;
+        while (end < value.size() && value[end] != ' ' &&
+               value[end] != '\\t' && value[end] != '\\r' &&
+               value[end] != '\\n')
+            ++end;
+        const std::string word = value.substr(at, end - at);
+        if (ui::text_width(word, px) <= width) {
+            append_word(word);
+        } else {
+            std::string fragment;
+            for (char ch : word) {
+                if (!fragment.empty() &&
+                    ui::text_width(fragment + ch, px) > width) {
+                    append_word(fragment);
+                    fragment.clear();
+                    if (clipped) break;
+                }
+                fragment.push_back(ch);
+            }
+            if (!clipped && !fragment.empty()) append_word(fragment);
+        }
+        at = end;
+    }
+    if (!clipped && !current.empty()) {
+        if (static_cast<int>(lines.size()) < max_lines)
+            lines.push_back(current);
+        else
+            clipped = true;
+    }
+    if (clipped && !lines.empty()) {
+        std::string& last = lines.back();
+        while (!last.empty() && ui::text_width(last + "...", px) > width)
+            last.pop_back();
+        last += "...";
+    }
+    return lines;
+}
+
+void draw_bounded_paragraph(int x, int first_y, int width, int px, int line_step,
+                            int max_lines, const std::string& value,
+                            std::uint32_t colour) {
+    const std::vector<std::string> lines =
+        bounded_lines(value, width, px, max_lines);
+    for (std::size_t i = 0; i < lines.size(); ++i)
+        ui::text(x, first_y + static_cast<int>(i) * line_step, px,
+                 lines[i], colour);
+}
+
 const RecompLauncherCModProvider* provider() {
     return gba_mod_runtime_launcher_provider_c();
 }
@@ -335,8 +427,8 @@ void compose() {
                      feature.enabled ? ui::kRed : ui::kFaint, Align::Right);
             if (feature.has_error)
                 ui::text(72, y + 17, 18,
-                         feature.status.empty() ? "Needs attention" : feature.status,
-                         ui::kRed);
+                         fit_text(feature.status.empty() ? "Needs attention" : feature.status,
+                                  18, 620), ui::kRed);
         }
         if (features.size() > kVisibleRows) {
             ui::text(742, 574, 20,
@@ -349,19 +441,20 @@ void compose() {
     ui::text(842, 126, 32, "Feature details", ui::kRed);
     if (!features.empty()) {
         const FeatureInfo& feature = features[static_cast<std::size_t>(g_selected)];
-        ui::text(842, 176, 30, feature.name, ui::kInk);
-        ui::text(842, 218, 22, feature.package_name, ui::kRed);
+        ui::text(842, 176, 30, fit_text(feature.name, 30, 354), ui::kInk);
+        ui::text(842, 218, 22, fit_text(feature.package_name, 22, 354), ui::kRed);
         ui::text(842, 254, 22,
-                 feature.group.empty() ? "Community feature" : feature.group,
-                 ui::kFaint);
-        ui::paragraph(842, 316, 354, 24, 31,
+                 fit_text(feature.group.empty() ? "Community feature" : feature.group,
+                          22, 354), ui::kFaint);
+        draw_bounded_paragraph(842, 294, 354, 21, 26, 4,
             feature.description.empty()
                 ? "No description was supplied by the package author."
                 : feature.description, ui::kInk);
-        ui::text(842, 466, 21,
-                 feature.author.empty() ? "Author not listed" : feature.author,
-                 ui::kInk);
+        ui::text(842, 414, 20,
+                 fit_text(feature.author.empty() ? "Author not listed" : feature.author,
+                          20, 354), ui::kInk);
         if (!feature.diagnostics.empty()) {
+            ui::text(842, 452, 19, "Validation", ui::kRed);
             const int shown = std::min<int>(2, feature.diagnostics.size());
             for (int i = 0; i < shown; ++i) {
                 const FeatureDiagnostic& diagnostic =
@@ -372,15 +465,15 @@ void compose() {
                 const std::uint32_t color =
                     diagnostic.severity == RECOMP_MOD_DIAGNOSTIC_ERROR
                         ? ui::kRed : ui::kFaint;
-                ui::paragraph(842, 508 + i * 42, 354, 18, 22,
-                              message, color);
+                ui::text(842, 486 + i * 30, 17,
+                         fit_text(message, 17, 354), color);
             }
             if (feature.diagnostics.size() > static_cast<std::size_t>(shown))
-                ui::text(842, 590, 18,
+                ui::text(842, 554, 17,
                     "+" + std::to_string(feature.diagnostics.size() - shown) +
                         " more diagnostics", ui::kFaint);
         } else if (feature.has_error) {
-            ui::paragraph(842, 520, 354, 20, 25,
+            draw_bounded_paragraph(842, 478, 354, 18, 22, 3,
                 feature.status.empty() ? "This feature needs attention."
                                        : feature.status, ui::kRed);
         }
@@ -393,7 +486,7 @@ void compose() {
     if (g_dirty)
         ui::text(56, 660, 22, "Unsaved mod selections", ui::kRed);
     else if (!g_status.empty())
-        ui::text(56, 660, 20, g_status, ui::kInk);
+        ui::text(56, 660, 20, fit_text(g_status, 20, 738), ui::kInk);
     else
         ui::hint(620, 660, ui::key_name(0), "Toggle selected feature");
 
@@ -407,7 +500,8 @@ void compose() {
         ui::framed(172, 204, 936, 318, ui::kCream, ui::kRim);
         ui::title(212, 244, g_confirm_discard
             ? "DISCARD UNSAVED CHANGES" : "CONFIRM COMMUNITY MOD");
-        ui::paragraph(218, 300, 844, 25, 34, g_confirm_warning, ui::kInk);
+        draw_bounded_paragraph(218, 300, 844, 23, 34, 4,
+                               g_confirm_warning, ui::kInk);
         ui::framed(650, 444, 270, 58, ui::kLight, ui::kEdge);
         ui::text(785, 473, 26, g_confirm_discard ? "Discard changes" : "Confirm",
                  ui::kInk, Align::Center);
