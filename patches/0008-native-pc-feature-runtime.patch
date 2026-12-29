@@ -97,6 +97,9 @@ new file mode 100644
 +#ifdef __cplusplus
 +}
 +#endif
+diff --git a/src/runtime/mod_function_hooks.cpp b/src/runtime/mod_function_hooks.cpp
+--- a/src/runtime/mod_function_hooks.cpp
++++ b/src/runtime/mod_function_hooks.cpp
 @@ -98,3 +98,15 @@
  extern "C" uint64_t gba_mod_function_hook_hits(void) {
      return g_hits.load(std::memory_order_relaxed);
