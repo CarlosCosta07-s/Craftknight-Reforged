@@ -6,22 +6,20 @@
 // pre-adjusts HP by the difference and lets the original routine run.
 #include "port_features.h"
 #include "mod_function_hooks.h"
-#include "mod_runtime.h"
 #include "runtime_arm.h"
 
 #include <cstring>
 
 namespace {
-constexpr const char* kPlugin = "craftknight.hard-mode";
+constexpr const char* kHook = "craftknight.difficulty.damage";
 int g_taken_pct = 100;  // damage the player takes
 int g_dealt_pct = 100;  // damage enemies take
-int g_level = 0;        // set by the Mods page
-int g_override = -1;    // set on the Options screen
+int g_level = 0;        // persisted by the native PC Options screen
 
 void use_level(int level) {
     g_taken_pct = level == 2 ? 200 : level == 1 ? 150 : 100;
     g_dealt_pct = level == 2 ? 60 : level == 1 ? 75 : 100;
-    gba_mod_set_function_hook_enabled(kPlugin, level > 0);
+    gba_title_set_function_hook_enabled(kHook, level > 0);
 }
 
 int scale_damage(uint32_t, int, ArmCpuState* cpu) {
@@ -37,28 +35,25 @@ int scale_damage(uint32_t, int, ArmCpuState* cpu) {
     return 0;  // run the original routine
 }
 
-void reset_hard_mode() { g_level = 0; }
-void activate_hard_mode() {
-    const char* level = gba_mod_option_value(
-        "craftknight.display-enhancements", "hard-mode", "level");
-    g_level = level && std::strcmp(level, "very-hard") == 0 ? 2 : 1;
-    use_level(g_override >= 0 ? g_override : g_level);
-}
+struct RegisterDifficultyHook {
+    RegisterDifficultyHook() {
+        (void)gba_title_register_function_hook(kHook, 0x08036C30u, 1, scale_damage);
+    }
+} g_register_difficulty_hook;
 }  // namespace
 
-GBA_MOD_CONSTRUCTOR(register_craftknight_hard_mode) {
-    gba_mod_register_function_entry_plugin(kPlugin, 0x08036C30u, 1, scale_damage);
-    gba_mod_register_activation_plugin(kPlugin, activate_hard_mode);
-    gba_mod_register_reset_callback(reset_hard_mode);
+void configure_hard_mode() {
+    g_level = 0;
+    use_level(g_level);
 }
 
 namespace craftknight::features {
-int difficulty() { return g_override >= 0 ? g_override : g_level; }
+int difficulty() { return g_level; }
 void set_difficulty(int level) {
-    g_override = level;
-    use_level(level);
+    g_level = level < 0 ? 0 : level > 2 ? 2 : level;
+    use_level(g_level);
 }
 void apply_difficulty() {
-    if (g_override >= 0) use_level(g_override);
+    use_level(g_level);
 }
 }  // namespace craftknight::features
