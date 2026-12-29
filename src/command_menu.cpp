@@ -14,7 +14,6 @@
 #include "gba_bus.h"
 #include "gba_io.h"
 #include "host_overlay.h"
-#include "mod_runtime.h"
 #include "runtime_arm.h"
 #include "runtime_bus_bridge.h"
 #include "touch_input.h"
@@ -26,7 +25,6 @@
 #include <vector>
 
 namespace {
-constexpr const char* kPlugin = "craftknight.command-menu";
 constexpr std::uint16_t kA = 1, kB = 2, kStart = 8, kUp = 1 << 6, kDown = 1 << 7;
 constexpr std::uint32_t kList = 0x03003190u, kPage1 = 0x084FCA44u, kPage2 = 0x084FCA64u;
 constexpr std::uint32_t kCharacter = 0x02001000u, kMoney = 0x02001524u, kPlace = 0x02001528u;
@@ -50,8 +48,7 @@ constexpr Entry kMenu[kEntries] = {
     {"Options", 2, 3, 555, "Game, video, controls and difficulty settings."},
 };
 
-bool g_enabled = false;   // activated as a mandatory built-in PC interface feature
-bool enabled() { return g_enabled; }
+bool enabled() { return true; }
 bool g_visible = false;
 int g_selected = 0;
 bool g_disabled[2][7] = {};
@@ -288,12 +285,6 @@ void draw(gbarecomp::HostOverlay* overlay) {
     ui::present(overlay);
 }
 
-void reset() { g_enabled = false; }
-void activate() {
-    ui::watch_input();
-    g_enabled = true;
-}
-
 std::uint16_t (*g_previous)(const gbarecomp::TouchFrameInfo*) = nullptr;
 std::uint16_t chained(const gbarecomp::TouchFrameInfo* info) {
     const std::uint16_t mine = input(info);
@@ -303,15 +294,11 @@ std::uint16_t chained(const gbarecomp::TouchFrameInfo* info) {
 }
 }  // namespace
 
-GBA_MOD_CONSTRUCTOR(register_craftknight_command_menu) {
-    gba_mod_register_reset_callback(reset);
-    gba_mod_register_activation_plugin(kPlugin, activate);
-}
-
 namespace craftknight {
 bool command_menu_visible() { return g_visible; }
 void draw_command_menu(gbarecomp::HostOverlay* overlay) { draw(overlay); }
 void configure_command_menu(gbarecomp::RunOptions& opts) {
+    ui::watch_input();
     g_previous = opts.input_frame;
     opts.input_frame = chained;
 }
@@ -324,6 +311,5 @@ void set_command_menu(bool on) {
     // replacement COMMAND menu is a required part of the PC port.
     (void)on;
     ui::watch_input();
-    g_enabled = true;
 }
 }  // namespace craftknight::features
