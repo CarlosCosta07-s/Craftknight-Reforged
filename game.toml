@@ -63,7 +63,7 @@ addr = 0x030049E0
 mode = "thumb"
 
 # Apply-damage routine, hooked by the optional Hard Mode (src/hard_mode.cpp).
-[[mod_function_hook]]
+[[title_function_hook]]
 addr = 0x08036C30
 mode = "thumb"
 
