@@ -327,9 +327,11 @@ def match_resources(
     if not isinstance(records, list):
         raise CaptureMatchError("asset index has no blocks array")
 
-    capture, vram, palette_ram, io = _read_capture(capture_dir)
+    capture, vram, palette_ram, io, oam = _read_capture(capture_dir)
     _check_identity(index, capture)
+    dispcnt = read_u16(io, 0x00)
     active_bgs = _bg_registers(io)
+    active_obj_sprites = _active_obj_sprites(oam, dispcnt)
 
     matched_screens: list[dict[str, Any]] = []
     matched_graphics: list[dict[str, Any]] = []
