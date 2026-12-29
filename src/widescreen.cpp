@@ -1,4 +1,4 @@
-// Optional 16:9 view (284x160) for the field scenes.
+// Native PC 16:9 field view (284x160), enabled by the in-game Options screen.
 //
 // The game keeps one complete tilemap per background layer in EWRAM and copies
 // the visible window into a 256px VRAM ring. Layer records start at IWRAM
@@ -163,11 +163,6 @@ void presentation_request(gbarecomp::RunOptions::PresentationRequest* request) {
     request->black_bars = false;
 }
 }  // namespace
-
-GBA_MOD_CONSTRUCTOR(register_craftknight_widescreen) {
-    gba_mod_register_reset_callback(reset);
-    gba_mod_register_activation_plugin("craftknight.widescreen", activate);
-}
 
 namespace craftknight::features {
 bool widescreen() { return wanted(); }
