@@ -178,21 +178,18 @@ dos arquivos brutos capturados, não apenas do JSON que os descreve. O argumento
 `--rom` aponta para sua cópia local: a ferramenta lê apenas o arquivo para
 confirmar o SHA-1 USA, nunca o copia para o projeto.
 Com `--export-bg-tiles`, a ferramenta também grava cada tile BG visível
+como PNG RGBA 8×8 não espelhado e registra no `.render.json` a grade da
+tilemap carregada na VRAM, incluindo scroll, dimensões, banco de paleta e flips
+de cada célula. Esse é o mapa de hardware presente na captura, não uma
+afirmação de que todo o mapa do mundo/área foi recuperado.
+
 A captura de sequência cria arquivos `<label>-0000`, `<label>-0001` etc. e um
 `<label>.sequence.json` com a ordem, horário, duração de cada leitura e SHA-256
 do screenshot, manifesto e dumps brutos de cada amostra. O intervalo é uma
 pausa após terminar cada captura completa; portanto, não é uma taxa fixa nem
 sincronização com os frames do GBA. São aceitas de 2 a 120 amostras, todas
 dentro de `build/`. Uma falha posterior deixa o índice marcado como
-`partial`, preservando a lista de amostras concluídas. Renderize cada
-manifesto de frame separadamente para identificar os sprites/tiles/paletas
-que mudaram. O recurso não gera animação automaticamente nem inventa a
-correspondência de frames.
-
-como PNG RGBA 8×8 não espelhado e registra no `.render.json` a grade da
-tilemap carregada na VRAM, incluindo scroll, dimensões, banco de paleta e flips
-de cada célula. Esse é o mapa de hardware presente na captura, não uma
-afirmação de que todo o mapa do mundo/área foi recuperado.
+`partial`, preservando a lista de amostras concluídas.
 
 O importador C++ em `src/remaster/gba_sprite_catalog.*` lê o catálogo OBJ e
 converte a âncora inferior central em posição 3D somente com uma transformação
@@ -385,6 +382,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `tools/render_gba_tile_atlas.py` | Gera folhas locais de tiles 4bpp/8bpp |
 | `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
 | `tools/capture_gba_animation_sequence.py` | Captura sequências ordenadas de snapshots com hashes e índice local |
+| `tools/analyze_gba_animation_sequence.py` | Valida capturas e gera trilhas de continuidade por índice OAM |
 | `tools/render_gba_ui_capture.py` | Exporta tiles BG, tilemap capturada e texturas OBJ originais |
 | `tools/build_remaster_capture_manifest.py` | Registra assets e hashes de evidência para uma cena remaster |
 | `tools/pack_remaster_textures.py` | Empacota texturas `.snrtx` e tilemaps `.sntm` validadas |
