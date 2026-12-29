@@ -132,7 +132,7 @@ e a pesquisa de integração gráfica em **[docs/RENDER_BACKEND_RESEARCH.md](doc
 
 A janela inicial está sendo reformulada como uma página do jogo, com fundo preto/grafite, azul para seleção e navegação e verde para a ação principal. A primeira etapa usa uma composição responsiva: capa e informações do jogo à esquerda; controle do jogador e painéis disponíveis à direita. Em janelas menores, o launcher mantém o layout compartilhado original.
 
-A composição é gerada a partir do renderer da versão fixada de `recomp-ui`; o submódulo não é alterado no checkout. O comportamento original de seleção/verificação da ROM, controles, Settings, Mods, Assist Tools, pular launcher e iniciar o jogo continua sendo fornecido pelo modelo compartilhado.
+A composição é gerada a partir do renderer da versão fixada de `recomp-ui`; o submódulo não é alterado no checkout. O launcher cuida da identificação/seleção da ROM, configuração do controle, preferências gerais de inicialização e início do jogo. As opções de gameplay, widescreen, dificuldade e navegação por mouse são controladas dentro do próprio jogo.
 
 Consulte **[docs/LAUNCHER_REDESIGN.md](docs/LAUNCHER_REDESIGN.md)**. A capa pode ser colocada localmente em `assets/launcher/SummonNight2_BoxArt.tga`; ela não é incluída no repositório público.
 
@@ -461,11 +461,12 @@ combatente em `*(0x03006808) + 0x55C`, e os demais seguem a cada `0x32C` bytes.
 
 ## Mouse nos menus
 
-Ligado por padrão (**Mods → Controls**). Apontar para um item move o cursor do
-jogo, o botão esquerdo confirma, o direito volta e a roda sobe ou desce. Fora de
-listas (diálogos), o botão esquerdo equivale a A. Com uma lista aberta, clicar
-fora dos itens não faz nada. Testado no menu COMMAND, em Equipment e em Status;
-loja, forja, combate e tela de nome ainda não foram testados.
+Recurso nativo do port, configurável em **COMMAND → Options → Controls**.
+Apontar para um item move o cursor do jogo, o botão esquerdo confirma, o direito
+volta e a roda sobe ou desce. Fora de listas (diálogos), o botão esquerdo equivale
+a A. Com uma lista aberta, clicar fora dos itens não faz nada. Testado no menu
+COMMAND, em Equipment e em Status; loja, forja, combate e tela de nome ainda não
+foram testados.
 
 Notas de engenharia reversa: registros das listas em `0x03003190`, `0x18C`
 bytes cada: `+0x00` estado (3 = aceita entrada), `+0x02/+0x03` posição em
@@ -474,17 +475,18 @@ cursor, `+0x154` total de itens.
 
 ## Menu COMMAND para PC
 
-Ligado por padrão (**Mods → Menus**, ou **Options → Gameplay**). Substitui o menu
-COMMAND do campo por uma tela 1280x720 com as dez opções e o status do
-personagem. Fundo, molduras, martelo e bloco de status são copiados da imagem do
-próprio jogo; o texto usa Jersey 15 (veja a exceção acima). O menu do jogo
-continua rodando por baixo e é comandado só pelos botões dele, sem escrever na
-memória. As telas internas (Equipment, Status etc.) continuam as originais.
+Tela nativa obrigatória do port. Substitui o menu COMMAND do campo por uma tela
+1280x720 com as dez opções e o status do personagem. Fundo, molduras, martelo e
+bloco de status são copiados da imagem do próprio jogo; o texto usa Jersey 15
+(veja a exceção acima). O menu do jogo continua rodando por baixo e é comandado
+só pelos botões dele, sem escrever na memória. As telas internas (Equipment,
+Status etc.) continuam as originais.
 
 ## Menu Options para PC
 
-Ligado por padrão (**Mods → Menus**). Substitui a tela Options por quatro abas,
-trocadas com `Q`/`E`, L/R do controle ou clique:
+Tela nativa obrigatória do port, aberta pela opção Options no menu COMMAND.
+Substitui a tela Options original por quatro abas, trocadas com `Q`/`E`, L/R
+do controle ou clique:
 
 | Aba | Conteúdo |
 |---|---|
@@ -603,7 +605,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `src/command_menu.cpp` | Menu COMMAND para PC |
 | `src/settings_menu.cpp` | Menu Options para PC |
 | `src/ui/` | Desenho e ponteiro compartilhados pelos menus PC |
-| `mods/preloaded/` | Pacote declarativo de melhorias visuais opcionais |
+| `src/title_function_hooks.h` | Pontos de extensão internos do jogo recompilado |
 
 ## Licenças
 
