@@ -15,6 +15,7 @@
 #include "ui_kit.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <iomanip>
 #include <limits>
@@ -389,6 +390,11 @@ void keep_option_selection_visible(std::size_t count) {
 }
 
 void open_option_editor(const FeatureInfo& feature) {
+    const auto* p = provider();
+    if (!p || !p->feature_set_option) {
+        g_status = "Option editing is not available in this build.";
+        return;
+    }
     const std::vector<ModOptionInfo> options = read_feature_options(feature);
     if (options.empty()) {
         g_status = feature.option_count > 0
@@ -445,13 +451,16 @@ void edit_option(const FeatureInfo& feature, int option_index, int direction) {
             g_status = "This numeric option has an invalid range.";
             return;
         }
+        const long double minimum = static_cast<long double>(option.min_value);
+        const long double maximum = static_cast<long double>(option.max_value);
+        const long double step = static_cast<long double>(option.step);
+        const long double aligned_maximum =
+            minimum + std::floor((maximum - minimum) / step) * step;
         const long double candidate =
             static_cast<long double>(current) +
-            static_cast<long double>(option.step) *
-                static_cast<long double>(direction >= 0 ? 1 : -1);
+            step * static_cast<long double>(direction >= 0 ? 1 : -1);
         const long double bounded = std::clamp(
-            candidate, static_cast<long double>(option.min_value),
-            static_cast<long double>(option.max_value));
+            candidate, minimum, aligned_maximum);
         const std::int64_t next = static_cast<std::int64_t>(bounded);
         if (next == current) {
             g_status = "The option is already at its limit.";
@@ -463,6 +472,10 @@ void edit_option(const FeatureInfo& feature, int option_index, int direction) {
         return;
     }
 
+    if (next_value == option.value) {
+        g_status = "This option has no other available value.";
+        return;
+    }
     const auto* p = provider();
     if (!p || !p->feature_set_option ||
         !p->feature_set_option(p->ctx, feature.package_id.c_str(),
