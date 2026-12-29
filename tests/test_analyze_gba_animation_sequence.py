@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -231,6 +233,52 @@ class AnalyzeGbaAnimationSequenceTests(unittest.TestCase):
         self.sequence_path.write_text(json.dumps(sequence))
         with self.assertRaisesRegex(AnimationAnalysisError, "every requested frame"):
             analyze_animation_sequence(self.sequence_path, self.output_path, self.root)
+
+    def test_render_missing_generates_only_absent_frame_directories(self):
+        self.make_sequence([[self.sprite()], [self.sprite(tile_number=102)]])
+        backup_root = self.root / "render-backups"
+        backup_root.mkdir()
+        for index in range(2):
+            label = f"{self.sequence_label}-{index:04d}"
+            render_dir = self.capture_dir / f"{label}-rendered"
+            shutil.copytree(render_dir, backup_root / render_dir.name)
+            shutil.rmtree(render_dir)
+
+        def fake_render(capture_path, out_dir, scale=3, export_obj_catalog=False,
+                        export_bg_tiles=False):
+            self.assertEqual(scale, 1)
+            self.assertTrue(export_obj_catalog)
+            self.assertFalse(export_bg_tiles)
+            shutil.copytree(backup_root / out_dir.name, out_dir)
+
+        with patch("tools.analyze_gba_animation_sequence.render_capture",
+                   side_effect=fake_render) as render:
+            result = analyze_animation_sequence(
+                self.sequence_path, self.output_path, self.root, render_missing=True
+            )
+        self.assertEqual(render.call_count, 2)
+        self.assertEqual(result["track_count"], 1)
+
+    def test_render_missing_reuses_existing_complete_render_directories(self):
+        self.make_sequence([[self.sprite()], [self.sprite(tile_number=102)]])
+        with patch("tools.analyze_gba_animation_sequence.render_capture") as render:
+            result = analyze_animation_sequence(
+                self.sequence_path, self.output_path, self.root, render_missing=True
+            )
+        render.assert_not_called()
+        self.assertEqual(result["completed_frames"], 2)
+
+    def test_render_missing_refuses_partially_existing_directory(self):
+        self.make_sequence([[self.sprite()], [self.sprite()]])
+        first_dir = self.capture_dir / "player-walk-0000-rendered"
+        (first_dir / "unfinished.bin").write_bytes(b"keep")
+        with patch("tools.analyze_gba_animation_sequence.render_capture") as render:
+            with self.assertRaisesRegex(AnimationAnalysisError, "refusing to overwrite partial output"):
+                analyze_animation_sequence(
+                    self.sequence_path, self.output_path, self.root, render_missing=True
+                )
+        render.assert_not_called()
+        self.assertEqual((first_dir / "unfinished.bin").read_bytes(), b"keep")
 
     def test_rejects_modified_screenshot_using_sequence_hash(self):
         self.make_sequence([[self.sprite()], [self.sprite()]])
