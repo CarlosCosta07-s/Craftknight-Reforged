@@ -16,3 +16,4 @@ recomp_master_misses_*.toml.frag
 *.log
 *.png
 *.bmp
+__pycache__/
