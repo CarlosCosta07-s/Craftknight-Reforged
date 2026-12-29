@@ -302,6 +302,40 @@ validados, leituras fora dos spans fornecidos são recusadas e um estado de
 fallback é usado quando nenhuma regra corresponde. Nenhum endereço ou valor
 de Swordcraft Story 2 vem preenchido como suposição.
 
+Para encontrar candidatos a estado com a ROM USA correta, faça capturas
+repetidas enquanto cada estado estiver ativo. O depurador TCP deve estar
+habilitado na build; mantenha o personagem parado durante as amostras de
+`idle`, andando continuamente durante `walk` e executando a mesma ação
+durante `attack`. As capturas não são sincronizadas ao frame do GBA, então
+use intervalos moderados e evite transições durante cada grupo:
+
+```bash
+python tools/capture_gba_animation_sequence.py --label idle --frames 6 --interval-ms 350 --include-ewram --include-iwram
+python tools/capture_gba_animation_sequence.py --label walk --frames 6 --interval-ms 350 --include-ewram --include-iwram
+python tools/capture_gba_animation_sequence.py --label attack --frames 6 --interval-ms 350 --include-ewram --include-iwram
+```
+
+Depois compare duas ou mais capturas por rótulo. O analisador valida a
+identidade da ROM e procura valores de 8, 16 e 32 bits constantes dentro de
+cada grupo e diferentes entre grupos:
+
+```bash
+python tools/analyze_gba_gameplay_state_candidates.py \\
+  --sample idle=build/ui-captures/idle-0000.json \\
+  --sample idle=build/ui-captures/idle-0001.json \\
+  --sample walk=build/ui-captures/walk-0000.json \\
+  --sample walk=build/ui-captures/walk-0001.json \\
+  --sample attack=build/ui-captures/attack-0000.json \\
+  --sample attack=build/ui-captures/attack-0001.json
+```
+
+O relatório `build/gameplay-state-candidates.json` inclui região, endereço,
+largura e valores observados por rótulo. Ele contém apenas candidatos
+correlacionados — não copia os dumps para o relatório, não altera o perfil C++
+e não confirma por si só o significado do campo. As capturas brutas, imagens
+e dados derivados ficam em `build/` e nunca devem ser commitados ou
+redistribuídos.
+
 A ponte de animação ainda não está ligada a um detector de movimento/ação
 específico: faltam regras validadas para identificar os estados reais de
 Swordcraft Story 2. O callback oferece o ponto seguro e o avaliador oferece o
@@ -513,6 +547,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `src/remaster/remaster_sprite_animation.*` | Lê e reproduz trilhas OAM `SNANIM01` com duração explícita por frame |
 | `src/remaster/remaster_gameplay_animation_bridge.*` | Liga estados de gameplay verificados a clipes capturados, com fallback e relógio transacional |
 | `src/remaster/remaster_gameplay_memory_state.*` | Avalia regras explícitas e somente leitura em EWRAM/IWRAM/IO, sem adivinhar endereços do jogo |
+| `tools/analyze_gba_gameplay_state_candidates.py` | Encontra campos de memória estáveis e distintos entre capturas rotuladas; gera relatório somente em `build/` |
 | `docs/MENU_ASSET_MAP.csv` | Inventário dos menus e campos para mapear cada asset |
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
 | `tests/` | Testes do scanner, captura TCP e renderização de BG/OBJ |
