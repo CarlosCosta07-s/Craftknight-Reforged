@@ -41,7 +41,7 @@ def _u32(data: bytes, offset: int) -> int:
 
 
 def _inspect_screen_map(
-    data: bytes, signature: str, width: int, height: int, payload_size: int
+    data: bytes, width: int, height: int, payload_size: int
 ) -> dict[str, Any] | None:
     """Recognize plausible SC4/SC8 tile-map payload layouts.
 
@@ -167,7 +167,7 @@ def inspect_game_resource(data: bytes) -> dict[str, Any] | None:
         })
         if valid:
             map_layout = _inspect_screen_map(
-                data, signature, width, height, payload_size
+                data, width, height, payload_size
             )
             if map_layout is not None:
                 result["screen_map_candidate"] = map_layout
