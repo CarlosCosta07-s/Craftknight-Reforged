@@ -17,13 +17,13 @@ Gold, parchment, and medieval ornamental frames are not part of the launcher UI.
 
 The target page is composed of:
 
-- A compact top navigation for Jogar, Configurações, Mods, and Ferramentas. A separate library browser is outside this single-game launcher's current scope.
+- A compact top navigation for Jogar, Configurações gerais, and Ferramentas. Gameplay options such as difficulty, aspect ratio, and mouse navigation are not launcher settings; they live in the game's own COMMAND/Options screens. A separate library browser is outside this single-game launcher's current scope.
 - A large game-art/game-information card.
 - A supporting Player 1 area with the detected device, connection state, and Configure action.
 - Optional system panels under the controller when the active profile provides them.
 - A persistent bottom action area with the existing skip-launcher preference and the green JOGAR action.
 
-The page must reflow at smaller window sizes. The hero and controller panels can stack, but buttons and status must remain readable and reachable. The same palette should carry through Settings, Mods, and Assist Tools.
+The page must reflow at smaller window sizes. The hero and controller panels can stack, but buttons and status must remain readable and reachable. The same palette should carry through Settings and system-level Assist Tools.
 
 ## Implemented
 
@@ -50,9 +50,9 @@ Artwork is not bundled into the public repository. Use locally supplied material
 
 ## Remaining work
 
-The first renderer slice creates a responsive two-column game page while retaining the upstream model and all existing action callbacks. It is not yet a full-bleed store-style hero with a separate synopsis, screenshots carousel, or library browser. Those elements should be added only when the launcher has reliable data/artwork and real actions to back them.
+The first renderer slice creates a responsive two-column game page while retaining the upstream model and the launcher actions needed to select the game and configure system input. It is not yet a full-bleed store-style hero with a separate synopsis, screenshots carousel, or library browser. Those elements should be added only when the launcher has reliable data/artwork and real actions to back them.
 
-The next visual pass should refine the game card and supporting cards, then compare the live Windows executable at wide and narrow window sizes. Any future renderer change must preserve ROM selection/verification, controller discovery/configuration, Settings, Mods, Assist Tools, skip-on-boot persistence, Play, quit, and error handling. No placeholder status, session time, install size, or progress indicator should be invented.
+The next visual pass should refine the game card and supporting cards, then compare the live Windows executable at wide and narrow window sizes. Any future renderer change must preserve ROM selection/verification, controller discovery/configuration, system Settings, Assist Tools, skip-on-boot persistence, Play, quit, and error handling. No placeholder status, session time, install size, or progress indicator should be invented.
 
 ## Validation status
 
