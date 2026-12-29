@@ -17,6 +17,79 @@ gbarecomp_add_game(CraftknightReforged
     SOURCES src/main.cpp src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp src/command_menu.cpp
             src/settings_menu.cpp src/ui/ui_kit.cpp)
 
+# Per-game launcher skin. recomp-ui reads the theme from assets/theme_game.ini.
+# Optional art stays local to the build; no copyrighted game images are bundled.
+set(CRAFTKNIGHT_LAUNCHER_THEME
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/launcher/theme_game.ini"
+    CACHE FILEPATH "Per-game launcher color overrides")
+set(CRAFTKNIGHT_LAUNCHER_BOXART "" CACHE FILEPATH
+    "Optional local 24-bit/32-bit TGA for the launcher game card")
+set(CRAFTKNIGHT_LAUNCHER_BRAND "" CACHE FILEPATH
+    "Optional local 32-bit TGA for the launcher game mark")
+
+if(NOT "${CRAFTKNIGHT_LAUNCHER_THEME}" STREQUAL "")
+    if(NOT EXISTS "${CRAFTKNIGHT_LAUNCHER_THEME}")
+        message(FATAL_ERROR "Launcher theme not found: ${CRAFTKNIGHT_LAUNCHER_THEME}")
+    endif()
+    add_custom_command(TARGET CraftknightReforged POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory
+                "$<TARGET_FILE_DIR:CraftknightReforged>/assets"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${CRAFTKNIGHT_LAUNCHER_THEME}"
+                "$<TARGET_FILE_DIR:CraftknightReforged>/assets/theme_game.ini"
+        COMMENT "Staging Craftknight's game-specific launcher theme"
+        VERBATIM)
+endif()
+
+function(craftknight_resolve_launcher_tga input_variable output_variable label)
+    set(_input "${${input_variable}}")
+    set(_resolved "")
+    if(NOT "${_input}" STREQUAL "")
+        if(IS_ABSOLUTE "${_input}")
+            set(_resolved "${_input}")
+        else()
+            get_filename_component(_resolved "${_input}" ABSOLUTE
+                BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        endif()
+        if(NOT EXISTS "${_resolved}")
+            message(FATAL_ERROR "${label} file not found: ${_resolved}")
+        endif()
+        get_filename_component(_extension "${_resolved}" EXT)
+        string(TOLOWER "${_extension}" _extension)
+        if(NOT _extension STREQUAL ".tga")
+            message(FATAL_ERROR "${label} must be a TGA file: ${_resolved}")
+        endif()
+    endif()
+    set(${output_variable} "${_resolved}" PARENT_SCOPE)
+endfunction()
+
+craftknight_resolve_launcher_tga(
+    CRAFTKNIGHT_LAUNCHER_BOXART _craftknight_launcher_boxart "Launcher box art")
+craftknight_resolve_launcher_tga(
+    CRAFTKNIGHT_LAUNCHER_BRAND _craftknight_launcher_brand "Launcher brand mark")
+
+if(NOT "${_craftknight_launcher_boxart}" STREQUAL "")
+    add_custom_command(TARGET CraftknightReforged POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory
+                "$<TARGET_FILE_DIR:CraftknightReforged>/assets/img"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${_craftknight_launcher_boxart}"
+                "$<TARGET_FILE_DIR:CraftknightReforged>/assets/img/boxart.tga"
+        COMMENT "Staging local Craftknight launcher box art"
+        VERBATIM)
+endif()
+
+if(NOT "${_craftknight_launcher_brand}" STREQUAL "")
+    add_custom_command(TARGET CraftknightReforged POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory
+                "$<TARGET_FILE_DIR:CraftknightReforged>/assets/img"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${_craftknight_launcher_brand}"
+                "$<TARGET_FILE_DIR:CraftknightReforged>/assets/img/brand_game.tga"
+        COMMENT "Staging local Craftknight launcher brand mark"
+        VERBATIM)
+endif()
+
 # The menu screens: Jersey 15 (SIL OFL) embedded into the executable.
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
 set(UI_FONT_HEADER "${CMAKE_CURRENT_BINARY_DIR}/ui-generated/jersey15_ttf.h")
@@ -74,7 +147,7 @@ option(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_RENDERER
     "Build the isolated experimental 2.5D renderer, tests, and debug-only placeholder blockout"
     OFF)
 
-# Isolated presentation contract for the experimental 2.5D remaster.
+# Isolated presentation contract for the experimental remaster.
 # OFF by default: the stable game target never compiles or links this module.
 option(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_CONTRACT
     "Build the isolated experimental remaster presentation contract and tests"
