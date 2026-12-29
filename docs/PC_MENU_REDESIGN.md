@@ -109,8 +109,8 @@ organizes the same visual material into desktop-friendly screens.
 These features are part of the Craftknight executable, not a Mods package:
 COMMAND, Options, mouse navigation, widescreen and the built-in difficulty
 choices are registered directly by the title through its native C++ game
-configuration and runtime callbacks. The shared Mods catalog is disabled for
-this game's build. Player preferences are stored in `craftknight-settings.ini`
+configuration and runtime callbacks. The shared Mods catalog is enabled only for optional community packages;
+it never owns or controls these first-party features. Player preferences are stored in `craftknight-settings.ini`
 and are kept separate from the original GBA save.
 
 - **Responsive layout:** usable at 16:9, ultrawide, and resizable window sizes;

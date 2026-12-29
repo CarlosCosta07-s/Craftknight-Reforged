@@ -108,11 +108,15 @@ diff --git a/src/runtime/mod_runtime.cpp b/src/runtime/mod_runtime.cpp
 +        set_error(error, "Community mod archives must use .zip or .gbamod");
          return false;
      }
-@@ -1901,2 +1902,2 @@
+@@ -1899,6 +1900,6 @@
+     provider_diagnostic_count,
+     provider_diagnostic_get,
 -    ".gbamod",
 -    "GBA mod package",
 +    ".zip",
 +    "Community mod package (.zip)",
+     provider_commit_netplay,
+     provider_resource_count,
 diff --git a/src/runtime/mod_function_hooks.cpp b/src/runtime/mod_function_hooks.cpp
 --- a/src/runtime/mod_function_hooks.cpp
 +++ b/src/runtime/mod_function_hooks.cpp
