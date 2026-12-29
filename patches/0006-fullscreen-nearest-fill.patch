@@ -1,0 +1,24 @@
+diff --git a/src/runtime/host_window.cpp b/src/runtime/host_window.cpp
+--- a/src/runtime/host_window.cpp
++++ b/src/runtime/host_window.cpp
+@@ -1638,8 +1638,17 @@ PresentationLayout current_presentation_layout(Backend* b, int* out_w, int* out_h) {
+             : compute_presentation_layout(drawable_w, drawable_h, b->base_w, b->base_h);
+     }
+ #endif
+-    if (b->integer_scale)
++    // Craftknight Reforged: in fullscreen, integer scaling controls the
++    // sampling filter, not the size of the destination rectangle. Filling the
++    // desktop prevents the native 3:2 canvas from floating in a 16:9 window
++    // with large unused bars. The texture remains nearest-neighbour because
++    // integer_scale still disables the linear sampler and sharp filters.
++    // Windowed mode retains strict whole-number scaling and its pixel-perfect
++    // fit. A game-authored 16:9 view (284x160) naturally fills 16:9 without
++    // changing the logical image's aspect; native 240x160 is horizontally
++    // expanded only in fullscreen, as requested by this title's PC settings.
++    if (b->fullscreen != 0 && b->integer_scale && drawable_w > 0 && drawable_h > 0) {
++        layout = {0, 0, drawable_w, drawable_h, 0};
++    } else if (b->integer_scale) {
+         layout = compute_integer_presentation_layout(drawable_w, drawable_h, b->base_w, b->base_h);
++    }
+     // Portrait top anchoring (per-present game request): the image hugs the
+     // top safe edge so host-drawn controls get all of the space below it.
