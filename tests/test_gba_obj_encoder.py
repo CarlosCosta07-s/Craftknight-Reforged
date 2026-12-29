@@ -15,8 +15,8 @@ def solid_pixels(width, height, colour=(255, 0, 0, 255)):
 
 class GbaObjEncoderTests(unittest.TestCase):
     def unpack(self, data):
-        values = HEADER.unpack_from(data)
-        magic, width, height, bpp, flags, palette_count, tile_size, palette_size = values
+        magic, width, height, bpp, flags, palette_count, tile_size, palette_size = \
+            HEADER.unpack_from(data)
         header_size = HEADER.size
         palette = data[header_size:header_size + palette_size]
         tiles = data[header_size + palette_size:]
@@ -51,7 +51,6 @@ class GbaObjEncoderTests(unittest.TestCase):
 
     def test_tiles_are_emitted_left_to_right_then_top_to_bottom(self):
         pixels = []
-        # The first tile is red; the second tile is green.
         for _y in range(8):
             pixels.extend([(255, 0, 0, 255)] * 8)
             pixels.extend([(0, 255, 0, 255)] * 8)
@@ -76,34 +75,22 @@ class GbaObjEncoderTests(unittest.TestCase):
             encode_pixels(8, 8, pixels, 4)
 
     def test_4bpp_rejects_more_than_15_opaque_colours(self):
-        pixels = []
-        for value in range(16):
-            pixels.append((value * 16, 255 - value * 16, value * 7, 255))
+        pixels = [
+            (value * 16, 255 - value * 16, value * 7, 255)
+            for value in range(16)
+        ]
         pixels.extend([(0, 0, 0, 0)] * (64 - len(pixels)))
         with self.assertRaisesRegex(SpriteEncodeError, "at most 15 opaque"):
             encode_pixels(8, 8, pixels, 4)
 
     def test_8bpp_rejects_more_than_255_opaque_colours(self):
-        pixels = []
-        # Unique 5-bit BGR colours, with enough values to exceed the usable palette.
-        for value in range(256):
-            r = value & 31
-            g = (value >> 5) & 7
-            b = (value >> 8) & 0
-            pixels.append((r * 255 // 31, g * 255 // 7, b, 255))
-        # 256 pixels cannot fit one 8x8 sprite; use multiple supported 64x64 tiles.
-        pixels = pixels[:64 * 64]
-        for value in range(256, 256 * 2):
-            if len(pixels) == 64 * 64:
-                break
-            r = value & 31
-            g = (value >> 5) & 31
-            b = (value >> 10) & 31
-            pixels.append((r * 255 // 31, g * 255 // 31, b * 255 // 31, 255))
-        # Build a direct colour grid with distinct quantized values.
-        pixels = []
-        for value in range(256):
-            pixels.append((value & 31, (value >> 5) & 31, (value >> 10) & 31, 255))
+        pixels = [
+            ((value & 31) * 255 // 31,
+             ((value >> 5) & 31) * 255 // 31,
+             ((value >> 10) & 31) * 255 // 31,
+             255)
+            for value in range(256)
+        ]
         pixels.extend([(0, 0, 0, 0)] * (64 * 64 - len(pixels)))
         with self.assertRaisesRegex(SpriteEncodeError, "at most 255 opaque"):
             encode_pixels(64, 64, pixels, 8)
@@ -113,10 +100,10 @@ class GbaObjEncoderTests(unittest.TestCase):
             encode_pixels(24, 8, solid_pixels(24 * 8), 4)
 
     def test_palette_order_and_output_are_deterministic(self):
-        pixels = []
-        for index in range(64):
-            pixels.append((255, 0, 0, 255) if index % 2 == 0
-                          else (0, 0, 255, 255))
+        pixels = [
+            (255, 0, 0, 255) if index % 2 == 0 else (0, 0, 255, 255)
+            for index in range(64)
+        ]
         first = encode_pixels(8, 8, pixels, 8)
         second = encode_pixels(8, 8, pixels, 8)
         self.assertEqual(first, second)
