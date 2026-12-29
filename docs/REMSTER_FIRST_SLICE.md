@@ -370,7 +370,7 @@ python tools/capture_gba_ui_state.py --label field-start --include-ewram --inclu
 python tools/render_gba_ui_capture.py build/ui-captures/field-start.json --export-obj-catalog --scale 1
 python tools/export_field_map.py build/ui-captures/field-start.json --out build/remaster-scenes/field-start/map
 python tools/build_field_scene.py --map build/remaster-scenes/field-start/map \
-  --capture build/ui-captures/field-start.json \
+  --area tools/remaster_areas/field-start.json \
   --render build/ui-captures/field-start-rendered/field-start.render.json \
   --out build/remaster-scenes/field-start/scene --yaw 28 --pitch 48
 build/remaster-prototype/CraftknightRemasterFieldPreview \
@@ -381,6 +381,17 @@ Run the capture with the game started using `--window --tcp-observe PORT`
 (`--tcp` alone stays at frame 0 and ignores `--load-state`). Where the server
 cannot return the picture, pass `--screenshot frame.png`.
 
-Status: offline image only. The ground is flat (cliff faces are not yet raised),
-tree clusters are cut into fixed bands, the sky is a solid colour, there is no
-lighting or shadow, and nothing is connected to the game window.
+**Relief.** `tools/remaster_areas/<area>.json` describes by hand, in map pixels,
+which parts are raised: cliffs, ramps and faces hanging under floating
+platforms. A point raised L pixels is also placed L pixels further south, so the
+original camera angle reproduces the game's composition for any L, while other
+angles show real walls.
+
+**Trees.** Every copy of the area's tree (one sample point in the area file) is
+found by exact pixel match, front to back, and drawn as its own whole card.
+Wooden arches and posts are cards too; other trim stays flat on the ground.
+Ground hidden under trees is filled with neighbouring grass only.
+
+Status: offline image of one area only. Arches are single flat cards, the sky is
+a solid colour (no clouds), there is no lighting or shadow, and nothing is
+connected to the game window.
