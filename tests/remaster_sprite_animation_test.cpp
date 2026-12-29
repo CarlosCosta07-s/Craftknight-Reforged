@@ -1,5 +1,6 @@
 #include "remaster_sprite_animation.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -179,6 +180,46 @@ int main() {
                   actor_catalog,actor_definition,300,true,mapping,&pose,&error)&&
               pose.source_frame_index==0,
               "loops the complete actor assembly as one synchronized unit");
+
+        Scene scene;
+        PixelSprite unrelated;
+        unrelated.id=900;
+        unrelated.texture.width=1;
+        unrelated.texture.height=1;
+        unrelated.texture.texels={{1,2,3,255}};
+        unrelated.foot_position={0,0,0};
+        unrelated.world_width=1.0f;
+        unrelated.world_height=1.0f;
+        scene.sprites.push_back(unrelated);
+        check(apply_remaster_sprite_animation_actor_pose(&scene,pose,&error),
+              "applies an actor pose to the isolated CPU scene");
+        check(scene.sprites.size()==3,
+              "adds animated actor parts without removing unrelated scene sprites");
+        check(update_remaster_sprite_animation_actor(
+                  actor_catalog,actor_definition,100,false,mapping,&pose,&error)&&
+              apply_remaster_sprite_animation_actor_pose(&scene,pose,&error),
+              "replaces the previous actor sprites when the pose advances");
+        check(scene.sprites.size()==3,
+              "updates stable sprite IDs without appending duplicate actor parts");
+        const auto updated_part=std::find_if(
+            scene.sprites.begin(),scene.sprites.end(),
+            [](const PixelSprite& current){return current.id==78;});
+        check(updated_part!=scene.sprites.end()&&
+              updated_part->texture.texels[0].r==170,
+              "the CPU scene receives the latest captured texture for the actor part");
+        const auto retained_unrelated=std::find_if(
+            scene.sprites.begin(),scene.sprites.end(),
+            [](const PixelSprite& current){return current.id==900;});
+        check(retained_unrelated!=scene.sprites.end()&&
+              retained_unrelated->texture.texels[0].r==1,
+              "scene pose application preserves unrelated sprites");
+        RemasterSpriteAnimationActorPose invalid_pose=pose;
+        invalid_pose.sprites[1].id=invalid_pose.sprites[0].id;
+        check(!apply_remaster_sprite_animation_actor_pose(&scene,invalid_pose,&error)&&
+              scene.sprites.size()==3,
+              "rejects duplicate IDs in an actor pose without mutating the scene");
+        check(!apply_remaster_sprite_animation_actor_pose(nullptr,pose,&error),
+              "rejects a null target CPU scene");
 
         RemasterSpriteAnimationActorDefinition duplicate_part=actor_definition;
         duplicate_part.parts[1].sprite_id=duplicate_part.parts[0].sprite_id;
