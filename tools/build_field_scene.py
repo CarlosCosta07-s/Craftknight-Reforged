@@ -192,14 +192,14 @@ def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
     if not math.isfinite(yaw_deg):
         raise ValueError("camera yaw must be finite")
     stretch, rise = camera_pitch_basis(pitch_deg)
+    config = load_area_config(area)
+    heights = Heights(config["heights"])
     out.mkdir(parents=True, exist_ok=True)
     layers = json.loads((map_dir / "layers.json").read_text())
     ground = Image.open(map_dir / "bg2.png").convert("RGBA")
     objects = Image.open(map_dir / "bg1.png").convert("RGBA")
     width, height = ground.size
     camera_x, camera_y = layers["bg2"]["camera"]
-    config = load_area_config(area)
-    heights = Heights(config["heights"])
 
     def world(px: float, py: float, level: float = 0.0,
               z: float = 0.0) -> tuple[float, float, float]:
