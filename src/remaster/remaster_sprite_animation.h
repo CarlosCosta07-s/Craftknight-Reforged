@@ -101,4 +101,11 @@ bool update_remaster_sprite_animation_actor(
     RemasterSpriteAnimationActorPose* output,
     std::string* error=nullptr);
 
+// Replaces sprite IDs belonging to the actor pose in an isolated CPU Scene,
+// preserving unrelated scene sprites. Part sprite IDs must remain stable.
+bool apply_remaster_sprite_animation_actor_pose(
+    Scene* scene,
+    const RemasterSpriteAnimationActorPose& pose,
+    std::string* error=nullptr);
+
 }  // namespace craftknight::remaster
