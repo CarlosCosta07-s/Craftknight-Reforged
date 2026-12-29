@@ -1,0 +1,329 @@
+// In-game manager for optional community-created packages.
+// It uses the same committed feature provider as the launcher; first-party PC
+// options are deliberately not represented in this catalog.
+#include "community_mods_menu.h"
+
+#include "mod_runtime.h"
+#include "recomp_launcher.h"
+
+#include "gba_bus.h"
+#include "gba_io.h"
+#include "host_overlay.h"
+#include "runtime_bus_bridge.h"
+#include "touch_input.h"
+#include "ui_kit.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+constexpr std::uint16_t kA = 1, kB = 2, kStart = 8;
+constexpr std::uint16_t kUp = 1 << 6, kDown = 1 << 7;
+constexpr int kFirstRowY = 154, kRowStep = 60, kVisibleRows = 7;
+
+struct FeatureInfo {
+    std::string package_id, id, package_name, name, author, description, group, status;
+    bool enabled = false, has_error = false;
+};
+struct SavedFeature {
+    std::string package_id, id;
+    bool enabled = false;
+};
+
+bool g_visible = false;
+bool g_dirty = false;
+int g_selected = 0, g_scroll = 0;
+std::uint16_t g_host_before = 0x03FF, g_resume_block = 0;
+std::string g_status;
+std::vector<SavedFeature> g_original;
+std::uint16_t (*g_previous_input)(const gbarecomp::TouchFrameInfo*) = nullptr;
+void (*g_previous_overlay)(gbarecomp::HostOverlay*) = nullptr;
+
+const RecompLauncherCModProvider* provider() {
+    return gba_mod_runtime_launcher_provider_c();
+}
+
+std::vector<FeatureInfo> read_features() {
+    std::vector<FeatureInfo> result;
+    const auto* p = provider();
+    if (!p || !p->feature_count || !p->feature_get) return result;
+    const int count = std::clamp(p->feature_count(p->ctx), 0, 256);
+    result.reserve(static_cast<std::size_t>(count));
+    for (int i = 0; i < count; ++i) {
+        RecompLauncherCModFeature source{};
+        if (!p->feature_get(p->ctx, i, &source)) continue;
+        FeatureInfo item;
+        item.package_id = source.package_id;
+        item.id = source.id;
+        item.package_name = source.package_name;
+        item.name = source.name;
+        item.author = source.author;
+        item.description = source.description;
+        item.group = source.group;
+        item.status = source.status;
+        item.enabled = source.enabled != 0;
+        item.has_error = source.has_error != 0;
+        result.push_back(std::move(item));
+    }
+    return result;
+}
+
+int package_count() {
+    const auto* p = provider();
+    return p && p->package_count ? std::max(0, p->package_count(p->ctx)) : 0;
+}
+
+void capture_original() {
+    g_original.clear();
+    for (const FeatureInfo& feature : read_features())
+        g_original.push_back({feature.package_id, feature.id, feature.enabled});
+    g_dirty = false;
+}
+
+void keep_selection_visible(std::size_t count) {
+    if (count == 0) {
+        g_selected = 0;
+        g_scroll = 0;
+        return;
+    }
+    g_selected = std::clamp(g_selected, 0, static_cast<int>(count) - 1);
+    if (g_selected < g_scroll) g_scroll = g_selected;
+    if (g_selected >= g_scroll + kVisibleRows)
+        g_scroll = g_selected - kVisibleRows + 1;
+    g_scroll = std::clamp(g_scroll, 0,
+        std::max(0, static_cast<int>(count) - kVisibleRows));
+}
+
+void set_error_from_provider(const char* fallback) {
+    const auto* p = provider();
+    const char* error = p && p->last_error ? p->last_error(p->ctx) : nullptr;
+    g_status = error && *error ? error : fallback;
+}
+
+void toggle_feature(int index) {
+    const std::vector<FeatureInfo> features = read_features();
+    if (index < 0 || static_cast<std::size_t>(index) >= features.size()) return;
+    const FeatureInfo& feature = features[static_cast<std::size_t>(index)];
+    const auto* p = provider();
+    if (!p || !p->feature_enable ||
+        !p->feature_enable(p->ctx, feature.package_id.c_str(),
+                           feature.id.c_str(), feature.enabled ? 0 : 1)) {
+        set_error_from_provider("This feature could not be changed.");
+        return;
+    }
+    g_dirty = true;
+    g_status = "Unsaved selection. Choose Apply to save it for this game.";
+}
+
+void apply_changes() {
+    const auto* p = provider();
+    if (!p || !p->commit || !p->commit(p->ctx, "")) {
+        set_error_from_provider("The selected community mods could not be applied.");
+        return;
+    }
+    // Rebuild only community plugins. Native title hooks use a separate
+    // registry and cannot be cleared by community package activation.
+    gba_mod_runtime_activate_plugins_c();
+    capture_original();
+    g_status = "Community mod selections saved and applied to this session.";
+}
+
+void discard_changes() {
+    const auto* p = provider();
+    if (p && p->feature_enable) {
+        for (const SavedFeature& feature : g_original) {
+            (void)p->feature_enable(p->ctx, feature.package_id.c_str(),
+                                    feature.id.c_str(), feature.enabled ? 1 : 0);
+        }
+    }
+    g_dirty = false;
+    g_visible = false;
+    g_resume_block = 0x03FF;
+    g_status.clear();
+}
+
+void move_selection(int direction, std::size_t count) {
+    if (count == 0) return;
+    g_selected = (g_selected + direction + static_cast<int>(count)) %
+                 static_cast<int>(count);
+    keep_selection_visible(count);
+}
+
+std::uint16_t input() {
+    gba::GbaBus* bus = gbarecomp::active_bus();
+    if (!bus) return 0x03FF;
+    const std::uint16_t host =
+        static_cast<std::uint16_t>(bus->io().host_keyinput() & 0x03FF);
+    const std::uint16_t down =
+        static_cast<std::uint16_t>(g_host_before & ~host);
+    g_host_before = host;
+    bus->io().set_blocked_keyinput(0x03FF);
+
+    const std::vector<FeatureInfo> features = read_features();
+    keep_selection_visible(features.size());
+    const ui::Input& mouse = ui::input();
+    if (down & kUp) move_selection(-1, features.size());
+    if (down & kDown) move_selection(1, features.size());
+    if (mouse.wheel) move_selection(mouse.wheel > 0 ? -1 : 1, features.size());
+
+    int x = 0, y = 0;
+    const bool pointed = ui::pointer(x, y);
+    if ((down & kA) && !features.empty()) {
+        toggle_feature(g_selected);
+    } else if (down & kStart) {
+        apply_changes();
+    } else if ((down & kB) || mouse.right) {
+        discard_changes();
+    } else if (mouse.left && pointed) {
+        if (y >= 626 && y < 694) {
+            if (x >= 820 && x < 1018) apply_changes();
+            else if (x >= 1028 && x < 1228) discard_changes();
+        } else if (x >= 48 && x < 772 && y >= 128 && y < 560) {
+            const int row = (y - kFirstRowY + kRowStep / 2) / kRowStep;
+            const int index = g_scroll + row;
+            if (row >= 0 && row < kVisibleRows &&
+                index >= 0 && static_cast<std::size_t>(index) < features.size()) {
+                g_selected = index;
+                toggle_feature(g_selected);
+            }
+        }
+    }
+    return 0x03FF;
+}
+
+void compose() {
+    using ui::Align;
+    const std::vector<FeatureInfo> features = read_features();
+    keep_selection_visible(features.size());
+    ui::background();
+    ui::title(40, 46, "COMMUNITY MODS");
+    ui::panel(30, 90, 760, 516);
+    ui::panel(810, 90, 428, 516);
+    ui::panel(30, 626, 1208, 68);
+
+    ui::text(56, 118, 28, "Installed features", ui::kRed);
+    ui::text(760, 118, 24,
+             std::to_string(package_count()) + " packages / " +
+                 std::to_string(features.size()) + " features",
+             ui::kInk, Align::Right);
+
+    if (features.empty()) {
+        ui::text(80, 206, 34, "No community mods installed.", ui::kInk);
+        ui::paragraph(80, 260, 650, 27, 36,
+            "Install a community .zip from the PC launcher's Mods page, then "
+            "start the game again. Native game options are not mods.", ui::kInk);
+    } else {
+        const int end = std::min<int>(static_cast<int>(features.size()),
+                                      g_scroll + kVisibleRows);
+        for (int index = g_scroll; index < end; ++index) {
+            const FeatureInfo& feature = features[static_cast<std::size_t>(index)];
+            const int row = index - g_scroll;
+            const int y = kFirstRowY + row * kRowStep;
+            const bool selected = index == g_selected;
+            if (selected) ui::framed(48, y - 22, 724, 46, ui::kLight, ui::kRim);
+            ui::text(72, y, 29, feature.name,
+                     feature.has_error ? ui::kRed : selected ? ui::kRed : ui::kInk,
+                     Align::Left, true);
+            ui::text(742, y, 24, feature.enabled ? "ON" : "OFF",
+                     feature.enabled ? ui::kRed : ui::kFaint, Align::Right);
+            if (feature.has_error)
+                ui::text(72, y + 17, 18,
+                         feature.status.empty() ? "Needs attention" : feature.status,
+                         ui::kRed);
+        }
+        if (features.size() > kVisibleRows) {
+            ui::text(742, 574, 20,
+                std::to_string(g_scroll + 1) + "-" + std::to_string(end) +
+                    " / " + std::to_string(features.size()),
+                ui::kFaint, Align::Right);
+        }
+    }
+
+    ui::text(842, 126, 32, "Feature details", ui::kRed);
+    if (!features.empty()) {
+        const FeatureInfo& feature = features[static_cast<std::size_t>(g_selected)];
+        ui::text(842, 176, 30, feature.name, ui::kInk);
+        ui::text(842, 218, 22, feature.package_name, ui::kRed);
+        ui::text(842, 254, 22,
+                 feature.group.empty() ? "Community feature" : feature.group,
+                 ui::kFaint);
+        ui::paragraph(842, 316, 354, 24, 31,
+            feature.description.empty()
+                ? "No description was supplied by the package author."
+                : feature.description, ui::kInk);
+        ui::text(842, 496, 22,
+                 feature.author.empty() ? "Author not listed" : feature.author,
+                 ui::kInk);
+        if (feature.has_error)
+            ui::paragraph(842, 538, 354, 20, 25,
+                feature.status.empty() ? "This feature needs attention."
+                                       : feature.status, ui::kRed);
+    } else {
+        ui::paragraph(842, 214, 354, 25, 32,
+            "Community packages are optional. They must never be required for "
+            "the native PC features to work.", ui::kInk);
+    }
+
+    if (g_dirty)
+        ui::text(56, 660, 22, "Unsaved mod selections", ui::kRed);
+    else if (!g_status.empty())
+        ui::text(56, 660, 20, g_status, ui::kInk);
+    else
+        ui::hint(620, 660, ui::key_name(0), "Toggle selected feature");
+
+    ui::framed(820, 638, 198, 44, ui::kCream, ui::kEdge);
+    ui::text(919, 660, 25, "Apply changes", ui::kInk, Align::Center);
+    ui::framed(1028, 638, 200, 44, ui::kCream, ui::kEdge);
+    ui::text(1128, 660, 25, "Discard / back", ui::kInk, Align::Center);
+}
+
+void draw(gbarecomp::HostOverlay* overlay) {
+    if (!g_visible) {
+        if (g_previous_overlay) g_previous_overlay(overlay);
+        return;
+    }
+    (void)ui::capture_frame(overlay);
+    compose();
+    ui::present(overlay);
+}
+
+std::uint16_t chained(const gbarecomp::TouchFrameInfo* info) {
+    if (!g_visible) {
+        const std::uint16_t other =
+            g_previous_input ? g_previous_input(info) : 0x03FF;
+        if (g_resume_block) {
+            if (gba::GbaBus* bus = gbarecomp::active_bus()) {
+                const std::uint16_t host =
+                    static_cast<std::uint16_t>(bus->io().host_keyinput() & 0x03FF);
+                g_resume_block = static_cast<std::uint16_t>(g_resume_block & ~host);
+                bus->io().set_blocked_keyinput(g_resume_block);
+            }
+        }
+        return other;
+    }
+    const std::uint16_t keys = input();
+    ui::clear_input();
+    return keys;
+}
+}  // namespace
+
+namespace craftknight {
+void open_community_mods_menu() {
+    g_visible = true;
+    g_selected = 0;
+    g_scroll = 0;
+    g_status.clear();
+    capture_original();
+}
+void configure_community_mods_menu(gbarecomp::RunOptions& opts) {
+    ui::watch_input();
+    g_previous_input = opts.input_frame;
+    g_previous_overlay = opts.host_overlay;
+    opts.input_frame = chained;
+    opts.host_overlay = draw;
+}
+bool community_mods_menu_visible() { return g_visible; }
+}  // namespace craftknight

@@ -1,5 +1,6 @@
 // Craftknight Reforged: title declaration for the shared gbarecomp host.
 #include "command_menu.h"
+#include "community_mods_menu.h"
 #include "game_entry.h"
 #include "hard_mode.h"
 #include "mouse_menu.h"
@@ -34,6 +35,7 @@ void configure_game(gbarecomp::RunOptions& opts, bool /*mobile*/) {
     craftknight::configure_mouse_menu(opts);
     craftknight::configure_command_menu(opts);
     craftknight::configure_settings_menu(opts);
+    craftknight::configure_community_mods_menu(opts);
     opts.launcher_expose_widescreen = false;
     opts.launcher_expose_adaptive_view = false;
 }

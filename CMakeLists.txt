@@ -14,7 +14,7 @@ gbarecomp_add_game(CraftknightReforged
     CONFIG game.toml
     WINDOW_TITLE "Craftknight Reforged"
     SOURCES src/main.cpp src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp src/command_menu.cpp
-            src/settings_menu.cpp src/ui/ui_kit.cpp)
+            src/settings_menu.cpp src/community_mods_menu.cpp src/ui/ui_kit.cpp)
 
 # The shared launcher remains the source of truth for ROM, controller,
 # system-level settings, and Play behavior. Game-specific features stay in-game. Compile a generated copy of its ImGui translation
@@ -148,6 +148,8 @@ add_custom_command(OUTPUT "${UI_FONT_HEADER}"
 target_sources(CraftknightReforged PRIVATE "${UI_FONT_HEADER}")
 target_include_directories(CraftknightReforged PRIVATE
     src src/ui "${CMAKE_CURRENT_BINARY_DIR}/ui-generated"
+    "${GBARECOMP_ROOT}/src/runtime"
+    "${RECOMP_UI_ROOT}/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/recomp-ui/src/third_party")
 
 # Pixel filtering remains nearest-neighbour in the native PC renderer.

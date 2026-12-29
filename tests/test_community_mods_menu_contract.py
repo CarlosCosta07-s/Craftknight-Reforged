@@ -1,0 +1,47 @@
+import unittest
+from pathlib import Path
+
+
+class CommunityModsMenuContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        cls.command = (root / "src" / "command_menu.cpp").read_text(encoding="utf-8")
+        cls.menu = (root / "src" / "community_mods_menu.cpp").read_text(encoding="utf-8")
+        cls.main = (root / "src" / "main.cpp").read_text(encoding="utf-8")
+        cls.cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
+
+    def test_command_menu_exposes_pc_only_community_entry(self):
+        self.assertIn("constexpr int kEntries = 11;", self.command)
+        self.assertIn('{"Community Mods", 0, -1, 574', self.command)
+        self.assertIn("if (kMenu[entry].page == 0) return false;", self.command)
+        self.assertIn("open_community_mods_menu();", self.command)
+
+    def test_manager_uses_the_shared_launcher_feature_provider(self):
+        self.assertIn("gba_mod_runtime_launcher_provider_c()", self.menu)
+        self.assertIn("p->feature_count", self.menu)
+        self.assertIn("p->feature_get", self.menu)
+        self.assertIn("p->feature_enable", self.menu)
+        self.assertIn('p->commit(p->ctx, "")', self.menu)
+        self.assertIn("gba_mod_runtime_activate_plugins_c();", self.menu)
+
+    def test_pending_changes_can_be_discarded(self):
+        self.assertIn("void discard_changes()", self.menu)
+        self.assertIn("g_original", self.menu)
+        self.assertIn("g_visible = false;", self.menu)
+        self.assertIn("void apply_changes()", self.menu)
+
+    def test_overlay_is_chained_after_options(self):
+        self.assertIn("configure_community_mods_menu(opts);", self.main)
+        self.assertIn("g_previous_overlay = opts.host_overlay;", self.menu)
+        self.assertIn("g_previous_input = opts.input_frame;", self.menu)
+        self.assertIn("opts.host_overlay = draw;", self.menu)
+
+    def test_manager_is_compiled_into_native_game_target(self):
+        self.assertIn("src/community_mods_menu.cpp", self.cmake)
+        self.assertIn('"\u0024{RECOMP_UI_ROOT}/src"', self.cmake)
+        self.assertIn('"\u0024{GBARECOMP_ROOT}/src/runtime"', self.cmake)
+
+
+if __name__ == "__main__":
+    unittest.main()

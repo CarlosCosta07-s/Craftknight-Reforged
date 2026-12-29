@@ -206,3 +206,8 @@ persistence policy, and a test before it appears in the menu.
   screenshots, generated graphics, or font data have been committed.
 - The remaining menu families still need to be captured, mapped and ported one
   at a time without changing game logic or save semantics.
+
+
+## Community Mods in-game
+
+The COMMAND screen includes a native **Community Mods** entry. It opens the title's manager, which reads installed features from the same engine provider as the launcher, displays package details/status, stages enable/disable changes, and commits or discards them. New ZIP installation remains in the PC launcher. Native PC settings are not represented as removable package features.

@@ -83,7 +83,7 @@ The initial package surface is intentionally data-only. Packages cannot contain 
 
 A package is not automatically trusted merely because it is a ZIP. It must pass the manifest, target, feature, cheat-interpreter, and archive checks. Cheat features are always off by default. The engine also supports backup-required save compatibility declarations; creators must document whether a cheat can affect a save.
 
-The launcher manager is the first management surface. An in-game **Mod Manager** is a separate planned slice: it should live within the game's own menu flow, show installed community packages, and explain that package changes take effect on the next launch. It must not expose native PC options as removable mods.
+The launcher and the in-game COMMAND menu now share the same feature provider. Open **COMMAND → Community Mods** to inspect installed features, read package descriptions, toggle features, apply the selection, or discard pending changes. Installation of new ZIP files remains in the PC launcher; after installing a package there, restart the game before managing it in-game. The in-game manager uses the engine's existing validation and commit path. It currently manages installed feature state; it does not yet import new files or replace game assets. Native PC options are never presented as removable mods.
 
 ## Planned format expansion
 

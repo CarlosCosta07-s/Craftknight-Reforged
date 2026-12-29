@@ -9,6 +9,7 @@
 // to the page's label table, which identifies the two COMMAND pages. Disabled
 // labels are drawn with BG palette bank 1.
 #include "command_menu.h"
+#include "community_mods_menu.h"
 
 #include "port_features.h"
 #include "gba_bus.h"
@@ -34,7 +35,7 @@ struct Entry {
     int page, row, y;  // y: centre on the canvas
     const char* help;
 };
-constexpr int kEntries = 10;
+constexpr int kEntries = 11;
 constexpr Entry kMenu[kEntries] = {
     {"Equipment", 1, 0, 150, "Change your gear."},
     {"Weapon", 1, 4, 187, "Choose and check your weapons."},
@@ -44,8 +45,9 @@ constexpr Entry kMenu[kEntries] = {
     {"Quest Items", 2, 0, 371, "Look at the important items you carry."},
     {"Techniques", 2, 1, 408, "Review the techniques you know."},
     {"Bestiary", 2, 2, 445, "Records of the enemies you have met."},
-    {"Status", 1, 5, 518, "See your character in detail."},
-    {"Options", 2, 3, 555, "Game, video, controls and difficulty settings."},
+    {"Status", 1, 5, 500, "See your character in detail."},
+    {"Options", 2, 3, 536, "Game, video, controls and difficulty settings."},
+    {"Community Mods", 0, -1, 574, "Manage optional mods created by the community."},
 };
 
 bool g_visible = false;
@@ -79,7 +81,10 @@ void press(std::uint16_t key, int gap) {
     g_gap = gap;
 }
 
-bool disabled(int entry) { return g_disabled[kMenu[entry].page - 1][kMenu[entry].row]; }
+bool disabled(int entry) {
+    if (kMenu[entry].page == 0) return false;  // PC-only entry; no guest menu row.
+    return g_disabled[kMenu[entry].page - 1][kMenu[entry].row];
+}
 
 void read_disabled(int page) {
     const std::uint32_t screen = 0x06000000u + ((bus_read_u16(0x0400000Cu) >> 8) & 31u) * 0x800u;
@@ -150,8 +155,13 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo*) {
                 g_pending = Pending::Close;
                 g_patience = 240;
             } else if (choose && !disabled(g_selected)) {
-                g_pending = Pending::Select;
-                g_patience = 240;
+                if (kMenu[g_selected].page == 0) {
+                    craftknight::open_community_mods_menu();
+                    g_pending = Pending::None;
+                } else {
+                    g_pending = Pending::Select;
+                    g_patience = 240;
+                }
             }
         } else if (--g_patience < 0) {
             g_pending = Pending::None;
