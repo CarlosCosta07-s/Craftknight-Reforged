@@ -1,0 +1,27 @@
+diff --git a/src/runtime/mod_runtime.cpp b/src/runtime/mod_runtime.cpp
+--- a/src/runtime/mod_runtime.cpp
++++ b/src/runtime/mod_runtime.cpp
+@@ -1304,8 +1304,12 @@ bool install_archive(Runtime& runtime, const fs::path& archive,
+                      std::string* installed_version,
+                      std::string* error) {
+-    if (archive.extension() != ".gbamod") {
+-        set_error(error, "GBA mod archives must use the .gbamod extension");
++    std::string extension = archive.extension().string();
++    std::transform(extension.begin(), extension.end(), extension.begin(),
++        [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
++    if (extension != ".zip" && extension != ".gbamod") {
++        set_error(error,
++            "Community mod archives must use .zip or the legacy .gbamod extension");
+         return false;
+     }
+@@ -1898,8 +1902,8 @@ RecompLauncherCModProvider provider = {
+     provider_feature_set_option,
+     provider_diagnostic_count,
+     provider_diagnostic_get,
+-    ".gbamod",
+-    "GBA mod package",
++    ".zip",
++    "ZIP community mod package",
+     provider_commit_netplay,
+     provider_resource_count,
+     provider_resource_get,
