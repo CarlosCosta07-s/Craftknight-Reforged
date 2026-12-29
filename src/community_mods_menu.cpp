@@ -29,10 +29,14 @@ struct FeatureDiagnostic {
     std::string resource, message;
 };
 struct FeatureInfo {
-    std::string package_id, id, package_name, name, author, description, group, status;
-    std::string toggle_warning;
+    std::string package_id, id, package_version, package_name, name, author;
+    std::string description, group, status, toggle_warning;
     std::vector<FeatureDiagnostic> diagnostics;
     bool enabled = false, has_error = false;
+};
+struct PackageInfo {
+    std::string id, version, name;
+    bool enabled = false, removable = false;
 };
 struct SavedFeature {
     std::string package_id, id;
@@ -44,9 +48,11 @@ bool g_dirty = false;
 bool g_confirm_open = false;
 bool g_confirm_enable = false;
 bool g_confirm_discard = false;
+bool g_confirm_remove = false;
 int g_selected = 0, g_scroll = 0;
 std::uint16_t g_host_before = 0x03FF, g_resume_block = 0;
-std::string g_status, g_confirm_package, g_confirm_feature, g_confirm_warning;
+std::string g_status, g_confirm_package, g_confirm_feature;
+std::string g_confirm_version, g_confirm_warning;
 std::vector<SavedFeature> g_original;
 std::uint16_t (*g_previous_input)(const gbarecomp::TouchFrameInfo*) = nullptr;
 void (*g_previous_overlay)(gbarecomp::HostOverlay*) = nullptr;
@@ -159,6 +165,7 @@ std::vector<FeatureInfo> read_features() {
         FeatureInfo item;
         item.package_id = source.package_id;
         item.id = source.id;
+        item.package_version = source.package_version;
         item.package_name = source.package_name;
         item.name = source.name;
         item.author = source.author;
@@ -192,6 +199,24 @@ std::vector<FeatureInfo> read_features() {
 int package_count() {
     const auto* p = provider();
     return p && p->package_count ? std::max(0, p->package_count(p->ctx)) : 0;
+}
+
+bool read_package(const std::string& package_id, PackageInfo& result) {
+    const auto* p = provider();
+    if (!p || !p->package_count || !p->package_get) return false;
+    const int count = std::clamp(p->package_count(p->ctx), 0, 256);
+    for (int index = 0; index < count; ++index) {
+        RecompLauncherCModPackage source{};
+        if (!p->package_get(p->ctx, index, &source)) continue;
+        if (package_id != source.id) continue;
+        result.id = source.id;
+        result.version = source.version;
+        result.name = source.name;
+        result.enabled = source.enabled != 0;
+        result.removable = source.removable != 0;
+        return true;
+    }
+    return false;
 }
 
 void capture_original() {
@@ -238,8 +263,10 @@ void clear_toggle_confirmation() {
     g_confirm_open = false;
     g_confirm_enable = false;
     g_confirm_discard = false;
+    g_confirm_remove = false;
     g_confirm_package.clear();
     g_confirm_feature.clear();
+    g_confirm_version.clear();
     g_confirm_warning.clear();
 }
 
@@ -272,6 +299,14 @@ void resolve_toggle_confirmation(bool accept) {
         }
         return;
     }
+    if (g_confirm_remove) {
+        const std::string package_id = g_confirm_package;
+        const std::string version = g_confirm_version;
+        clear_toggle_confirmation();
+        if (accept) remove_package(package_id, version);
+        else g_status = "Package removal cancelled.";
+        return;
+    }
     if (accept) {
         set_feature_enabled(g_confirm_package, g_confirm_feature, g_confirm_enable);
     } else {
@@ -291,6 +326,59 @@ void apply_changes() {
     gba_mod_runtime_activate_plugins_c();
     capture_original();
     g_status = "Community mod selections saved and applied to this session.";
+}
+
+void remove_package(const std::string& package_id, const std::string& version) {
+    const auto* p = provider();
+    if (!p || !p->remove_package || !p->commit ||
+        !p->remove_package(p->ctx, package_id.c_str(), version.c_str())) {
+        set_error_from_provider("The community package could not be removed.");
+        return;
+    }
+    if (!p->commit(p->ctx, "")) {
+        set_error_from_provider(
+            "The package was removed, but the remaining mod selection could not be saved.");
+        capture_original();
+        gba_mod_runtime_activate_plugins_c();
+        return;
+    }
+    gba_mod_runtime_activate_plugins_c();
+    capture_original();
+    g_status = "Community package removed from this installation.";
+}
+
+void request_remove_package() {
+    if (g_dirty) {
+        g_status = "Apply or discard pending changes before removing a package.";
+        return;
+    }
+    const std::vector<FeatureInfo> features = read_features();
+    if (features.empty() || g_selected < 0 ||
+        static_cast<std::size_t>(g_selected) >= features.size()) {
+        g_status = "Select an installed package first.";
+        return;
+    }
+    const FeatureInfo& feature = features[static_cast<std::size_t>(g_selected)];
+    PackageInfo package;
+    if (!read_package(feature.package_id, package) || !package.removable) {
+        g_status = "This community package cannot be removed.";
+        return;
+    }
+    if (package.enabled) {
+        g_status = "Disable every feature in this package and Apply before removal.";
+        return;
+    }
+    const auto* p = provider();
+    if (!p || !p->remove_package) {
+        g_status = "Package removal is not available in this build.";
+        return;
+    }
+    g_confirm_open = true;
+    g_confirm_remove = true;
+    g_confirm_package = package.id;
+    g_confirm_version = package.version;
+    g_confirm_warning = "Remove " + package.name + " " + package.version +
+        "? This removes every feature in the package from this installation.";
 }
 
 void discard_changes() {
@@ -374,7 +462,9 @@ std::uint16_t input() {
     } else if ((down & kB) || mouse.right) {
         request_discard();
     } else if (mouse.left && pointed) {
-        if (y >= 626 && y < 694) {
+        if (x >= 830 && x < 1220 && y >= 548 && y < 598) {
+            request_remove_package();
+        } else if (y >= 626 && y < 694) {
             if (x >= 820 && x < 1018) apply_changes();
             else if (x >= 1028 && x < 1228) request_discard();
         } else if (x >= 48 && x < 772 && y >= 128 && y < 560) {
@@ -446,15 +536,15 @@ void compose() {
         ui::text(842, 254, 22,
                  fit_text(feature.group.empty() ? "Community feature" : feature.group,
                           22, 354), ui::kFaint);
-        draw_bounded_paragraph(842, 294, 354, 21, 26, 4,
+        draw_bounded_paragraph(842, 292, 354, 20, 24, 3,
             feature.description.empty()
                 ? "No description was supplied by the package author."
                 : feature.description, ui::kInk);
-        ui::text(842, 414, 20,
+        ui::text(842, 382, 19,
                  fit_text(feature.author.empty() ? "Author not listed" : feature.author,
-                          20, 354), ui::kInk);
+                          19, 354), ui::kInk);
         if (!feature.diagnostics.empty()) {
-            ui::text(842, 452, 19, "Validation", ui::kRed);
+            ui::text(842, 420, 18, "Validation", ui::kRed);
             const int shown = std::min<int>(2, feature.diagnostics.size());
             for (int i = 0; i < shown; ++i) {
                 const FeatureDiagnostic& diagnostic =
@@ -465,18 +555,33 @@ void compose() {
                 const std::uint32_t color =
                     diagnostic.severity == RECOMP_MOD_DIAGNOSTIC_ERROR
                         ? ui::kRed : ui::kFaint;
-                ui::text(842, 486 + i * 30, 17,
-                         fit_text(message, 17, 354), color);
+                ui::text(842, 450 + i * 27, 16,
+                         fit_text(message, 16, 354), color);
             }
             if (feature.diagnostics.size() > static_cast<std::size_t>(shown))
-                ui::text(842, 554, 17,
+                ui::text(842, 506, 16,
                     "+" + std::to_string(feature.diagnostics.size() - shown) +
                         " more diagnostics", ui::kFaint);
         } else if (feature.has_error) {
-            draw_bounded_paragraph(842, 478, 354, 18, 22, 3,
+            draw_bounded_paragraph(842, 450, 354, 17, 20, 2,
                 feature.status.empty() ? "This feature needs attention."
                                        : feature.status, ui::kRed);
         }
+
+        PackageInfo selected_package;
+        const bool package_found = read_package(feature.package_id, selected_package);
+        const bool can_remove = package_found && selected_package.removable &&
+                                 !selected_package.enabled && !g_dirty;
+        if (package_found && selected_package.enabled)
+            ui::text(842, 530, 16,
+                     "Disable all package features and Apply first.", ui::kFaint);
+        else if (g_dirty)
+            ui::text(842, 530, 16,
+                     "Apply or discard pending changes before removal.", ui::kFaint);
+        ui::framed(842, 548, 354, 42, ui::kCream,
+                   can_remove ? ui::kEdge : ui::kRim);
+        ui::text(1019, 569, 19, "Remove package",
+                 can_remove ? ui::kRed : ui::kFaint, Align::Center);
     } else {
         ui::paragraph(842, 214, 354, 25, 32,
             "Community packages are optional. They must never be required for "
