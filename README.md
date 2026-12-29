@@ -620,6 +620,7 @@ capturas ao vivo de VRAM, paletas, OAM e tela.
 | `tools/scan_gba_graphics.py` | Indexa recursos LZ77 da ROM local |
 | `tools/render_gba_tile_atlas.py` | Gera prévias coloridas CG4/CG8 com paleta BGR555 |
 | `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
+| `tools/match_gba_graphics_capture.py` | Correlaciona SC/CG com BG, OBJ, paletas e OAM da captura |
 | `tools/match_gba_graphics_capture.py` | Correlaciona SC/CG com VRAM, paletas e registradores BG de uma captura |
 | `tools/capture_gba_animation_sequence.py` | Captura sequências ordenadas de snapshots com hashes e índice local |
 | `tools/analyze_gba_animation_sequence.py` | Valida capturas e gera trilhas de continuidade por índice OAM |
