@@ -78,10 +78,12 @@ jobs:
       - name: Compile the native in-game menu integration
         run: |
           git -C gbarecomp submodule update --init external/arm-recomp-core
+          git -C gbarecomp submodule update --init external/shared-cores/recomp-presentation-core
           c++ -std=c++20 -Wall -Wextra -Wpedantic -fsyntax-only \
             -I src -I src/ui \
             -I gbarecomp/src/runtime -I gbarecomp/src/armv4t \
             -I gbarecomp/src/gba -I gbarecomp/src \
             -I gbarecomp/external/arm-recomp-core/profiles/armv4t_gba \
+            -I gbarecomp/external/shared-cores/recomp-presentation-core/include \
             -I recomp-ui/src \
             src/community_mods_menu.cpp src/command_menu.cpp
