@@ -34,6 +34,8 @@ except ImportError as exc:  # pragma: no cover - environment dependent
     ) from exc
 
 
+RESOURCE_HEADER_SIZE = 32
+
 OFFSET_RE = re.compile(r"^0x([0-9A-Fa-f]{1,8})$")
 
 
