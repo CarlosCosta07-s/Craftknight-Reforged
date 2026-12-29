@@ -11,7 +11,7 @@ The intended direction follows the separation used by [Eidos](https://github.com
 
 ## Package format currently enabled
 
-The launcher exposes the engine's community Mods page for this title. A package is a standard **ZIP archive** (`.zip`) with a root `manifest.toml`. The pinned engine also continues to accept the older `.gbamod` extension for compatibility, but the launcher file picker now presents the common `.zip` extension.
+The PC launcher and the in-game **COMMAND → Community Mods** screen can install a standard **ZIP archive** (`.zip`) with a root `manifest.toml`. The runtime now accepts `.zip` as the primary extension and retains `.gbamod` as a legacy compatibility extension.
 
 ```text
 my-community-mod.zip
@@ -76,14 +76,16 @@ The initial package surface is intentionally data-only. Packages cannot contain 
 
 ## Installation and management
 
-1. Open the **Mods** page in the PC launcher.
-2. Choose **Install .zip** and select a community package.
-3. Review its description and features, then enable only the feature you intend to use.
-4. Press **Play** to validate the selected package set and commit it for that session.
+1. Open **COMMAND → Community Mods** while playing the PC version.
+2. Choose **Import ZIP** (or press **I**) and select a community package. The native file dialog filters `.zip` and legacy `.gbamod` archives.
+3. The runtime validates and installs the archive, then stages every feature in that newly imported package as **OFF** before committing it.
+4. Review its description and diagnostics. Enable only the features you intend to use, then choose **Apply changes**.
+
+Packages can also be installed from the PC launcher's **Mods** page before starting the game. The in-game import path refreshes the current session immediately; packages added externally in the launcher while a game is already running are visible after restarting that game.
 
 A package is not automatically trusted merely because it is a ZIP. It must pass the manifest, target, feature, cheat-interpreter, and archive checks. Cheat features are always off by default. The engine also supports backup-required save compatibility declarations; creators must document whether a cheat can affect a save.
 
-The launcher and the in-game COMMAND menu share the same feature provider. Open **COMMAND → Community Mods** to inspect installed features, read package descriptions, toggle features, apply the selection, discard pending changes, or remove a community package. Leaving with unapplied changes asks for confirmation instead of silently discarding them. To remove a package, disable every feature it provides, apply that change, then use **Remove package** and confirm. The action is available by clicking the in-game button or pressing the configured **Select** control; the engine rejects removal while any package feature remains enabled. Installation of new ZIP files remains in the PC launcher; after installing a package there, restart the game before managing it in-game. The in-game manager uses the engine's existing validation and commit path. It does not yet import new files or replace game assets. When the engine marks a feature as potentially changing the save, the in-game manager displays that warning and requires confirmation before staging activation. It also displays the engine's specific validation diagnostics for a selected feature, including resource conflicts and other rejected conditions. Native PC options are never presented as removable mods.
+The launcher and the in-game COMMAND menu share the same feature provider. Open **COMMAND → Community Mods** to inspect installed features, read package descriptions, toggle features, apply the selection, discard pending changes, or remove a community package. Leaving with unapplied changes asks for confirmation instead of silently discarding them. To remove a package, disable every feature it provides, apply that change, then use **Remove package** and confirm. The action is available by clicking the in-game button or pressing the configured **Select** control; the engine rejects removal while any package feature remains enabled. The in-game manager uses the engine's existing validation, archive extraction, diagnostic, and commit paths. It imports ZIP packages directly but does not yet replace game assets. When the engine marks a feature as potentially changing the save, the in-game manager displays that warning and requires confirmation before staging activation. It also displays the engine's specific validation diagnostics for a selected feature, including resource conflicts and other rejected conditions. Native PC options are never presented as removable mods.
 
 ## Planned format expansion
 
