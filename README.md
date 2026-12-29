@@ -275,11 +275,22 @@ A função `update_remaster_sprite_animation_actor_scene` reúne avanço e aplic
 na cena CPU. Ela só confirma o novo relógio quando a pose também foi aplicada
 com sucesso.
 
-O executável principal delega a simulação ao submódulo `gbarecomp`; o código
-local ainda não fornece um evento confiável de movimento ou ação do personagem.
-Por isso, o adaptador de estado do gameplay não está conectado à janela ou ao
-loop principal. Os clipes e suas associações continuam sendo fornecidos
-explicitamente, e o remaster permanece isolado da simulação e dos saves.
+A camada `remaster_gameplay_animation_bridge.*` traduz uma observação explícita
+do gameplay para um clipe do personagem. O perfil associa rótulos verificados
+(`idle`, `walk`, `attack` etc.) a IDs de clipes, possui um estado de fallback
+e reinicia a reprodução quando a chave da cena muda. Cada observação inclui o
+número de frame do jogo e `delta_ms` medido pelo chamador; frames repetidos ou
+fora de ordem são recusados. A alteração do jogador e o cursor de observação
+só são confirmados quando a cena CPU aceita a pose. Essa ponte não deduz estado
+a partir de teclas, proximidade OAM, pixels ou endereços de RAM não verificados.
+
+A integração ao vivo ainda não está ativa: nesta revisão do submódulo
+`gbarecomp`, o PPU possui um observador de apresentação somente leitura, mas
+ele não é exposto ao port por `RunOptions`. O executável local também não
+fornece um evento confiável de movimento ou ação do personagem. Portanto, a
+ponte recebe estados de um sampler externo validado e ainda não é chamada pelo
+loop principal. O remaster permanece isolado da simulação original e dos saves.
+
 
 O importador C++ em `src/remaster/gba_sprite_catalog.*` lê o catálogo OBJ e
 converte a âncora inferior central em posição 3D somente com uma transformação
@@ -482,6 +493,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `tools/compare_remaster_preview.py` | Compara captura GBA e prévia CPU lado a lado sem distorção |
 | `src/remaster/remaster_tilemap.*` | Valida tilemaps capturadas e constrói mesh plano com mapeamento calibrado |
 | `src/remaster/remaster_sprite_animation.*` | Lê e reproduz trilhas OAM `SNANIM01` com duração explícita por frame |
+| `src/remaster/remaster_gameplay_animation_bridge.*` | Liga estados de gameplay verificados a clipes capturados, com fallback e relógio transacional |
 | `docs/MENU_ASSET_MAP.csv` | Inventário dos menus e campos para mapear cada asset |
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
 | `tests/` | Testes do scanner, captura TCP e renderização de BG/OBJ |
