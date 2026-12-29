@@ -104,7 +104,8 @@ constexpr std::size_t kMaximumActorClips=32;
 
 bool valid_actor_clip_id(const std::string& id) noexcept {
     if(id.empty()||id.size()>64)return false;
-    for(const unsigned char character:id) {
+    for(const char raw_character:id) {
+        const unsigned char character=static_cast<unsigned char>(raw_character);
         const bool valid=(character>='a'&&character<='z')||
                          (character>='A'&&character<='Z')||
                          (character>='0'&&character<='9')||
