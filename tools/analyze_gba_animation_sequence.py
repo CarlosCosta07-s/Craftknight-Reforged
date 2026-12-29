@@ -212,9 +212,10 @@ def validate_sprite(sprite: Any, frame_index: int) -> dict[str, Any]:
     return result
 
 
-def load_render_frame(sequence_dir: Path, frame_label: str) -> tuple[dict[str, Any], Path]:
+def load_render_frame(root: Path, sequence_dir: Path, frame_label: str) -> tuple[dict[str, Any], Path]:
     render_dir = sequence_dir / f"{frame_label}-rendered"
     render_path = safe_relative_file(render_dir, f"{frame_label}.render.json", f"{frame_label} render metadata")
+    render_path = safe_build_file(root, render_path, f"{frame_label} render metadata")
     rendered = read_json(render_path, f"{frame_label} render metadata")
     if rendered.get("format_version") != 1 or rendered.get("label") != frame_label:
         raise AnimationAnalysisError(f"{frame_label} render metadata identity is inconsistent")
@@ -261,7 +262,7 @@ def analyze_animation_sequence(
             repo_root, sequence_path.parent, frame_record, expected_index, label, include_ewram
         )
         frame_label = frame_record["label"]
-        rendered, render_path = load_render_frame(sequence_path.parent, frame_label)
+        rendered, render_path = load_render_frame(repo_root, sequence_path.parent, frame_label)
         capture_dimensions = capture["screenshot"]
         if rendered.get("display_mode") not in (0, 1):
             raise AnimationAnalysisError(f"{frame_label} uses an unsupported display mode")
