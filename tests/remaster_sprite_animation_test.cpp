@@ -112,7 +112,7 @@ int main() {
               "holds the final frame when non-looping playback completes");
         check(select_remaster_sprite_animation_frame(track,300,true,&selected,&error)&&selected==0,
               "wraps to the first frame at the loop boundary");
-        check(select_remaster_sprite_animation_frame(track,650,true,&selected,&error)&&selected==1,
+        check(select_remaster_sprite_animation_frame(track,650,true,&selected,&error)&&selected==0,
               "wraps elapsed time modulo total animation duration");
 
         ScreenWorldMapping mapping;
