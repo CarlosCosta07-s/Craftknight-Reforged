@@ -107,10 +107,12 @@ continues to render and run on its native timing; the PC presentation layer
 organizes the same visual material into desktop-friendly screens.
 
 - **Responsive layout:** usable at 16:9, ultrawide, and resizable window sizes;
-  no squashing, accidental cropping, or stretching of pixel art.
+  menus use the host overlay's full 16:9 canvas and remain independent of the
+  GBA's 240x160 gameplay viewport.
 - **Asset fidelity:** preserve the original palette, outline, iconography, and
-  font character. Use nearest-neighbour/integer scaling by default; optional
-  xBR/ScaleFX presentation filters remain user-selectable.
+  font character. Sampling stays nearest-neighbour. Windowed integer fit keeps
+  square pixels; fullscreen fills the monitor, so native 3:2 fallback scenes
+  may have horizontally expanded pixels.
 - **Mouse:** hover feedback, direct row/card selection, scrollable lists,
   tooltips, and explicit confirmation for destructive or irreversible actions.
 - **Keyboard:** visible focus, configurable bindings, predictable Enter/Escape
@@ -171,7 +173,10 @@ persistence policy, and a test before it appears in the menu.
   (`src/command_menu.cpp`, `src/settings_menu.cpp`). Frames, parchment and
   cursor come from the running game; text uses Jersey 15 (OFL), an exception
   authorized by the project owner. Both drive the original menu with normal
-  button presses. Other submenus are still the original screens.
+  button presses. These two PC screens are mandatory built-in components: the
+  in-game Options screen no longer has a switch to disable COMMAND, and the
+  Mods catalog rejects attempts to disable either menu feature. Other submenus
+  are still the original screens.
 - The exact 16 MiB USA ROM identity was verified locally (SHA-1 and CRC32).
 - The scanner found 2,810 LZ77 candidates. In the selected 256-byte to 64-KiB
   range, 722 are 32-byte aligned and 139 are 64-byte aligned; the latter set
