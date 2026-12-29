@@ -1,26 +1,39 @@
 # Launcher redesign
 
-## Visual target
+## Visual direction
 
-The launcher should feel like a PC edition of *Summon Night: Swordcraft Story 2*, not a generic emulator dashboard. The approved concept uses a restrained navy background, warm gold borders and highlights, parchment-colored text, and a strong game-art area.
+The launcher is a game page for a PC release, not a generic emulator settings window. Its visual language takes high-level cues from modern console game hubs: one selected title dominates the screen with its own backdrop, the primary action is immediately visible, and useful game/session details sit in compact supporting cards. It does not reproduce PlayStation or Xbox logos, icons, or exact screen layouts.
 
-The main dashboard is planned around three clear zones:
+The palette is intentionally limited:
 
-- A large game presentation area with the title, PC-port identity, and ROM verification status.
-- A Player 1 controller card with the detected controller, connection state, and Configure action.
-- A persistent footer with the skip-launcher preference, a real build/status label, and the primary Play action.
+- Near-black and deep graphite for the overall canvas.
+- Electric blue for navigation, selected states, outlines, and keyboard/controller focus.
+- Vivid green for the primary Play action and positive states such as a verified ROM or connected controller.
+- White and cool gray for legible text.
 
-The secondary pages retain the existing Settings, Mods, and Assist Tools behavior, but inherit the same palette and visual language. At narrower window sizes, the game-art and controller sections should stack without clipping or compressing controls.
+Gold, parchment, and medieval ornamental frames are not part of the launcher UI. The game's original fantasy identity should come from its own cover, logo, and background artwork rather than decorative UI borders.
 
-## Implemented in this first slice
+## Main game page
 
-- A per-game color file at `assets/launcher/theme_game.ini`.
-- A post-build copy step that stages it as `assets/theme_game.ini`, where the pinned `recomp-ui` launcher already looks for per-game theme overrides.
-- Optional local TGA artwork inputs:
-  - `CRAFTKNIGHT_LAUNCHER_BOXART`: 24-bit or 32-bit TGA copied to `assets/img/boxart.tga`.
-  - `CRAFTKNIGHT_LAUNCHER_BRAND`: 32-bit TGA copied to `assets/img/brand_game.tga`.
+The target page is composed of:
 
-The artwork paths are optional and are not populated with copyrighted game images in the public repository. Supply artwork that you are entitled to use when configuring a local build. Example:
+- A compact top navigation for Jogar, Biblioteca, Configurações, Mods, and Ferramentas.
+- A large hero area for the game's own artwork, title, and port identity.
+- A clear Player 1 controller panel with detected device, connection state, and Configure action.
+- Supporting cards for ROM verification, PC-port information, last session (only when real session data is available), and game options.
+- A persistent bottom action area with the existing skip-launcher preference, truthful build/status information, and a prominent green JOGAR action.
+
+The desktop layout should reflow at smaller window sizes. The hero and controller panel can stack, but buttons and status must remain readable and reachable. The same palette should carry through the Settings, Mods, and Assist Tools pages.
+
+## Implemented
+
+- Per-game palette at `assets/launcher/theme_game.ini`.
+- CMake post-build staging to `assets/theme_game.ini`, read by the pinned `recomp-ui` launcher.
+- Optional local artwork inputs:
+  - `CRAFTKNIGHT_LAUNCHER_BOXART`: local 24-bit or 32-bit TGA staged as `assets/img/boxart.tga`.
+  - `CRAFTKNIGHT_LAUNCHER_BRAND`: local 32-bit TGA staged as `assets/img/brand_game.tga`.
+
+Artwork is not bundled into the public repository. Supply local artwork that you are entitled to use when configuring a build:
 
 ```sh
 cmake -S . -B build \
@@ -28,10 +41,12 @@ cmake -S . -B build \
   -DCRAFTKNIGHT_LAUNCHER_BRAND=/path/to/your/brand.tga
 ```
 
-## Still to implement
+## Remaining renderer work
 
-The palette and optional assets do not, by themselves, create the complete concept layout. The launcher renderer is provided by the pinned `recomp-ui` submodule, while this repository's `src/ui/` code is for in-game PC menus. The next structural slice must therefore change the launcher dashboard renderer through a project-owned extension/fork of that shared UI, rather than trying to reshape the in-game menu code.
+The per-game palette and optional assets are integrated, but they do not by themselves rearrange the launcher into the complete game-page composition. The launcher renderer lives in the pinned `recomp-ui` submodule; this repository's `src/ui/` is used for in-game PC menus. The next implementation step is therefore a project-owned launcher-renderer extension/fork or a clean upstream extension point, not edits to the in-game menu files.
 
-That renderer work must preserve the existing ROM verification and file selection, controller detection/configuration, Settings, Mods, Assist Tools, skip-on-boot persistence, and Play/quit behavior. No placeholder control should be added unless it is connected to a real setting or action.
+That work must preserve the real launcher actions and state: ROM selection and verification, controller discovery/configuration, Settings, Mods, Assist Tools, skip-on-boot persistence, Play, and quit. Any session/build metadata shown must come from real data; omit it rather than display a made-up status or timestamp.
 
-The build/version label in the visual concept is illustrative only; the implementation must display the version supplied by the host, or omit the label when no real version is available.
+## Validation still required
+
+The files are committed, but the rebuilt Windows executable has not yet been launched here. The next visual validation must check wide and narrow windows, missing and verified ROM states, connected and disconnected controllers, keyboard/gamepad focus, and every existing launcher page. The original game startup and save behavior must remain unchanged.
