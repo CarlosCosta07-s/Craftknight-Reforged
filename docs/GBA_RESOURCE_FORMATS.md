@@ -55,16 +55,46 @@ The verified 16 MiB USA image currently yields:
 
 All 810 SC4/SC8 resources have a payload length consistent with one of the three screen-map layout hypotheses above. All 644 CG4/CG8 resources pass the tile-count, tile-data and palette-bound checks. These counts describe containers, not 1,454 independently verified sprites or menu images.
 
-The scanner does not yet establish which SC map uses which CG character resource. It also does not reconstruct screen layering, OAM object grouping, animation frames, tile priority, scene names, or exact runtime load call sites. A tile index and palette-bank histogram is not enough to claim a final asset pair. Those relationships still require correlation with the live VRAM, palette, OAM and screen-state capture from the running game.
+The scanner alone does not establish which SC map uses which CG character
+resource. A tile index and palette-bank histogram is not enough to claim a
+final asset pair. A new capture-correlation pass now checks decoded resource
+bytes against a live capture from the running game:
+
+- The SC payload must occur byte-for-byte in captured VRAM at the active BG
+  screen-base address, not merely somewhere else in VRAM.
+- A CG tile-data range must occur byte-for-byte inside the active BG character
+  address range, at a tile-aligned offset and with matching 4bpp/8bpp depth.
+- CG4 banks are compared only at actual 16-colour palette boundaries in BG
+  or OBJ palette RAM; CG8 palettes are compared at the full 256-colour BG/OBJ
+  palette starts.
+- A possible SC-to-CG pair is emitted only when both resources match the same
+  active BG, the screen's used tile range overlaps the CG range, and required
+  BG palette banks are present.
+
+These are same-capture compatibility candidates, not proof of logical ownership.
+A frame can have unrelated assets resident at once, and resources can be
+partially loaded or transformed before capture. The report keeps byte-match
+evidence, BG number, VRAM offsets, tile ranges and palette-bank IDs separate.
+It still does not reconstruct OAM object grouping, animation frames, exact
+loading routines or every screen layer. OBJ/OAM asset correlation is the next
+independent pass.
 
 ## Local workflow
 
-Install the optional preview dependency, scan the exact user-owned source ROM, and render the decoded character graphics:
+Install the optional preview dependency, scan the exact user-owned source ROM,
+render decoded character graphics, then capture a real screen with the runtime
+debug server enabled (debug.ini, default 127.0.0.1:19842) and correlate it:
 
 ~~~sh
 python -m pip install -r requirements-asset-audit.txt
 python tools/scan_gba_graphics.py path/to/SummonNight2.gba --out build/asset-audit --extract
 python tools/render_gba_tile_atlas.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --out build/asset-audit/previews --mode both --palette-bank 0
+python tools/capture_gba_ui_state.py --label title-screen
+python tools/match_gba_graphics_capture.py --index build/asset-audit/index.json --blocks build/asset-audit/blocks --capture build/ui-captures --out build/asset-audit/title-screen-matches.json
 ~~~
 
-Use --palette-bank 1, 2, and so on to inspect another CG4 bank. A bank must exist in every resource included in the same sheet; if different resources expose different bank counts, lower --max-candidates or render them in separate runs. The preview remains diagnostic: it does not combine the SC map with the correct CG resource or apply OAM/screen composition.
+Use --palette-bank 1, 2, and so on to inspect another CG4 bank. A bank must
+exist in every resource included in the same sheet; if different resources
+expose different bank counts, lower --max-candidates or render them in separate
+runs. The preview remains diagnostic; only the capture matcher constrains
+candidate pairs by active BG register values.
