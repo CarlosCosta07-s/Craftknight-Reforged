@@ -11,18 +11,17 @@ Não é necessário BIOS.
 
 ## Apresentação HD com pixel art nítida
 
-O pacote **Craftknight Pixel-Perfect Presentation 1.2.0** usa como padrão a
-ampliação por pixels inteiros, com amostragem pelo pixel mais próximo
-(*nearest-neighbor*). Assim, os pixels originais continuam quadrados e com
-bordas definidas, sem misturar as cores dos pixels vizinhos.
+A apresentação pixel-perfect é parte do executável nativo do port. A
+ampliação usa amostragem pelo pixel mais próximo (*nearest-neighbor*), mantendo
+as bordas dos pixels nítidas sem misturar as cores vizinhas.
 
 - **Escala inteira:** ligada por padrão. Em janela, usa o maior múltiplo
   inteiro que cabe; em tela cheia, mantém a amostragem nearest-neighbor e
   preenche a área do monitor.
 - **Filtro linear:** desligado por padrão; pixels vizinhos não são misturados.
-- **xBR / ScaleFX:** filtros suavizadores opcionais e desligados por padrão.
-- **Widescreen:** ativado por padrão para a exploração quando o mapa completo
-  do jogo pode ser validado. A área lógica 284x160 tem proporção 16:9.
+- **Widescreen:** ligado por padrão e controlado em **Options → Video & Audio
+  → Aspect ratio**. Nas cenas de exploração com mapas validados, a área lógica
+  284x160 tem proporção 16:9.
 
 Em tela cheia 16:9, a área de apresentação não deixa bordas externas. Quando
 uma cena não possui margens de mapa verificadas e permanece em 240x160, o
@@ -31,8 +30,10 @@ mais largos que altos. Para pixels geometricamente quadrados, use o campo
 284x160 validado. Em janela, a escala inteira estrita continua preservando os
 blocos quadrados e pode deixar espaço livre ao redor.
 
-O pacote não redesenha os recursos do GBA nem inventa detalhes que não existem
-na arte original. A ROM, lógica, colisões e salvamentos permanecem inalterados.
+O renderer não redesenha os recursos do GBA nem inventa detalhes que não
+existem na arte original. A ROM, lógica, colisões e salvamentos permanecem
+inalterados. As preferências do port são gravadas em
+`craftknight-settings.ini`, separadas do save do jogo.
 
 Veja **[docs/HD_REMASTER.md](docs/HD_REMASTER.md)** para os critérios e limites
 da apresentação pixel-perfect.
@@ -137,15 +138,19 @@ Consulte **[docs/LAUNCHER_REDESIGN.md](docs/LAUNCHER_REDESIGN.md)**. A capa pode
 
 ### Modernização de menus
 
-A modernização completa dos menus será feita com os tiles, sprites, paletas,
-fontes e elementos originais do jogo, extraídos localmente da ROM validada.
+A modernização completa dos menus será parte do executável nativo e será feita
+com tiles, sprites, paletas, fontes e elementos originais do jogo, extraídos
+localmente da ROM validada.
 
 **Exceção autorizada:** os menus PC (COMMAND e Options) usam a fonte
 [Jersey 15](third_party/jersey15/OFL.txt) (SIL Open Font License), por decisão do
 dono do projeto. Molduras, fundos, sprites e cursor continuam vindo do jogo. A
 exceção vale só para o texto desses menus, não para o remaster.
 O objetivo é reorganizá-los para PC com navegação por mouse, teclado e controle,
-sem mudar a lógica do jogo ou os dados do salvamento.
+sem mudar a lógica do jogo ou os dados do salvamento. COMMAND, Options,
+widescreen, dificuldade e navegação por mouse são recursos compilados no port:
+não exigem pacote, mod ou plugin instalado. O launcher não administra essas
+opções; elas ficam dentro do próprio jogo.
 
 A auditoria tem três partes: scanner LZ77, pré-visualização de tiles em
 4bpp/8bpp e captura do estado gráfico ao vivo pelo TCP de diagnóstico do runtime.
@@ -425,13 +430,13 @@ nota de semelhança artificial.
 
 ## Tela 16:9
 
-O pacote inicia **Widescreen 16:9** ligado por padrão. Na exploração,
-quando os mapas completos passam na validação, o campo de visão vai de 240 para
-284 pixels e revela conteúdo lateral real do jogo. Em cenas sem margem segura,
-o renderer mantém o conteúdo nativo; em tela cheia a saída ainda preenche o
-monitor com nearest-neighbor, o que pode alargar pixels horizontalmente nessa
-cena de fallback. A expansão de cenário precisa de validação visual em mais
-áreas antes de ser considerada completa.
+**Options → Video & Audio → Aspect ratio** controla o Widescreen 16:9 nativo.
+Ele vem ligado por padrão. Na exploração, quando os mapas completos passam na
+validação, o campo de visão vai de 240 para 284 pixels e revela conteúdo lateral
+real do jogo. Em cenas sem margem segura, o renderer mantém o conteúdo nativo;
+em tela cheia a saída preenche o monitor com nearest-neighbor, o que pode
+alargar pixels horizontalmente nesse fallback. A expansão ainda precisa de
+validação visual em mais áreas.
 
 Notas de engenharia reversa: registros das camadas em `0x03002990`, `0x34` bytes
 por fundo: `+0x00` flags, `+0x04` largura/altura do mapa, `+0x08` câmera,
@@ -439,7 +444,8 @@ por fundo: `+0x00` flags, `+0x04` largura/altura do mapa, `+0x08` câmera,
 
 ## Modo difícil
 
-Opção em **Mods → Gameplay → Hard Mode**, desligada por padrão. A ROM não é alterada.
+Opção nativa em **Options → Gameplay → Difficulty**. Normal é o padrão; Hard e
+Very Hard são modos oficiais do port. A ROM não é alterada.
 
 | Nível | Dano que você recebe | Dano que os inimigos recebem |
 |---|---|---|
