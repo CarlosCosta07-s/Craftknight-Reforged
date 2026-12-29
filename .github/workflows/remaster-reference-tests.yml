@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - "src/remaster/**"
+      - "src/community_mods_menu.cpp"
+      - "src/command_menu.cpp"
+      - "src/main.cpp"
+      - "src/ui/**"
+      - "README.md"
+      - "docs/COMMUNITY_MODS.md"
       - "patches/**"
       - "build.sh"
       - ".gitmodules"
@@ -17,6 +23,13 @@ on:
     branches: [main]
     paths:
       - "src/remaster/**"
+      - "src/community_mods_menu.cpp"
+      - "src/command_menu.cpp"
+      - "src/main.cpp"
+      - "src/ui/**"
+      - "README.md"
+      - "docs/COMMUNITY_MODS.md"
+      - "patches/**"
       - "tests/**"
       - "tools/**"
       - "requirements-asset-audit.txt"
