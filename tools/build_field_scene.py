@@ -235,10 +235,13 @@ def is_wood(card: Image.Image) -> bool:
 
 
 def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
-          pitch_deg: float) -> None:
+          pitch_deg: float, shape_pitch_deg: float | None = None) -> None:
+    """shape_pitch_deg fixes the geometry while the camera tilts (default: pitch_deg)."""
+    shape = pitch_deg if shape_pitch_deg is None else shape_pitch_deg
     if not math.isfinite(yaw_deg):
         raise ValueError("camera yaw must be finite")
-    stretch, rise = camera_pitch_basis(pitch_deg)
+    camera_pitch_basis(pitch_deg)  # rejects an invalid camera pitch
+    stretch, rise = camera_pitch_basis(shape)
     config = load_area_config(area)
     heights = Heights(config["heights"])
     out.mkdir(parents=True, exist_ok=True)
@@ -352,7 +355,7 @@ def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
     # Trees and wooden pieces are solids standing on their lowest row. The
     # front view from the original camera is still the original graphic: depth
     # is added along that camera's view, which does not move anything on screen.
-    reference = math.radians(pitch_deg)  # the pitch the shapes are built for
+    reference = math.radians(shape)      # the pitch the shapes are built for
     view = (0.0, -math.sin(reference), math.cos(reference))
 
     def solid(name: str, image: Image.Image, left: int, top: int,
@@ -454,9 +457,12 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--yaw", type=float, default=0.0)
     parser.add_argument("--pitch", type=float, default=DEFAULT_PITCH_DEGREES)
+    parser.add_argument("--shape-pitch", type=float,
+                        help="keep the geometry built for this pitch, so --pitch only moves the camera")
     args = parser.parse_args()
     try:
-        build(args.map, args.area, args.render, args.out, args.yaw, args.pitch)
+        build(args.map, args.area, args.render, args.out, args.yaw, args.pitch,
+              args.shape_pitch)
     except ValueError as exc:
         parser.error(str(exc))
     return 0

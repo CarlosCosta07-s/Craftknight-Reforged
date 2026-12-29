@@ -394,7 +394,9 @@ them unambiguously), invalid cliff/ramp intervals, zero-height ramps, missing
 blend references and cyclic blend dependencies. This prevents malformed area
 files from failing later as division-by-zero or unbounded recursion during
 scene construction. The `--pitch` argument now drives both the terrain projection
-factors and camera direction; valid pitch values are 1 through 89 degrees.
+factors and camera direction; valid pitch values are 1 through 89 degrees. Pass
+`--shape-pitch 40` to keep the geometry fixed while `--pitch` only tilts the
+camera, as a real 3D view needs.
 
 **Relief.** `tools/remaster_areas/<area>.json` describes by hand, in map pixels,
 which parts are raised: cliffs, ramps and faces hanging under floating
