@@ -297,15 +297,23 @@ def render_pair(
 
     screen_raw = _resource_path(blocks_dir, screen_record).read_bytes()
     graphics_raw = _resource_path(blocks_dir, graphics_record).read_bytes()
+    graphics_match = next(
+        (
+            item for item in matches.get("matched_character_graphics", [])
+            if isinstance(item, dict)
+            and str(item.get("rom_offset", "")).upper() == graphics_rom_offset.upper()
+        ),
+        None,
+    )
+    if graphics_match is None:
+        raise ResourcePairError("selected CG resource has no capture match record")
+
     image, metadata = compose_resource_pair(
         screen_raw,
         screen_record.get("resource", {}),
         graphics_raw,
         graphics_record.get("resource", {}),
-        next(
-            item for item in matches.get("matched_character_graphics", [])
-            if item.get("rom_offset", "").upper() == graphics_rom_offset.upper()
-        ),
+        graphics_match,
         candidate,
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
