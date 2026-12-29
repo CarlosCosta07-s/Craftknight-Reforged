@@ -6,6 +6,18 @@ from tools.patch_launcher_ui import MARKER, PatchError, patch_source_text
 class LauncherDashboardPatchTests(unittest.TestCase):
     def setUp(self):
         self.source = """#include <algorithm>
+void draw_launcher_navigation(LauncherModel* m) {
+            const int count = 1 + (m->mods ? 1 : 0) +
+                              (launcher_model_custom_content_available(m) ? 1 : 0) +
+                              (m->has_assist_tools ? 1 : 0) +
+                              ((m->credits_text && m->credits_text[0]) ? 1 : 0);
+            if (m->mods) {
+                ImGui::SameLine(0, gap);
+                if (rui_mods_button(launcher_model_can_open_mods(m),
+                                    ui_text("Mods"), ImVec2(w, px(34))))
+                    launcher_model_set_view(m, LNG_VIEW_MODS);
+            }
+}
 void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {
     const SystemProfile* prof = (const SystemProfile*)m->profile;
     const LauncherPanel* game_p = find_composed(prof->panels_dashboard, "game", m);
@@ -27,6 +39,14 @@ void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {
         self.assertIn("logical_w >= 980", patched)
         self.assertIn("available_w * 0.62f", patched)
         self.assertLess(patched.index(MARKER), patched.index("draw_original_layout()"))
+
+    def test_native_launcher_hides_mods_navigation_and_spacing(self):
+        patched = patch_source_text(self.source)
+        self.assertIn("#if !defined(CRAFTKNIGHT_GAME_HUB_LAYOUT)", patched)
+        self.assertIn("#if defined(CRAFTKNIGHT_GAME_HUB_LAYOUT)", patched)
+        self.assertIn("rui_mods_button", patched)  # retained only for other builds
+        native = patched.split("#if defined(CRAFTKNIGHT_GAME_HUB_LAYOUT)", 1)[1]
+        self.assertNotIn("(m->mods ? 1 : 0)", native.split("#else", 1)[0])
 
     def test_patch_is_idempotent(self):
         once = patch_source_text(self.source)
