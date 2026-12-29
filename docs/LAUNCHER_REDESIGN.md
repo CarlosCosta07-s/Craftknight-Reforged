@@ -2,7 +2,7 @@
 
 ## Visual direction
 
-The launcher is a game page for a PC release, not a generic emulator settings window. Its visual language takes high-level cues from modern console game hubs: one selected title dominates the screen with its own backdrop, the primary action is immediately visible, and useful game/session details sit in compact supporting cards. It does not reproduce PlayStation or Xbox logos, icons, or exact screen layouts.
+The launcher is a game page for a PC release, not a generic emulator settings window. Its visual direction takes high-level cues from the game-detail pages on PlayStation 5, Xbox Series X|S, and Steam: one selected title dominates the screen with its own artwork, the primary action is immediately visible, and useful game/session details sit in compact supporting cards. It does not reproduce platform logos, icons, or exact screen layouts.
 
 The palette is intentionally limited:
 
@@ -17,11 +17,11 @@ Gold, parchment, and medieval ornamental frames are not part of the launcher UI.
 
 The target page is composed of:
 
-- A compact top navigation for Jogar, Biblioteca, Configurações, Mods, and Ferramentas.
-- A large hero area for the game's own artwork, title, and port identity.
-- A clear Player 1 controller panel with detected device, connection state, and Configure action.
-- Supporting cards for ROM verification, PC-port information, last session (only when real session data is available), and game options.
-- A persistent bottom action area with the existing skip-launcher preference, truthful build/status information, and a prominent green JOGAR action.
+- A compact top navigation for Jogar, Configurações, Mods, and Ferramentas. A separate library browser is outside this single-game launcher's current scope.
+- A large hero area for the game's own artwork, title, and PC-port identity.
+- A clear Player 1 controller panel with the detected device, connection state, and Configure action.
+- Supporting information for ROM verification, PC-port status, and game/session details only when those values are available from the runtime.
+- A persistent bottom action area with the existing skip-launcher preference and a prominent green JOGAR action.
 
 The desktop layout should reflow at smaller window sizes. The hero and controller panel can stack, but buttons and status must remain readable and reachable. The same palette should carry through the Settings, Mods, and Assist Tools pages.
 
