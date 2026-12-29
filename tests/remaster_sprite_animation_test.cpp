@@ -284,6 +284,48 @@ int main() {
               actor_player.active_clip_id=="walk"&&actor_player.elapsed_ms==0,
               "rejects unknown clip IDs without mutating player state");
 
+
+        Scene controlled_scene;
+        controlled_scene.sprites.push_back(unrelated);
+        RemasterSpriteAnimationActorPlayer scene_player;
+        check(select_remaster_sprite_animation_actor_clip(
+                  actor_clips,400,"idle",true,&scene_player,&error)&&
+              update_remaster_sprite_animation_actor_scene(
+                  actor_clips,0,mapping,&scene_player,&controlled_scene,&error),
+              "updates actor playback and applies the pose to the CPU scene in one operation");
+        check(controlled_scene.sprites.size()==3&&
+              scene_player.active_clip_id=="idle"&&scene_player.elapsed_ms==0,
+              "scene integration adds actor parts and commits the selected player state");
+        check(update_remaster_sprite_animation_actor_scene(
+                  actor_clips,100,mapping,&scene_player,&controlled_scene,&error)&&
+              scene_player.elapsed_ms==100,
+              "scene integration advances the actor and replaces its previous sprite IDs");
+        const auto scene_actor_part=std::find_if(
+            controlled_scene.sprites.begin(),controlled_scene.sprites.end(),
+            [](const PixelSprite& current){return current.id==77;});
+        check(scene_actor_part!=controlled_scene.sprites.end()&&
+              scene_actor_part->texture.texels[0].r==70,
+              "scene integration presents the selected captured animation frame");
+
+        Scene invalid_controlled_scene;
+        invalid_controlled_scene.sprites.push_back(unrelated);
+        invalid_controlled_scene.sprites.push_back(unrelated);
+        RemasterSpriteAnimationActorPlayer atomic_player=scene_player;
+        const RemasterSpriteAnimationActorPlayer player_before_failed_tick=atomic_player;
+        check(!update_remaster_sprite_animation_actor_scene(
+                  actor_clips,50,mapping,&atomic_player,&invalid_controlled_scene,&error),
+              "rejects scene integration when the target scene has duplicate IDs");
+        check(atomic_player.elapsed_ms==player_before_failed_tick.elapsed_ms&&
+              atomic_player.active_clip_id==player_before_failed_tick.active_clip_id&&
+              invalid_controlled_scene.sprites.size()==2,
+              "keeps actor clock and scene unchanged when applying a pose fails");
+        check(!update_remaster_sprite_animation_actor_scene(
+                  actor_clips,0,mapping,nullptr,&controlled_scene,&error),
+              "rejects scene integration with a null player");
+        check(!update_remaster_sprite_animation_actor_scene(
+                  actor_clips,0,mapping,&scene_player,nullptr,&error),
+              "rejects scene integration with a null target scene");
+
         std::vector<RemasterSpriteAnimationActorClip> duplicate_clip_ids=actor_clips;
         duplicate_clip_ids[1].id="idle";
         check(!select_remaster_sprite_animation_actor_clip(
