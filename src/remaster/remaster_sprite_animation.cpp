@@ -1,0 +1,346 @@
+#include "remaster_sprite_animation.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <fstream>
+#include <limits>
+#include <set>
+#include <tuple>
+#include <utility>
+
+namespace craftknight::remaster {
+namespace {
+
+constexpr std::array<std::uint8_t,20> kExpectedRomSha1{{
+    0xCB,0xC4,0x38,0x2B,0x1F,0xF2,0xE1,0xB2,0xD3,0x11,
+    0x2A,0xE8,0xFB,0xF2,0x90,0xAE,0xCA,0x66,0x21,0x21
+}};
+constexpr std::uint16_t kMaximumTracks=128;
+constexpr std::uint16_t kMaximumFramesPerTrack=120;
+constexpr std::uint32_t kMaximumTotalFrames=4096;
+constexpr std::uint64_t kMaximumPackBytes=64u*1024u*1024u;
+
+void set_error(std::string* error,const char* message) {
+    if(error)*error=message;
+}
+bool read_exact(std::istream& input,char* data,std::size_t size) {
+    return size==0||static_cast<bool>(input.read(data,static_cast<std::streamsize>(size)));
+}
+bool read_u8(std::istream& input,std::uint8_t* value) {
+    char raw=0;
+    if(!read_exact(input,&raw,1))return false;
+    *value=static_cast<std::uint8_t>(static_cast<unsigned char>(raw));
+    return true;
+}
+bool read_u16(std::istream& input,std::uint16_t* value) {
+    std::uint8_t lo=0,hi=0;
+    if(!read_u8(input,&lo)||!read_u8(input,&hi))return false;
+    *value=static_cast<std::uint16_t>(lo|(static_cast<std::uint16_t>(hi)<<8));
+    return true;
+}
+bool read_u32(std::istream& input,std::uint32_t* value) {
+    std::uint16_t lo=0,hi=0;
+    if(!read_u16(input,&lo)||!read_u16(input,&hi))return false;
+    *value=static_cast<std::uint32_t>(lo)|(static_cast<std::uint32_t>(hi)<<16);
+    return true;
+}
+bool read_i16(std::istream& input,std::int16_t* value) {
+    std::uint16_t raw=0;
+    if(!read_u16(input,&raw))return false;
+    const std::int32_t signed_value=(raw&0x8000u)!=0
+        ? static_cast<std::int32_t>(raw)-65536
+        : static_cast<std::int32_t>(raw);
+    *value=static_cast<std::int16_t>(signed_value);
+    return true;
+}
+bool finite(Vec3 value) noexcept {
+    return std::isfinite(value.x)&&std::isfinite(value.y)&&std::isfinite(value.z);
+}
+bool valid_frame(const RemasterSpriteAnimationFrame& frame) noexcept {
+    if(frame.duration_ms==0||frame.duration_ms>60000||
+       frame.screen_x < -256||frame.screen_x > 255||
+       frame.screen_y < -96||frame.screen_y > 159||
+       frame.texture.width==0||frame.texture.width>64||
+       frame.texture.height==0||frame.texture.height>64||
+       frame.tile_number>1023||frame.priority>3)return false;
+    if(frame.color_depth==4) {
+        if(frame.palette_bank>15)return false;
+    } else if(frame.color_depth==8) {
+        if(frame.palette_bank!=255)return false;
+    } else {
+        return false;
+    }
+    const std::uint64_t pixel_count=
+        static_cast<std::uint64_t>(frame.texture.width)*frame.texture.height;
+    return pixel_count<=4096&&pixel_count==frame.texture.texels.size();
+}
+bool validate_track(const RemasterSpriteAnimationTrack& track,
+                    std::uint64_t* total_duration) noexcept {
+    if(track.oam_index>=128||track.segment==0||
+       track.frames.size()<2||track.frames.size()>kMaximumFramesPerTrack)
+        return false;
+    std::uint64_t duration=0;
+    std::uint16_t previous=0;
+    bool first=true;
+    for(const RemasterSpriteAnimationFrame& frame:track.frames) {
+        if(!valid_frame(frame))return false;
+        if(!first&&frame.source_frame_index!=static_cast<std::uint16_t>(previous+1u))
+            return false;
+        first=false;
+        previous=frame.source_frame_index;
+        if(duration>std::numeric_limits<std::uint64_t>::max()-frame.duration_ms)
+            return false;
+        duration+=frame.duration_ms;
+    }
+    if(duration==0)return false;
+    if(total_duration)*total_duration=duration;
+    return true;
+}
+}  // namespace
+
+bool load_remaster_sprite_animation_catalog(
+    const std::string& path,
+    RemasterSpriteAnimationCatalog* output,
+    std::string* error) {
+    if(output==nullptr) {
+        set_error(error,"sprite animation catalog output pointer is null");
+        return false;
+    }
+    std::ifstream input(path,std::ios::binary);
+    if(!input) {
+        set_error(error,"could not open sprite animation catalog");
+        return false;
+    }
+    input.seekg(0,std::ios::end);
+    const std::streamoff file_size=input.tellg();
+    if(file_size<32||static_cast<std::uint64_t>(file_size)>kMaximumPackBytes) {
+        set_error(error,"sprite animation catalog size is invalid");
+        return false;
+    }
+    input.seekg(0,std::ios::beg);
+
+    char magic[8]{};
+    std::uint16_t version=0,track_count=0;
+    if(!read_exact(input,magic,sizeof(magic))||
+       std::memcmp(magic,kRemasterSpriteAnimationMagic,sizeof(magic))!=0||
+       !read_u16(input,&version)||!read_u16(input,&track_count)) {
+        set_error(error,"sprite animation catalog header is invalid");
+        return false;
+    }
+    if(version!=kRemasterSpriteAnimationVersion||track_count==0||
+       track_count>kMaximumTracks) {
+        set_error(error,"sprite animation catalog version or track count is unsupported");
+        return false;
+    }
+
+    std::array<std::uint8_t,20> rom_sha1{};
+    char digest[20]{};
+    if(!read_exact(input,digest,sizeof(digest))) {
+        set_error(error,"sprite animation catalog ROM identity is truncated");
+        return false;
+    }
+    for(std::size_t index=0;index<rom_sha1.size();++index) {
+        rom_sha1[index]=static_cast<std::uint8_t>(
+            static_cast<unsigned char>(digest[index]));
+    }
+    if(rom_sha1!=kExpectedRomSha1) {
+        set_error(error,"sprite animation catalog belongs to a different ROM");
+        return false;
+    }
+
+    RemasterSpriteAnimationCatalog parsed;
+    parsed.source_rom_sha1="cbc4382b1fff2e1b2d3112ae8fbf290aec662121";
+    parsed.tracks.reserve(track_count);
+    std::set<std::pair<std::uint8_t,std::uint8_t>> seen_tracks;
+    std::uint32_t total_frames=0;
+
+    for(std::uint16_t track_index=0;track_index<track_count;++track_index) {
+        std::uint8_t oam_index=0,segment=0;
+        std::uint16_t frame_count=0;
+        if(!read_u8(input,&oam_index)||!read_u8(input,&segment)||
+           !read_u16(input,&frame_count)) {
+            set_error(error,"sprite animation track header is truncated");
+            return false;
+        }
+        if(oam_index>=128||segment==0||frame_count<2||
+           frame_count>kMaximumFramesPerTrack||
+           !seen_tracks.insert({oam_index,segment}).second||
+           total_frames>kMaximumTotalFrames-frame_count) {
+            set_error(error,"sprite animation track metadata is invalid or duplicated");
+            return false;
+        }
+        total_frames+=frame_count;
+        RemasterSpriteAnimationTrack track;
+        track.oam_index=oam_index;
+        track.segment=segment;
+        track.frames.reserve(frame_count);
+
+        for(std::uint16_t frame_index=0;frame_index<frame_count;++frame_index) {
+            RemasterSpriteAnimationFrame frame;
+            std::uint8_t flags=0;
+            std::uint32_t pixel_bytes=0;
+            if(!read_u16(input,&frame.source_frame_index)||
+               !read_u32(input,&frame.duration_ms)||
+               !read_i16(input,&frame.screen_x)||
+               !read_i16(input,&frame.screen_y)||
+               !read_u16(input,&frame.texture.width)||
+               !read_u16(input,&frame.texture.height)||
+               !read_u16(input,&frame.tile_number)||
+               !read_u8(input,&frame.priority)||
+               !read_u8(input,&frame.color_depth)||
+               !read_u8(input,&frame.palette_bank)||
+               !read_u8(input,&flags)||
+               !read_u32(input,&pixel_bytes)) {
+                set_error(error,"sprite animation frame header is truncated");
+                return false;
+            }
+            if((flags&~std::uint8_t{3})!=0) {
+                set_error(error,"sprite animation frame contains unknown flip flags");
+                return false;
+            }
+            frame.flip_x=(flags&1u)!=0;
+            frame.flip_y=(flags&2u)!=0;
+            const std::uint64_t pixels=
+                static_cast<std::uint64_t>(frame.texture.width)*frame.texture.height;
+            if(pixels==0||pixels>4096||pixel_bytes!=pixels*4u) {
+                set_error(error,"sprite animation frame RGBA byte count is invalid");
+                return false;
+            }
+            frame.texture.texels.resize(static_cast<std::size_t>(pixels));
+            for(Rgba8& pixel:frame.texture.texels) {
+                std::uint8_t rgba[4]{};
+                if(!read_u8(input,&rgba[0])||!read_u8(input,&rgba[1])||
+                   !read_u8(input,&rgba[2])||!read_u8(input,&rgba[3])) {
+                    set_error(error,"sprite animation frame RGBA payload is truncated");
+                    return false;
+                }
+                pixel={rgba[0],rgba[1],rgba[2],rgba[3]};
+            }
+            if(!valid_frame(frame)) {
+                set_error(error,"sprite animation frame metadata is invalid");
+                return false;
+            }
+            if(!track.frames.empty()&&
+               frame.source_frame_index!=static_cast<std::uint16_t>(
+                   track.frames.back().source_frame_index+1u)) {
+                set_error(error,"sprite animation source frames are not consecutive");
+                return false;
+            }
+            track.total_duration_ms+=frame.duration_ms;
+            track.frames.push_back(std::move(frame));
+        }
+        std::uint64_t validated_duration=0;
+        if(!validate_track(track,&validated_duration)||
+           validated_duration!=track.total_duration_ms) {
+            set_error(error,"sprite animation track duration or frame order is invalid");
+            return false;
+        }
+        parsed.tracks.push_back(std::move(track));
+    }
+
+    if(input.peek()!=std::char_traits<char>::eof()) {
+        set_error(error,"sprite animation catalog contains unexpected trailing bytes");
+        return false;
+    }
+    *output=std::move(parsed);
+    if(error)error->clear();
+    return true;
+}
+
+bool select_remaster_sprite_animation_frame(
+    const RemasterSpriteAnimationTrack& track,
+    std::uint64_t elapsed_ms,
+    bool loop,
+    std::size_t* frame_index,
+    std::string* error) {
+    if(frame_index==nullptr) {
+        set_error(error,"sprite animation frame index output pointer is null");
+        return false;
+    }
+    std::uint64_t total_duration=0;
+    if(!validate_track(track,&total_duration)) {
+        set_error(error,"sprite animation track is invalid");
+        return false;
+    }
+    std::uint64_t position=elapsed_ms;
+    if(loop) {
+        position%=total_duration;
+    } else if(position>=total_duration) {
+        *frame_index=track.frames.size()-1u;
+        if(error)error->clear();
+        return true;
+    }
+    for(std::size_t index=0;index<track.frames.size();++index) {
+        const std::uint64_t duration=track.frames[index].duration_ms;
+        if(position<duration) {
+            *frame_index=index;
+            if(error)error->clear();
+            return true;
+        }
+        position-=duration;
+    }
+    set_error(error,"sprite animation frame selection reached an invalid duration boundary");
+    return false;
+}
+
+bool instantiate_remaster_animated_sprite(
+    const RemasterSpriteAnimationTrack& track,
+    std::uint32_t sprite_id,
+    std::uint64_t elapsed_ms,
+    bool loop,
+    const ScreenWorldMapping& mapping,
+    PixelSprite* output,
+    std::uint16_t* source_frame_index,
+    std::string* error) {
+    if(output==nullptr) {
+        set_error(error,"animated pixel sprite output pointer is null");
+        return false;
+    }
+    if(sprite_id==0||!validate_screen_world_mapping(mapping,error)) {
+        set_error(error,"animated sprite id or calibrated screen mapping is invalid");
+        return false;
+    }
+    std::size_t selected=0;
+    if(!select_remaster_sprite_animation_frame(
+           track,elapsed_ms,loop,&selected,error))return false;
+    const RemasterSpriteAnimationFrame& frame=track.frames[selected];
+    const float foot_x=static_cast<float>(frame.screen_x)+
+                       static_cast<float>(frame.texture.width)*0.5f;
+    const float foot_y=static_cast<float>(frame.screen_y)+
+                       static_cast<float>(frame.texture.height);
+    const Vec3 x=mapping.world_per_screen_x;
+    const Vec3 y=mapping.world_per_screen_y;
+    const Vec3 foot{
+        mapping.world_at_screen_origin.x+x.x*foot_x+y.x*foot_y,
+        mapping.world_at_screen_origin.y+x.y*foot_x+y.y*foot_y,
+        mapping.world_at_screen_origin.z+x.z*foot_x+y.z*foot_y
+    };
+    const float scale=mapping.world_units_per_texture_texel;
+    const float world_width=static_cast<float>(frame.texture.width)*scale;
+    const float world_height=static_cast<float>(frame.texture.height)*scale;
+    if(!finite(foot)||!std::isfinite(scale)||scale<=0.0f||scale>2.0f||
+       !std::isfinite(world_width)||!std::isfinite(world_height)||
+       world_width>128.0f||world_height>128.0f) {
+        set_error(error,"animated sprite world transform or dimensions are invalid");
+        return false;
+    }
+
+    PixelSprite sprite;
+    sprite.id=sprite_id;
+    sprite.texture=frame.texture;
+    sprite.foot_position=foot;
+    sprite.world_width=world_width;
+    sprite.world_height=world_height;
+    sprite.priority=frame.priority;
+    sprite.oam_index=track.oam_index;
+    sprite.flip_x=frame.flip_x;
+    sprite.flip_y=frame.flip_y;
+    *output=std::move(sprite);
+    if(source_frame_index)*source_frame_index=frame.source_frame_index;
+    if(error)error->clear();
+    return true;
+}
+
+}  // namespace craftknight::remaster
