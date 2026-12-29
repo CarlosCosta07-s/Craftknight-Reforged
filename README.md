@@ -16,19 +16,20 @@ ampliação por pixels inteiros, com amostragem pelo pixel mais próximo
 (*nearest-neighbor*). Assim, os pixels originais continuam quadrados e com
 bordas definidas, sem misturar as cores dos pixels vizinhos.
 
-- **Escala inteira:** ligada por padrão; cada pixel da imagem lógica vira um
-  bloco uniforme de pixels na tela.
-- **Filtro linear:** desligado por padrão.
+- **Escala inteira:** ligada por padrão. Em janela, usa o maior múltiplo
+  inteiro que cabe; em tela cheia, mantém a amostragem nearest-neighbor e
+  preenche a área do monitor.
+- **Filtro linear:** desligado por padrão; pixels vizinhos não são misturados.
 - **xBR / ScaleFX:** filtros suavizadores opcionais e desligados por padrão.
-  Eles podem arredondar ou suavizar os contornos, portanto não são o modo
-  recomendado para a apresentação pixel-perfect.
-- **Proporção preservada:** quando a tela não comporta uma escala inteira que
-  preencha toda a área, aparecem barras pretas em vez de esticar a imagem.
+- **Widescreen:** ativado por padrão para a exploração quando o mapa completo
+  do jogo pode ser validado. A área lógica 284x160 tem proporção 16:9.
 
-Exemplos em 1080p: a tela original 240x160 é apresentada em 1440x960 (6x);
-a exploração 284x160, quando o modo 16:9 está habilitado e validado, em
-1704x960 (6x). A imagem pode não preencher toda a tela, mas os pixels ficam
-uniformes e nítidos.
+Em tela cheia 16:9, a área de apresentação não deixa bordas externas. Quando
+uma cena não possui margens de mapa verificadas e permanece em 240x160, o
+fallback horizontal ocupa o monitor com nearest-neighbor, mas os pixels ficam
+mais largos que altos. Para pixels geometricamente quadrados, use o campo
+284x160 validado. Em janela, a escala inteira estrita continua preservando os
+blocos quadrados e pode deixar espaço livre ao redor.
 
 O pacote não redesenha os recursos do GBA nem inventa detalhes que não existem
 na arte original. A ROM, lógica, colisões e salvamentos permanecem inalterados.
@@ -424,11 +425,13 @@ nota de semelhança artificial.
 
 ## Tela 16:9
 
-Opção em **Mods → Graphics → Widescreen 16:9**, desligada por padrão. Nas cenas
-de exploração o campo de visão vai de 240 para 284 pixels, com o cenário lido do
-mapa completo do próprio jogo (nada é esticado). Combates, menus e abertura
-ficam com barras pretas. Personagens fora da área original podem surgir só
-quando entram nela. Testado apenas na primeira área, até o primeiro combate.
+O pacote inicia **Widescreen 16:9** ligado por padrão. Na exploração,
+quando os mapas completos passam na validação, o campo de visão vai de 240 para
+284 pixels e revela conteúdo lateral real do jogo. Em cenas sem margem segura,
+o renderer mantém o conteúdo nativo; em tela cheia a saída ainda preenche o
+monitor com nearest-neighbor, o que pode alargar pixels horizontalmente nessa
+cena de fallback. A expansão de cenário precisa de validação visual em mais
+áreas antes de ser considerada completa.
 
 Notas de engenharia reversa: registros das camadas em `0x03002990`, `0x34` bytes
 por fundo: `+0x00` flags, `+0x04` largura/altura do mapa, `+0x08` câmera,
