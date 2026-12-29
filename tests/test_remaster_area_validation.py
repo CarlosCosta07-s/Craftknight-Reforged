@@ -126,6 +126,19 @@ class RemasterAreaValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(AreaValidationError, "integer pixel"):
             validate_area_config(profile)
 
+    def test_rejects_hanging_top_outside_region(self):
+        profile = valid_profile()
+        profile["heights"].append({
+            "name": "ledge", "x": [30, 40], "y": [0, 20],
+            "kind": "hanging", "top": 20,
+        })
+        with self.assertRaisesRegex(AreaValidationError, "inside the region"):
+            validate_area_config(profile)
+
+    def test_rejects_non_object_profile_root(self):
+        with self.assertRaisesRegex(AreaValidationError, "JSON object"):
+            validate_area_config([])
+
 
 if __name__ == "__main__":
     unittest.main()
