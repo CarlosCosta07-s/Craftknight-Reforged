@@ -20,11 +20,11 @@ A photographed monitor can add camera blur, reflections, exposure bloom, and moi
 
 ## Current implementation
 
-The base renderer already defaults to nearest texture sampling (`linear_filter = false`). The previous package 1.1.0 incorrectly enabled xBR 4x by default, which softened pixel-art contours. Package 1.2.0 keeps the optional smoothing feature disabled.
+The native renderer defaults to nearest texture sampling (`linear_filter = false`) and integer scaling. There is no package or plugin dependency for the default display path.
 
-Game-specific engine patches default `integer_scale` to true. In windowed mode that selects the largest whole-number fit. In fullscreen mode a separate patch uses the complete drawable rectangle while keeping the texture sampler nearest-neighbor; this is the no-outer-bars mode requested for the PC port. The in-game Options menu keeps the setting for players who prefer strict integer fit while windowed.
+Game-specific engine patches default `integer_scale` to true. In windowed mode that selects the largest whole-number fit. In fullscreen mode a separate patch uses the complete drawable rectangle while keeping the texture sampler nearest-neighbor; this is the no-outer-bars mode requested for the PC port. The in-game Options menu keeps the setting for players who prefer strict integer fit while windowed. Presentation preferences are stored in `craftknight-settings.ini`, separate from the original save data.
 
-The optional xBR/ScaleFX code remains available as a legacy opt-in, but it is not part of the intended pixel-perfect presentation.
+Smoothing filters are not registered as built-in Mods packages in this port. The stable default remains nearest-neighbor.
 
 ## What integer scaling means
 
@@ -56,7 +56,7 @@ The field view has the correct 16:9 logical aspect. Native 240x160 fallback scen
 | Title / dialogue / menus | Native 240x160 | Keep original logical composition; fullscreen host output fills 16:9 with nearest-neighbor. |
 | Transitions / cutscenes | Native 240x160 | Keep original logical framing; fullscreen host output fills 16:9 with nearest-neighbor. |
 
-The package now requests widescreen by default. The implementation exposes 284x160 only when the live background-map and ring checks pass. Other scenes retain their native logical view; the fullscreen host presenter then fills the monitor using nearest-neighbor sampling. The widened world still needs visual validation beyond the initial area and first battle.
+The native PC Options setting requests widescreen by default. The runtime receives this setting through the title-owned `adaptive_view_enabled_provider`, not through a Mods catalog. The implementation exposes 284x160 only when the live background-map and ring checks pass. Other scenes retain their native logical view; the fullscreen host presenter then fills the monitor using nearest-neighbor sampling. The widened world still needs visual validation beyond the initial area and first battle.
 
 ## Why affine internal resolution is not enabled
 
