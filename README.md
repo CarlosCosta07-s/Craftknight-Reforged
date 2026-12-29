@@ -71,8 +71,8 @@ neblina. Sprites ficam em uma passagem separada, sem receber essas alterações
 de cor. O fluxo de captura também registra BGs e sprites OBJ originais em um
 manifesto com hashes do screenshot, VRAM, paleta, OAM, IO e metadados de
 renderização. O backend ainda não está integrado à janela do jogo e não possui
-renderer GPU deferred. A última validação completa passou com 8 suítes CTest e
-101 testes Python (commit `c936a91`). Isso valida o renderer CPU, os pacotes
+renderer GPU deferred. A última validação completa passou com 9 suítes CTest e
+111 testes Python (commit `b9372a9`). Isso valida o renderer CPU, os pacotes
 de textura/tilemap, a montagem calibrada de cenas e a comparação de capturas;
 ainda não valida uma cena executando na janela do jogo.
 Veja **[docs/EASTWARD_TECHNICAL_ADAPTATION.md](docs/EASTWARD_TECHNICAL_ADAPTATION.md)**.
@@ -207,6 +207,32 @@ flips por frame. A ausência de um slot quebra a trilha. Isso é continuidade de
 um slot de hardware, não identificação semântica de personagem; partes com
 índices OAM diferentes continuam em trilhas separadas. O relatório não inventa
 frames nem estima FPS.
+
+Empacote as trilhas elegíveis para o runtime C++:
+
+\`\`\`sh
+python tools/pack_gba_animation_tracks.py \
+  build/ui-captures/town-player-walk.animation-tracks.json \
+  --rom /path/to/your/SummonNight2.gba \
+  --out build/remaster-scenes/town-player-walk.sna \
+  --frame-duration-ms 120
+\`\`\`
+
+O packer exige uma sequência completa, confere novamente o SHA-1 da ROM USA,
+os hashes dos manifestos, screenshots, dumps brutos, renderizações e texturas
+e liga cada amostra aos metadados OAM originais. Só inclui trilhas consecutivas
+de OBJ regular opaco com textura em todos os frames; trilhas sem textura
+semitransparente/afim não são empacotadas. O parâmetro \`--frame-duration-ms\`
+é uma duração de reprodução explicitamente escolhida, não uma inferência do
+intervalo de captura. O formato binário local é \`SNANIM01 v1\` e fica em \`build/\`.
+
+O leitor \`src/remaster/remaster_sprite_animation.*\` carrega esse pack,
+seleciona a amostra por tempo decorrido e cria um \`PixelSprite\` usando o
+\`ScreenWorldMapping\` calibrado da cena. A reprodução pode repetir em loop ou
+manter o último frame; os pixels RGBA, flips, prioridade e índice OAM são
+preservados, sem iluminação, fog, mistura entre frames ou interpolação. Essa
+ponte já está testada no renderer CPU isolado, mas ainda não está conectada à
+janela nem ao relógio do jogo.
 
 O importador C++ em `src/remaster/gba_sprite_catalog.*` lê o catálogo OBJ e
 converte a âncora inferior central em posição 3D somente com uma transformação
@@ -400,6 +426,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `tools/capture_gba_ui_state.py` | Captura tela, VRAM, paletas, OAM e IO por TCP |
 | `tools/capture_gba_animation_sequence.py` | Captura sequências ordenadas de snapshots com hashes e índice local |
 | `tools/analyze_gba_animation_sequence.py` | Valida capturas e gera trilhas de continuidade por índice OAM |
+| `tools/pack_gba_animation_tracks.py` | Empacota trilhas OBJ completas para o runtime C++ de animação |
 | `tools/render_gba_ui_capture.py` | Exporta tiles BG, tilemap capturada e texturas OBJ originais |
 | `tools/build_remaster_capture_manifest.py` | Registra assets e hashes de evidência para uma cena remaster |
 | `tools/pack_remaster_textures.py` | Empacota texturas `.snrtx` e tilemaps `.sntm` validadas |
