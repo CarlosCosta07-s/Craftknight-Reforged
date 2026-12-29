@@ -40,11 +40,95 @@ def _u32(data: bytes, offset: int) -> int:
     return struct.unpack_from("<I", data, offset)[0]
 
 
+def _inspect_screen_map(
+    data: bytes, signature: str, width: int, height: int, payload_size: int
+) -> dict[str, Any] | None:
+    """Recognize plausible SC4/SC8 tile-map payload layouts.
+
+    This is a format hypothesis backed by dimension/length consistency, not
+    proof that the resource is used as a GBA BG screen in every scene.
+    """
+    if width <= 0 or height <= 0 or width % 8 or height % 8:
+        return None
+    cells_w, cells_h = width // 8, height // 8
+    visible_cells = cells_w * cells_h
+    layout: str | None = None
+    entry_bytes = 0
+    stored_w, stored_h = cells_w, cells_h
+    row_stride = cells_w
+
+    if payload_size == visible_cells * 2:
+        layout = "dense-u16-bg-entries"
+        entry_bytes = 2
+    elif payload_size == visible_cells:
+        layout = "dense-u8-tile-indices"
+        entry_bytes = 1
+    else:
+        # A subset of resources stores the complete GBA text-BG screen block,
+        # with a 32x32, 64x32, 32x64 or 64x64 entry layout.
+        padded_shapes = ((32, 32), (64, 32), (32, 64), (64, 64))
+        matches = [
+            (map_w, map_h)
+            for map_w, map_h in padded_shapes
+            if map_w >= cells_w and map_h >= cells_h
+            and payload_size == map_w * map_h * 2
+        ]
+        if matches:
+            stored_w, stored_h = min(matches, key=lambda shape: shape[0] * shape[1])
+            row_stride = stored_w
+            entry_bytes = 2
+            layout = "padded-gba-bg-u16-entries"
+
+    if layout is None:
+        return None
+
+    payload = data[RESOURCE_HEADER_SIZE:RESOURCE_HEADER_SIZE + payload_size]
+    unique_tiles: set[int] = set()
+    palette_banks: set[int] = set()
+    max_tile = 0
+    hflip_count = 0
+    vflip_count = 0
+    for y in range(cells_h):
+        for x in range(cells_w):
+            at = (y * row_stride + x) * entry_bytes
+            if at + entry_bytes > len(payload):
+                return None
+            if entry_bytes == 1:
+                tile_index = payload[at]
+            else:
+                entry = _u16(payload, at)
+                tile_index = entry & 0x03FF
+                hflip_count += 1 if entry & 0x0400 else 0
+                vflip_count += 1 if entry & 0x0800 else 0
+                palette_banks.add((entry >> 12) & 0x0F)
+            unique_tiles.add(tile_index)
+            max_tile = max(max_tile, tile_index)
+
+    result: dict[str, Any] = {
+        "layout_hypothesis": layout,
+        "entry_bytes": entry_bytes,
+        "visible_cells_width": cells_w,
+        "visible_cells_height": cells_h,
+        "visible_cell_count": visible_cells,
+        "stored_cells_width": stored_w,
+        "stored_cells_height": stored_h,
+        "row_stride_cells": row_stride,
+        "unique_tile_indices": len(unique_tiles),
+        "tile_index_min": min(unique_tiles) if unique_tiles else 0,
+        "tile_index_max": max_tile,
+        "palette_bank_ids": sorted(palette_banks),
+        "horizontal_flip_entries": hflip_count,
+        "vertical_flip_entries": vflip_count,
+    }
+    return result
+
+
 def inspect_game_resource(data: bytes) -> dict[str, Any] | None:
     """Describe a recognized 32-byte SC/CG resource header.
 
-    The result deliberately reports raw header values and structural checks;
-    it does not infer a palette-to-screen relationship or in-game usage.
+    It reports structural checks and conservative screen-map hypotheses.
+    It does not infer a final palette-to-character resource pairing or
+    claim which menu/scene loads an asset.
     """
     if len(data) < RESOURCE_HEADER_SIZE:
         return None
@@ -81,6 +165,12 @@ def inspect_game_resource(data: bytes) -> dict[str, Any] | None:
             "container_header_valid": valid,
             "payload_bytes": actual_payload_size,
         })
+        if valid:
+            map_layout = _inspect_screen_map(
+                data, signature, width, height, payload_size
+            )
+            if map_layout is not None:
+                result["screen_map_candidate"] = map_layout
         return result
 
     bpp = 4 if signature == "CG4" else 8
@@ -99,8 +189,10 @@ def inspect_game_resource(data: bytes) -> dict[str, Any] | None:
     result.update({
         "container_family": "character-graphics",
         "bits_per_pixel": bpp,
+        "tile_data_offset": RESOURCE_HEADER_SIZE,
         "tile_data_size": tile_data_size,
         "palette_data_size": palette_data_size,
+        "palette_bank_count": palette_data_size // (32 if bpp == 4 else 512),
         "tile_count": tile_count,
         "palette_offset": palette_offset if valid else None,
         "trailing_bytes_after_palette": len(data) - palette_end if valid else None,
