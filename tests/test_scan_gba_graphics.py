@@ -33,7 +33,8 @@ class GbaLz77Tests(unittest.TestCase):
 class GameResourceContainerTests(unittest.TestCase):
     @staticmethod
     def sc4_fixture():
-        payload = bytes(range(64))
+        entries = [0x2005, 0x1403] + [0] * 30
+        payload = struct.pack("<32H", *entries)
         header = bytearray(32)
         header[:4] = b"SC4 "
         struct.pack_into("<I", header, 4, 0x504)
@@ -61,6 +62,43 @@ class GameResourceContainerTests(unittest.TestCase):
         self.assertEqual(resource["width_field"], 64)
         self.assertEqual(resource["height_field"], 32)
         self.assertTrue(resource["container_header_valid"])
+        screen_map = resource["screen_map_candidate"]
+        self.assertEqual(screen_map["layout_hypothesis"], "dense-u16-bg-entries")
+        self.assertEqual(screen_map["tile_index_max"], 5)
+        self.assertEqual(screen_map["palette_bank_ids"], [0, 1, 2])
+        self.assertEqual(screen_map["horizontal_flip_entries"], 1)
+        self.assertEqual(screen_map["vertical_flip_entries"], 1)
+
+    def test_sc4_recognizes_padded_hardware_screen_block(self):
+        width, height = 240, 160
+        payload = bytes(32 * 32 * 2)
+        header = bytearray(32)
+        header[:4] = b"SC4 "
+        struct.pack_into("<I", header, 4, 0x504)
+        struct.pack_into("<HH", header, 0x14, width, height)
+        struct.pack_into("<HHI", header, 0x18, len(payload), len(payload), 32)
+        resource = inspect_game_resource(bytes(header) + payload)
+        self.assertEqual(
+            resource["screen_map_candidate"]["layout_hypothesis"],
+            "padded-gba-bg-u16-entries",
+        )
+        self.assertEqual(resource["screen_map_candidate"]["row_stride_cells"], 32)
+        self.assertEqual(resource["screen_map_candidate"]["visible_cell_count"], 600)
+
+    def test_sc8_recognizes_dense_byte_tile_index_map(self):
+        width, height = 128, 128
+        payload = bytes(range(256))
+        header = bytearray(32)
+        header[:4] = b"SC8 "
+        struct.pack_into("<I", header, 4, 0x504)
+        struct.pack_into("<HH", header, 0x14, width, height)
+        struct.pack_into("<HHI", header, 0x18, len(payload), len(payload), 32)
+        resource = inspect_game_resource(bytes(header) + payload)
+        self.assertEqual(
+            resource["screen_map_candidate"]["layout_hypothesis"],
+            "dense-u8-tile-indices",
+        )
+        self.assertEqual(resource["screen_map_candidate"]["tile_index_max"], 255)
 
     def test_sc4_rejects_mismatched_duplicate_payload_size(self):
         fixture = bytearray(self.sc4_fixture())
@@ -77,6 +115,8 @@ class GameResourceContainerTests(unittest.TestCase):
         self.assertEqual(resource["tile_count"], 2)
         self.assertEqual(resource["palette_data_size"], 32)
         self.assertEqual(resource["palette_offset"], 32 + 64 + 16)
+        self.assertEqual(resource["tile_data_offset"], 32)
+        self.assertEqual(resource["palette_bank_count"], 1)
         self.assertTrue(resource["container_header_valid"])
 
     def test_cg4_rejects_tile_count_mismatch(self):
