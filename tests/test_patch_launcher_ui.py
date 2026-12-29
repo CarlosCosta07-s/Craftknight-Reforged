@@ -25,6 +25,7 @@ void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {
         self.assertIn(MARKER, patched)
         self.assertIn('std::strcmp(prof->id, "gba") == 0', patched)
         self.assertIn("logical_w >= 980", patched)
+        self.assertIn("available_w * 0.62f", patched)
         self.assertLess(patched.index(MARKER), patched.index("draw_original_layout()"))
 
     def test_patch_is_idempotent(self):
