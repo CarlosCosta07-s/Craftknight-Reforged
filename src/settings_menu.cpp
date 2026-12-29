@@ -84,7 +84,6 @@ void apply(const std::string& name, int value) {
     else if (name == "fast_forward") host::set(Key::FastForwardSpeed, value);
     else if (name == "widescreen") feature::set_widescreen(value != 0);
     else if (name == "mouse_menus") feature::set_mouse_menus(value != 0);
-    else if (name == "command_menu") feature::set_command_menu(value != 0);
     else if (name == "difficulty") feature::set_difficulty(std::clamp(value, 0, 2));
 }
 
@@ -190,7 +189,7 @@ std::vector<Row> video_rows() {
     rows.push_back(choice("Aspect ratio", "Wide shows more of the map while exploring.",
                           {"Original 3:2", "Wide 16:9"}, host::wide_view(),
                           [](int v) { choose("widescreen", v); }));
-    rows.push_back(toggle("Integer scale", "Keep every game pixel the same size.",
+    rows.push_back(toggle("Integer scale", "Keep pixel edges sharp. Fullscreen fills the display using nearest-neighbour sampling.",
                           host::get(Key::IntegerScale), "integer_scale"));
     rows.push_back(toggle("Smooth scaling", "Soften the picture. Needs Integer scale off.",
                           host::get(Key::LinearFilter), "smooth"));
@@ -259,8 +258,6 @@ std::vector<Row> play_rows() {
     rows.push_back(choice("Difficulty", "How tough battles are. Your save file is not changed.",
                           {"Normal", "Hard", "Very Hard"}, feature::difficulty(),
                           [](int v) { choose("difficulty", v); }));
-    rows.push_back(toggle("PC command menu", "Use the new COMMAND screen instead of the original.",
-                          feature::command_menu(), "command_menu"));
     return rows;
 }
 
