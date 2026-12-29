@@ -13,7 +13,7 @@ class CommunityModsMenuContractTests(unittest.TestCase):
 
     def test_command_menu_exposes_pc_only_community_entry(self):
         self.assertIn("constexpr int kEntries = 11;", self.command)
-        self.assertIn('{"Community Mods", 0, -1, 574', self.command)
+        self.assertIn('{"Community Mods", 0, -1, 586', self.command)
         self.assertIn("if (kMenu[entry].page == 0) return false;", self.command)
         self.assertIn("open_community_mods_menu();", self.command)
 

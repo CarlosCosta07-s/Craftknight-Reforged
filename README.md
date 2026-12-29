@@ -9,6 +9,21 @@ compilado junto com um runtime que implementa o hardware do GBA
 precisa do seu próprio dump (SHA-1 `cbc4382b1fff2e1b2d3112ae8fbf290aec662121`).
 Não é necessário BIOS.
 
+## Mods da comunidade
+
+Pacotes comunitários são opcionais e separados dos recursos nativos do port.
+Instale arquivos `.zip` pela página **Mods** do launcher; depois de iniciar o
+jogo, abra **COMMAND → Community Mods** para consultar, ativar/desativar e
+aplicar as funções instaladas. As opções nativas de PC continuam em
+**COMMAND → Options** e nunca dependem de mods.
+
+A ferramenta `tools/build_community_mod.py` cria pacotes ZIP validados. Nesta
+primeira versão, o empacotador aceita mods de cheats CodeBreaker Advance e
+documentação do pacote. Substituição de sprites, áudio e tabelas ainda depende
+de adaptadores de recursos que serão adicionados ao runtime. Veja
+**[docs/COMMUNITY_MODS.md](docs/COMMUNITY_MODS.md)** para o formato e as
+limitações atuais.
+
 ## Apresentação HD com pixel art nítida
 
 A apresentação pixel-perfect é parte do executável nativo do port. A

@@ -45,9 +45,9 @@ constexpr Entry kMenu[kEntries] = {
     {"Quest Items", 2, 0, 371, "Look at the important items you carry."},
     {"Techniques", 2, 1, 408, "Review the techniques you know."},
     {"Bestiary", 2, 2, 445, "Records of the enemies you have met."},
-    {"Status", 1, 5, 500, "See your character in detail."},
-    {"Options", 2, 3, 536, "Game, video, controls and difficulty settings."},
-    {"Community Mods", 0, -1, 574, "Manage optional mods created by the community."},
+    {"Status", 1, 5, 514, "See your character in detail."},
+    {"Options", 2, 3, 550, "Game, video, controls and difficulty settings."},
+    {"Community Mods", 0, -1, 586, "Manage optional mods created by the community."},
 };
 
 bool g_visible = false;
