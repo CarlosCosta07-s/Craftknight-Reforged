@@ -1,7 +1,7 @@
 diff --git a/src/runtime/runtime.h b/src/runtime/runtime.h
 --- a/src/runtime/runtime.h
 +++ b/src/runtime/runtime.h
-@@ -121,7 +121,9 @@
+@@ -121,7 +121,10 @@
      std::uint16_t max_resize_view_width = 240;
      // Vertical margins require game-authored scenery/OBJ providers. This
      // independent opt-in leaves every existing game's height at 160.
@@ -56,7 +56,7 @@ diff --git a/src/runtime/runtime.cpp b/src/runtime/runtime.cpp
 diff --git a/src/runtime/mod_function_hooks.h b/src/runtime/mod_function_hooks.h
 --- a/src/runtime/mod_function_hooks.h
 +++ b/src/runtime/mod_function_hooks.h
-@@ -27,9 +27,12 @@
+@@ -27,11 +27,15 @@
  typedef int (*GBAModFunctionEntryCallback)(uint32_t addr, int thumb,
                                             ArmCpuState* cpu);
 +typedef GBAModFunctionEntryCallback GBATitleFunctionEntryCallback;
@@ -75,7 +75,7 @@ diff --git a/src/runtime/mod_function_hooks.h b/src/runtime/mod_function_hooks.h
 diff --git a/src/runtime/mod_function_hooks.cpp b/src/runtime/mod_function_hooks.cpp
 --- a/src/runtime/mod_function_hooks.cpp
 +++ b/src/runtime/mod_function_hooks.cpp
-@@ -98,4 +98,13 @@
+@@ -98,3 +98,13 @@
  extern "C" uint64_t gba_mod_function_hook_hits(void) {
      return g_hits.load(std::memory_order_relaxed);
  }
