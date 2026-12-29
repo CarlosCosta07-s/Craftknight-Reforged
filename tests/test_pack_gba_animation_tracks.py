@@ -46,9 +46,35 @@ class PackGbaAnimationTracksTests(unittest.TestCase):
         for index, tile in enumerate((100, second_frame_tile)):
             label = f"walk-{index:04d}"
             capture_path = self.capture_dir / f"{label}.json"
+            screenshot_name = f"{label}.png"
+            screenshot_path = self.capture_dir / screenshot_name
+            Image.new("RGB", (240, 160), (index, 20, 30)).save(screenshot_path)
+            region_payloads = {
+                "vram": bytes((index, 1, 2, 3)),
+                "palette": bytes((index, 4, 5)),
+                "oam": bytes((index, 6, 7)),
+                "io": bytes((index, 8)),
+            }
+            region_metadata = {}
+            raw_region_records = []
+            for region_name, payload in region_payloads.items():
+                region_name_file = f"{label}.{region_name}.bin"
+                region_path = self.capture_dir / region_name_file
+                region_path.write_bytes(payload)
+                region_metadata[region_name] = {
+                    "file": region_name_file, "bytes": len(payload),
+                }
+                raw_region_records.append({
+                    "name": region_name, "file": region_name_file,
+                    "bytes": len(payload), "sha256": self.digest(region_path),
+                })
             capture_path.write_text(json.dumps({
                 "format_version": 1, "label": label,
-                "screenshot": {"file": f"{label}.png", "width": 240, "height": 160},
+                "screenshot": {
+                    "file": screenshot_name, "width": 240, "height": 160,
+                    "format": "RGB PNG",
+                },
+                "regions": region_metadata,
             }), encoding="utf-8")
             render_dir = self.capture_dir / f"{label}-rendered"
             texture_dir = render_dir / f"{label}.obj-textures"
@@ -79,12 +105,19 @@ class PackGbaAnimationTracksTests(unittest.TestCase):
                 "index": index, "label": label,
                 "capture_manifest": capture_path.name,
                 "capture_manifest_sha256": self.digest(capture_path),
+                "screenshot": screenshot_name,
+                "screenshot_sha256": self.digest(screenshot_path),
+                "raw_regions": raw_region_records,
+                "width": 240, "height": 160,
             })
             report_frames.append({
                 "index": index,
                 "label": label,
                 "capture_manifest": capture_path.name,
                 "capture_manifest_sha256": self.digest(capture_path),
+                "screenshot": screenshot_name,
+                "screenshot_sha256": self.digest(screenshot_path),
+                "width": 240, "height": 160,
                 "render_manifest": render_path.name,
                 "render_manifest_sha256": self.digest(render_path),
             })
