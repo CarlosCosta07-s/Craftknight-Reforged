@@ -237,9 +237,11 @@ janela nem ao relógio do jogo.
 O importador C++ em `src/remaster/gba_sprite_catalog.*` lê o catálogo OBJ e
 converte a âncora inferior central em posição 3D somente com uma transformação
 tela→mundo calibrada para a cena. Uma escala única por texel preserva a
-proporção original da textura. O catálogo contém um instante de animação;
-capture vários estados para reconstruir os frames. OBJ semitransparentes e
-afins ficam de fora até termos seus pipelines de mistura/transformação.
+proporção original da textura. O catálogo estático `.snrtx` continua
+representando um único instante; sequências completas de OBJ regulares são
+empacotadas separadamente em `SNANIM01 v1` para o leitor
+`remaster_sprite_animation.*`. OBJ semitransparentes e afins continuam fora
+do runtime de animação até haver suporte fiel à mistura e transformação GBA.
 
 O pacote `.snrtx` (formato `SNRTX001 v2`) contém pixels RGBA originais
 de BG/OBJ e metadados de origem, incluindo posições OAM assinadas. O arquivo
@@ -432,6 +434,7 @@ mapeamento final depende de capturas ao vivo de VRAM, paletas, OAM e tela.
 | `tools/pack_remaster_textures.py` | Empacota texturas `.snrtx` e tilemaps `.sntm` validadas |
 | `tools/compare_remaster_preview.py` | Compara captura GBA e prévia CPU lado a lado sem distorção |
 | `src/remaster/remaster_tilemap.*` | Valida tilemaps capturadas e constrói mesh plano com mapeamento calibrado |
+| `src/remaster/remaster_sprite_animation.*` | Lê e reproduz trilhas OAM `SNANIM01` com duração explícita por frame |
 | `docs/MENU_ASSET_MAP.csv` | Inventário dos menus e campos para mapear cada asset |
 | `docs/PC_MENU_REDESIGN.md` | Escopo, pipeline e critérios dos menus PC |
 | `tests/` | Testes do scanner, captura TCP e renderização de BG/OBJ |
