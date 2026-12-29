@@ -85,6 +85,25 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertIn("gba_mod_runtime_activate_plugins_c();", self.menu)
         self.assertIn("Package removal cancelled.", self.menu)
 
+    def test_in_game_import_uses_portable_picker_and_runtime_provider(self):
+        self.assertIn('#include "common/launcher_files.h"', self.menu)
+        self.assertIn("launcher_try_pick_file(", self.menu)
+        self.assertIn('"*.zip"', self.menu)
+        self.assertIn('"*.gbamod"', self.menu)
+        self.assertIn("p->install_archive(p->ctx, archive_path)", self.menu)
+        self.assertIn("feature.id.c_str(), 0", self.menu)
+        self.assertIn("kInstallPackageScancode", self.menu)
+        self.assertIn("I / Import ZIP", self.menu)
+        self.assertIn("if (g_dirty)", self.menu)
+
+    def test_engine_patch_accepts_zip_and_legacy_gbamod(self):
+        root = Path(__file__).resolve().parents[1]
+        patch = (root / "patches" / "0009-community-zip-packages.patch").read_text(encoding="utf-8")
+        self.assertIn('extension != ".zip" && extension != ".gbamod"', patch)
+        self.assertIn('    ".zip",', patch)
+        self.assertIn('    "ZIP community mod package",', patch)
+        self.assertIn("std::tolower(ch)", patch)
+
     def test_overlay_is_chained_after_options(self):
         self.assertIn("configure_community_mods_menu(opts);", self.main)
         self.assertIn("g_previous_overlay = opts.host_overlay;", self.menu)
