@@ -240,7 +240,7 @@ class AnalyzeGbaAnimationSequenceTests(unittest.TestCase):
 
     def test_rejects_modified_raw_vram_using_sequence_hash(self):
         self.make_sequence([[self.sprite()], [self.sprite()]])
-        (self.capture_dir / "player-walk-0000.vram.bin").write_bytes(b"changed")
+        (self.capture_dir / "player-walk-0000.vram.bin").write_bytes(b"diff")
         with self.assertRaisesRegex(AnimationAnalysisError, "raw vram dump SHA-256"):
             analyze_animation_sequence(self.sequence_path, self.output_path, self.root)
 
