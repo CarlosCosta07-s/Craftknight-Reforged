@@ -349,7 +349,8 @@ void listen() {
         host::bind_key(g_listen_bit, in.key);
     } else {
         if (in.button >= 0) host::bind_pad_button(g_listen_bit, in.button);
-        else if (in.axis >= 4) host::bind_pad_axis(g_listen_bit, in.axis, in.axis_direction);
+        else if (in.axis >= SDL_CONTROLLER_AXIS_LEFTX && in.axis < SDL_CONTROLLER_AXIS_MAX)
+            host::bind_pad_axis(g_listen_bit, in.axis, in.axis_direction);
         else return;
     }
     g_listen_bit = -1;

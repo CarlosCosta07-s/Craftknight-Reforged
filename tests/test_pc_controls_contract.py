@@ -24,5 +24,17 @@ class PCControlCatalogTests(unittest.TestCase):
         self.assertIn("host::bind_pad_button(g_listen_bit, in.button);", self.source)
 
 
+    def test_analog_stick_axes_are_accepted_for_gamepad_remapping(self):
+        self.assertIn(
+            "in.axis >= SDL_CONTROLLER_AXIS_LEFTX && in.axis < SDL_CONTROLLER_AXIS_MAX",
+            self.source,
+        )
+        self.assertNotIn("in.axis >= 4", self.source)
+        self.assertIn(
+            "host::bind_pad_axis(g_listen_bit, in.axis, in.axis_direction);",
+            self.source,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
