@@ -72,6 +72,8 @@ The builder checks the package identity against the supported USA game image, re
 
 **Not yet supported as community overrides:** `.png` sprites/backgrounds, `.wav` or `.ogg` audio, `.json` data tables, and IPS-style patch files. They are good candidates for later resource adapters, but the current builder rejects them and the game will not load them merely because they are inside a ZIP. The port still needs a verified asset map, safe runtime replacement points, format/dimension validation, conflict handling, and rollback to original assets.
 
+A preparation-only tool now converts static PNGs to a documented `.gbaobj` interchange format with tiled GBA OBJ data, BGR555 palettes, 4bpp/8bpp support and strict transparency/dimension limits. It is **not** a package feature and is **not** loaded by the game. See [GBA OBJ sprite interchange format](GBA_OBJ_ASSET_FORMAT.md). This keeps the conversion work useful without falsely claiming the runtime can replace an original sprite yet.
+
 The initial package surface is intentionally data-only. Packages cannot contain or load `.dll`, `.so`, `.exe`, native symbols, or arbitrary library paths. That boundary protects the executable and keeps mods portable. A later scripting/event API can provide more expressive gameplay mods without handing downloaded packages unrestricted native execution.
 
 ## Installation and management
