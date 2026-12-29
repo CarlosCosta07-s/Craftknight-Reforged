@@ -97,7 +97,7 @@ class GbaObjEncoderTests(unittest.TestCase):
 
     def test_non_hardware_obj_dimensions_are_rejected(self):
         with self.assertRaisesRegex(SpriteEncodeError, "supported GBA OBJ size"):
-            encode_pixels(24, 8, solid_pixels(24 * 8), 4)
+            encode_pixels(24, 8, [(255, 0, 0, 255)] * (24 * 8), 4)
 
     def test_palette_order_and_output_are_deterministic(self):
         pixels = [
@@ -119,7 +119,7 @@ class GbaObjEncoderTests(unittest.TestCase):
         )
         for width, height in sizes:
             with self.subTest(size=(width, height)):
-                data = encode_pixels(width, height, solid_pixels(width * height), 4)
+                data = encode_pixels(width, height, solid_pixels(width, height), 4)
                 self.assertEqual(HEADER.unpack_from(data)[1:3], (width, height))
 
 
