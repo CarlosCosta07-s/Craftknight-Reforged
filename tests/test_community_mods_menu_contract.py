@@ -29,6 +29,8 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertIn("void discard_changes()", self.menu)
         self.assertIn("g_original", self.menu)
         self.assertIn("g_visible = false;", self.menu)
+        self.assertIn("if (g_resume_block) {", self.menu)
+        self.assertIn("if (g_resume_block)\n                ui::clear_input();", self.menu)
         self.assertIn("void apply_changes()", self.menu)
 
     def test_overlay_is_chained_after_options(self):

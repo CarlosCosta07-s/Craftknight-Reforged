@@ -292,8 +292,6 @@ void draw(gbarecomp::HostOverlay* overlay) {
 
 std::uint16_t chained(const gbarecomp::TouchFrameInfo* info) {
     if (!g_visible) {
-        const std::uint16_t other =
-            g_previous_input ? g_previous_input(info) : 0x03FF;
         if (g_resume_block) {
             if (gba::GbaBus* bus = gbarecomp::active_bus()) {
                 const std::uint16_t host =
@@ -301,8 +299,14 @@ std::uint16_t chained(const gbarecomp::TouchFrameInfo* info) {
                 g_resume_block = static_cast<std::uint16_t>(g_resume_block & ~host);
                 bus->io().set_blocked_keyinput(g_resume_block);
             }
+            // Do not let the closing key or click leak into COMMAND on the
+            // first frame after leaving the manager.
+            if (g_resume_block) {
+                ui::clear_input();
+                return 0x03FF;
+            }
         }
-        return other;
+        return g_previous_input ? g_previous_input(info) : 0x03FF;
     }
     const std::uint16_t keys = input();
     ui::clear_input();
