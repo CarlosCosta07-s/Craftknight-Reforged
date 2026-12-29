@@ -381,6 +381,15 @@ Run the capture with the game started using `--window --tcp-observe PORT`
 (`--tcp` alone stays at frame 0 and ignores `--load-state`). Where the server
 cannot return the picture, pass `--screenshot frame.png`.
 
+**Area-profile validation.** Before creating output files, `tools/build_field_scene.py`
+validates every region's type, unique name, pixel bounds and dimensions. It rejects
+overlapping rectangles (the current first-match height lookup cannot represent
+them unambiguously), invalid cliff/ramp intervals, zero-height ramps, missing
+blend references and cyclic blend dependencies. This prevents malformed area
+files from failing later as division-by-zero or unbounded recursion during
+scene construction. The `--pitch` argument now drives both the terrain projection
+factors and camera direction; valid pitch values are 1 through 89 degrees.
+
 **Relief.** `tools/remaster_areas/<area>.json` describes by hand, in map pixels,
 which parts are raised: cliffs, ramps and faces hanging under floating
 platforms. A point raised L pixels is also placed L pixels further south, so the
