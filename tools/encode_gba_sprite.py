@@ -193,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
 
-    width, height, bpp, _flags, palette_count, tile_size, _palette_size = \
+    _magic, width, height, bpp, _flags, palette_count, tile_size, _palette_size = \
         HEADER.unpack_from(data)
     print(
         f"Created {args.output}: {width}x{height}, {bpp}bpp, "
