@@ -159,7 +159,11 @@ class GraphicsCaptureMatcherTests(unittest.TestCase):
     def test_rejects_capture_from_different_rom(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            index, blocks, capture = build_fixture(root, rom_sha1="0" * 40)
+            index, blocks, capture = build_fixture(root)
+            manifest_path = capture / "live.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["rom_identity"]["sha1"] = "0" * 40
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             with self.assertRaisesRegex(CaptureMatchError, "different ROM"):
                 match_resources(index, blocks, capture, root / "report.json")
 
