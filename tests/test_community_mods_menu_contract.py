@@ -58,6 +58,16 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertLess(self.menu.index("if (g_resume_block) {"), self.menu.index("return g_previous_input ? g_previous_input(info)"))
         self.assertIn("void apply_changes()", self.menu)
 
+    def test_untrusted_package_text_is_bounded_to_panel_geometry(self):
+        self.assertIn("std::string fit_text(std::string value, int px, int width)", self.menu)
+        self.assertIn("std::vector<std::string> bounded_lines(", self.menu)
+        self.assertIn("ui::text_width(candidate, px) <= width", self.menu)
+        self.assertIn("last += \"...\";", self.menu)
+        self.assertIn("draw_bounded_paragraph(842, 294, 354, 21, 26, 4", self.menu)
+        self.assertIn("fit_text(message, 17, 354)", self.menu)
+        self.assertIn("draw_bounded_paragraph(218, 300, 844, 23, 34, 4", self.menu)
+        self.assertIn("fit_text(g_status, 20, 738)", self.menu)
+
     def test_overlay_is_chained_after_options(self):
         self.assertIn("configure_community_mods_menu(opts);", self.main)
         self.assertIn("g_previous_overlay = opts.host_overlay;", self.menu)
