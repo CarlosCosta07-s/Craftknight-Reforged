@@ -182,9 +182,11 @@ de tiles e as paletas reais dos contêineres CG4/CG8, em vez de tratar cabeçalh
 e paletas como pixels. Para CG4, `--palette-bank` escolhe o banco a visualizar.
 A ferramenta de correlação usa uma captura real para exigir correspondência
 exata no endereço de mapa e nos blocos de caracteres/paleta indicados pelos
-registradores BG ativos. O resultado é uma lista de pares candidatos do mesmo
-BG, não uma declaração definitiva de ownership; prioridade final, composição
-de cena, animação e grupos OAM ainda exigem revisão.
+registradores BG ativos. Ela também cruza tiles CG com a região OBJ da VRAM e
+as entradas OAM regulares, incluindo bancos de paleta e mapeamento 1D/2D.
+O resultado é uma lista de candidatos, não uma declaração definitiva de
+ownership; affine OBJ, composição completa da cena e relações de animação
+ainda exigem revisão.
 
 Os recursos decodificados, imagens de contato, capturas VRAM/paleta/OAM e
 screenshots ficam em `build/`, nunca no Git. Consulte
