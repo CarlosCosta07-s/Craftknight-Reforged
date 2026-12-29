@@ -24,7 +24,10 @@ class CaptureGbaAnimationSequenceTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp.cleanup()
 
-    def fake_capture(self, host, port, label, out_dir, include_ewram=False, timeout=5.0):
+    def fake_capture(
+        self, host, port, label, out_dir,
+        include_ewram=False, include_iwram=False, timeout=5.0,
+    ):
         screenshot_name = f"{label}.png"
         Image.new("RGB", (240, 160), (12, 34, 56)).save(out_dir / screenshot_name)
         regions = {
@@ -40,8 +43,16 @@ class CaptureGbaAnimationSequenceTests(unittest.TestCase):
         if include_ewram:
             (out_dir / f"{label}.ewram.bin").write_bytes(b"ewram")
             region_meta["ewram"] = {"file": f"{label}.ewram.bin", "bytes": 5}
+        if include_iwram:
+            (out_dir / f"{label}.iwram.bin").write_bytes(b"iwram")
+            region_meta["iwram"] = {"file": f"{label}.iwram.bin", "bytes": 5}
         manifest = {
             "format_version": 1,
+            "rom_identity": {
+                "sha1": "cbc4382b1fff2e1b2d3112ae8fbf290aec662121",
+                "crc32": "1EAC1F48",
+                "game_code": "BSKE",
+            },
             "label": label,
             "captured_at_utc": "2026-12-28T12:00:00+00:00",
             "screenshot": {
@@ -99,6 +110,30 @@ class CaptureGbaAnimationSequenceTests(unittest.TestCase):
                 "127.0.0.1", 19842, "missing-ewram", self.out_dir,
                 frame_count=2, interval_ms=0, include_ewram=True,
                 repository_root=self.root, capture_fn=missing_ewram_metadata,
+            )
+
+    def test_includes_and_hashes_iwram_when_requested(self):
+        result = capture_sequence(
+            "127.0.0.1", 19842, "iwram-cycle", self.out_dir,
+            frame_count=2, interval_ms=0, include_iwram=True,
+            repository_root=self.root, capture_fn=self.fake_capture,
+        )
+        names = {region["name"] for region in result["frames"][0]["raw_regions"]}
+        self.assertIn("iwram", names)
+        sequence = json.loads((self.out_dir / "iwram-cycle.sequence.json").read_text())
+        self.assertTrue(sequence["include_iwram"])
+
+    def test_refuses_requested_iwram_when_capture_omits_it(self):
+        def missing_iwram_metadata(*args, **kwargs):
+            manifest = self.fake_capture(*args, **kwargs)
+            manifest["regions"].pop("iwram", None)
+            return manifest
+
+        with self.assertRaisesRegex(CaptureSequenceError, "missing raw iwram"):
+            capture_sequence(
+                "127.0.0.1", 19842, "missing-iwram", self.out_dir,
+                frame_count=2, interval_ms=0, include_iwram=True,
+                repository_root=self.root, capture_fn=missing_iwram_metadata,
             )
 
     def test_rejects_screenshot_resolution_changes_between_frames(self):
