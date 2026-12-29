@@ -74,10 +74,14 @@ bytes against a live capture from the running game:
 These are same-capture compatibility candidates, not proof of logical ownership.
 A frame can have unrelated assets resident at once, and resources can be
 partially loaded or transformed before capture. The report keeps byte-match
-evidence, BG number, VRAM offsets, tile ranges and palette-bank IDs separate.
-It still does not reconstruct OAM object grouping, animation frames, exact
-loading routines or every screen layer. OBJ/OAM asset correlation is the next
-independent pass.
+evidence, BG number, OBJ index, VRAM offsets, tile ranges and palette-bank IDs
+separate. Regular OAM entries are decoded for shape, size, position, priority,
+flips, palette bank and 1D/2D tile mapping. A sprite candidate is emitted only
+when its OAM tile-byte intervals overlap an exact-matched CG block and its
+palette bank also matches. Affine OBJ entries are explicitly skipped because
+their dimensions and tile ranges depend on affine OAM parameters. Exact
+loading routines, animation frame relationships and full screen composition
+are also outside this pass.
 
 ## Local workflow
 
