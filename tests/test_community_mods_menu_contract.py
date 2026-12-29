@@ -42,6 +42,7 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertIn("if (g_confirm_open)", self.menu)
 
     def test_discarding_unapplied_changes_requires_confirmation(self):
+        self.assertIn("void discard_changes();", self.menu)
         self.assertIn("void request_discard()", self.menu)
         self.assertIn("if (!g_dirty)", self.menu)
         self.assertIn("g_confirm_discard = true;", self.menu)

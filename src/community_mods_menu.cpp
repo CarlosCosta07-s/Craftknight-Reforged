@@ -167,6 +167,8 @@ void toggle_feature(int index) {
     set_feature_enabled(feature.package_id, feature.id, enable);
 }
 
+void discard_changes();
+
 void resolve_toggle_confirmation(bool accept) {
     if (!g_confirm_open) return;
     if (g_confirm_discard) {
@@ -373,7 +375,7 @@ void compose() {
                 ui::paragraph(842, 508 + i * 42, 354, 18, 22,
                               message, color);
             }
-            if (feature.diagnostics.size() > shown)
+            if (feature.diagnostics.size() > static_cast<std::size_t>(shown))
                 ui::text(842, 590, 18,
                     "+" + std::to_string(feature.diagnostics.size() - shown) +
                         " more diagnostics", ui::kFaint);
