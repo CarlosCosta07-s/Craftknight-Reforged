@@ -17,7 +17,7 @@ diff --git a/src/runtime/mod_runtime.cpp b/src/runtime/mod_runtime.cpp
 +                    if (parsed) feature->mandatory = bool_value;
                  } else known = false;
                  break;
-@@ -764,6 +769,8 @@ bool feature_enabled(Runtime& runtime, const Package& package,
+@@ -764,7 +769,8 @@ bool feature_enabled(Runtime& runtime, const Package& package,
      PackageSelection& package_state = package_selection(runtime, package);
      FeatureSelection& selection = package_state.features[feature.id];
 -    return selection.has_enabled ? selection.enabled :
@@ -26,7 +26,7 @@ diff --git a/src/runtime/mod_runtime.cpp b/src/runtime/mod_runtime.cpp
 +    return feature.mandatory ||
 +           (selection.has_enabled ? selection.enabled : feature.default_enabled);
  }
-@@ -1528,4 +1535,9 @@ int provider_enable(void*, const char* package_id, int enabled) {
+@@ -1528,5 +1535,10 @@ int provider_enable(void*, const char* package_id, int enabled) {
      const Package* package = selected_package(state(), package_id);
      if (!package) return 0;
 +    if (!enabled && std::any_of(package->features.begin(), package->features.end(),
