@@ -37,9 +37,9 @@ Rebuild the world around the original walkable map:
 - The camera must not reveal blank map edges, stale tiles, missing objects, or parts of scenes the game never meant to show.
 - Keep a 4:3/native framing fallback for unsupported rooms, interiors, transitions, menus, and battle scenes.
 - Preserve the original movement grid, collision boundaries, interactable positions, and event triggers.
-- Use stable camera framing and restrained follow smoothing. Avoid strong depth-of-field, motion blur, or camera shake that hides pixel characters.
-- Keep exploration orbit close to the original cardinal alignment. The host camera may smoothly follow GBA scroll, allow a restrained orbit/elevation adjustment, and zoom in; it must not zoom out beyond the validated 1.0x framing or reveal unverified map edges.
-- Keep camera input presentation-only: keyboard, middle-button drag, mouse wheel and controller right stick may change the host view, but never the recompiled game's input state, collision, events or save data.
+- Use a fixed, cardinal top-down camera that evolves the original game's composition rather than replacing it with a free-orbit or isometric view. A long-lens perspective may add subtle depth to 3D buildings and terrain while keeping map X/Y alignment stable.
+- Smoothly follow the original GBA camera scroll with a small dead zone. Avoid camera shake, exaggerated parallax, or perspective distortion that makes routes and walkable tiles harder to read.
+- Keep camera input presentation-only: zoom and reset may change the host view, but never the recompiled game's input state, collision, events or save data.
 
 ### 3. Real-time lighting and shadows
 
