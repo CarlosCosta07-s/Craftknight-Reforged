@@ -147,6 +147,25 @@ int main() {
           "zoom and smoothed follow offsets change the scene composition");
     check(cached_scene.depth_order_rebuild_count() == 2,
           "zoom and follow smoothing do not rebuild orientation-only depth order");
+
+    View hd2d = resized;
+    hd2d.yaw = 0.0f;
+    hd2d.pitch = 40.0f;
+    hd2d.perspective_distance = 180.0f;
+    cached_scene.render(test_hardware, panned, hd2d, cached_pixels);
+    fresh_scene.render(test_hardware, panned, hd2d, fresh_pixels);
+    check(cached_pixels == fresh_pixels,
+          "fixed top-down perspective matches a fresh reference render");
+    check(cached_pixels != unzoomed_pixels,
+          "HD-2D perspective changes geometry projection without a screen filter");
+    check(cached_scene.depth_order_rebuild_count() == 2,
+          "fixed perspective depth keeps the orientation-only cache valid");
+
+    View invalid_lens = hd2d;
+    invalid_lens.perspective_distance = -100.0f;
+    cached_scene.render(test_hardware, panned, invalid_lens, cached_pixels);
+    check(cached_scene.depth_order_rebuild_count() == 2,
+          "invalid lens values fall back safely without changing static depth order");
     std::remove(cache_scene_path);
 
     return failures;
