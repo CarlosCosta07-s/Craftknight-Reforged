@@ -133,6 +133,20 @@ int main() {
           "cached order matches a fresh render after output resize");
     check(cached_scene.depth_order_rebuild_count() == 2,
           "output scale changes do not rebuild orientation-only ordering");
+
+    const std::vector<std::uint32_t> unzoomed_pixels = cached_pixels;
+    View zoomed = resized;
+    zoomed.zoom = 1.2f;
+    zoomed.target_offset_x = 10.0f;
+    zoomed.target_offset_y = -6.0f;
+    cached_scene.render(test_hardware, panned, zoomed, cached_pixels);
+    fresh_scene.render(test_hardware, panned, zoomed, fresh_pixels);
+    check(cached_pixels == fresh_pixels,
+          "cached depth order matches a fresh render with zoom and follow offsets");
+    check(cached_pixels != unzoomed_pixels,
+          "zoom and smoothed follow offsets change the scene composition");
+    check(cached_scene.depth_order_rebuild_count() == 2,
+          "zoom and follow smoothing do not rebuild orientation-only depth order");
     std::remove(cache_scene_path);
 
     return failures;
