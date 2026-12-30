@@ -24,30 +24,35 @@ The two initial profile presets are a starting point for renderer testing, not
 claimed measurements of the original GBA camera. A live capture remains the
 source of truth for final calibration.
 
-## Experimental Remaster live camera controls
+## Experimental Remaster fixed top-down HD-2D camera
 
 The real-time field renderer uses a presentation-only camera rig in
-`src/remaster/host/remaster_camera.h`. It keeps the default cardinal yaw and
-40-degree elevation, eases toward input targets, and smooths follow offsets
-toward the authoritative GBA camera scroll. Large discontinuities are snapped
-rather than eased across room transitions.
+`src/remaster/host/remaster_camera.h`. Its direction is fixed to the original
+cardinal map axes and its elevation remains fixed at the existing 40-degree
+baseline. It does not orbit around the player: a modernized HD-2D image comes
+from a long-lens perspective projection, reconstructed 3D depth, stable
+following and controlled zoom—not from rotating the map.
 
-- **Keyboard:** `Comma` / `Period` orbit, `Minus` / `Equals` adjust
-  elevation, `[` / `]` move between the original framing and closer zoom,
-  and `0` eases back to the default view.
-- **Mouse:** hold the middle button and drag to orbit; use the wheel to zoom.
-- **Gamepad:** the right stick orbits and changes elevation, with a filtered
-  dead zone to prevent drift.
-- **Bounds:** yaw is limited to -18..18 degrees, pitch to 35..50 degrees, and
-  zoom to 1.0x..1.35x. Zoom-out below the original 1.0x composition is
-  intentionally unavailable until scene-edge visibility is validated.
-- **Rendering:** zoom applies consistently to environment geometry, cloud
-  sampling and world-anchored sprites; the original 2D HUD remains at its
-  native screen-space size. Follow smoothing and zoom do not invalidate the
-  orientation-only static depth-order cache.
-- **Isolation:** the camera host is compiled only into
-  `CraftknightRemaster`. It is suspended while the native menus are open and
-  never writes game memory or alters Original Mode controls.
+- **Composition:** screen-right stays aligned with the original map X axis and
+  screen-up stays aligned with map north. The fixed top-down angle preserves
+  the original exploration read while allowing building faces and terrain
+  height to contribute depth.
+- **Perspective:** the live Remaster host uses a long-lens distance of 180
+  scene units. Triangle UVs and depth are perspective-correct; world sprites
+  scale from their projected foot position while retaining nearest-neighbor
+  pixels. The original 2D HUD remains at native screen-space size.
+- **Following:** the host camera smoothly follows the authoritative GBA scroll
+  with a two-map-pixel dead zone. Large scroll discontinuities snap instead
+  of dragging the previous room's camera across a transition.
+- **Controls:** `[` / `]` and the mouse wheel provide gradual zoom; `0`
+  eases back to 1.0x. No mouse orbit or right-stick camera rotation is bound,
+  so those inputs remain available to the game.
+- **Bounds:** zoom is limited to 1.0x..1.25x. Zoom-out below the original
+  composition is intentionally unavailable until map-edge visibility has been
+  verified for each scene.
+- **Isolation:** this camera is compiled only into `CraftknightRemaster`.
+  It is suspended while native menus are open and never writes game memory,
+  changes collision, or alters Original Mode controls.
 
 ## Sprites are world-space textures
 
