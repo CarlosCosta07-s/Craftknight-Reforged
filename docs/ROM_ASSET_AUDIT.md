@@ -18,9 +18,11 @@ The identity matches `game.toml` and the pinned constants in
 
 ## Structural scan result
 
-A bounded GBA BIOS LZ77 type-`0x10` scan was run with the repository tool's
-default limits: 32-byte minimum expansion and 2 MiB maximum expansion.
-The scan found:
+A local, non-exporting audit was run with the same bounded GBA BIOS LZ77
+type-`0x10` detection and SC/CG container-validation rules used by the
+repository scanner: 32-byte minimum expansion and 2 MiB maximum expansion.
+Only counts and source identity were retained; no decoded art was written.
+The audit found:
 
 - **2,810** LZ77 candidates.
 - **1,454** candidates with recognized title-specific SC/CG resource headers.
