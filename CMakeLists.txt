@@ -200,6 +200,50 @@ if(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP)
         "${CMAKE_CURRENT_SOURCE_DIR}/recomp-ui/src/third_party")
     target_compile_definitions(CraftknightRemaster PRIVATE
         CRAFTKNIGHT_EXPERIMENTAL_REMASTER_APP=1)
+
+    # Both applications must use the same Craftknight launcher composition.
+    # Reuse the generated translation unit; never edit the recomp-ui submodule.
+    target_sources(CraftknightRemaster_launcher PRIVATE
+        "${CRAFTKNIGHT_GENERATED_LAUNCHER_UI}")
+    target_include_directories(CraftknightRemaster_launcher PRIVATE
+        "${RECOMP_UI_ROOT}/src/common/backends/imgui")
+    target_compile_definitions(CraftknightRemaster_launcher PRIVATE
+        CRAFTKNIGHT_GAME_HUB_LAYOUT=1)
+
+    # Stage the same title theme and optional user-supplied artwork beside
+    # the independent remaster executable.
+    if(NOT "${CRAFTKNIGHT_LAUNCHER_THEME}" STREQUAL "")
+        add_custom_command(TARGET CraftknightRemaster POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory
+                    "$<TARGET_FILE_DIR:CraftknightRemaster>/assets"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "${CRAFTKNIGHT_LAUNCHER_THEME}"
+                    "$<TARGET_FILE_DIR:CraftknightRemaster>/assets/theme_game.ini"
+            COMMENT "Staging the shared Craftknight launcher theme for Remaster"
+            VERBATIM)
+    endif()
+
+    if(NOT "${_craftknight_launcher_boxart}" STREQUAL "")
+        add_custom_command(TARGET CraftknightRemaster POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory
+                    "$<TARGET_FILE_DIR:CraftknightRemaster>/assets/img"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "${_craftknight_launcher_boxart}"
+                    "$<TARGET_FILE_DIR:CraftknightRemaster>/assets/img/boxart.tga"
+            COMMENT "Staging local launcher box art for Remaster"
+            VERBATIM)
+    endif()
+
+    if(NOT "${_craftknight_launcher_brand}" STREQUAL "")
+        add_custom_command(TARGET CraftknightRemaster POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory
+                    "$<TARGET_FILE_DIR:CraftknightRemaster>/assets/img"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                    "${_craftknight_launcher_brand}"
+                    "$<TARGET_FILE_DIR:CraftknightRemaster>/assets/img/brand_game.tga"
+            COMMENT "Staging local launcher brand art for Remaster"
+            VERBATIM)
+    endif()
 endif()
 
 # Pixel filtering remains nearest-neighbour in the native PC renderer.
