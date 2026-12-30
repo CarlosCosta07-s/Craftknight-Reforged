@@ -151,6 +151,7 @@ bool Scene::load(const std::string& path, std::string* error) {
     visible_.clear();
     order_valid_ = false;
     order_rebuild_count_ = 0;
+    cloud_columns_.clear();
     return true;
 }
 
@@ -399,7 +400,7 @@ void Scene::draw_clouds(const Hardware& hardware, const View& view, const Camera
 
     struct Bank {
         const Cloud* cloud;
-        int shift_x, shift_y;
+        int shift_x, shift_y, columns_offset;
         float scale;
     };
     Bank banks[8];
@@ -422,18 +423,30 @@ void Scene::draw_clouds(const Hardware& hardware, const View& view, const Camera
                 camera.perspective_distance + cloud.depth);
             perspective = camera.perspective_distance / cloud_depth;
         }
-        banks[bank_count++] = {
+        banks[bank_count] = {
             &cloud,
             static_cast<int>(std::lround(x * 16.0f * perspective)),
             static_cast<int>(std::lround(-y * 16.0f * perspective)),
+            bank_count * frame_width_,
             render_scale * perspective
         };
+        ++bank_count;
+    }
+
+    cloud_columns_.resize(static_cast<std::size_t>(bank_count) * frame_width_);
+    for (int bank = 0; bank < bank_count; ++bank) {
+        const Bank& layer = banks[bank];
+        for (int x = 0; x < frame_width_; ++x) {
+            cloud_columns_[static_cast<std::size_t>(layer.columns_offset) + x] =
+                static_cast<int>(std::floor(
+                    (view_left + scroll_x + (x + 0.5f) / layer.scale) * 2.0f));
+        }
     }
 
     for (int y = 0; y < frame_height_; ++y) {
         struct Line {
             const std::uint32_t* texels;
-            int width, shift;
+            int width, shift, columns_offset;
             float scale;
         };
         Line lines[8];
@@ -447,7 +460,7 @@ void Scene::draw_clouds(const Hardware& hardware, const View& view, const Camera
             if (local < cloud.height) {
                 lines[count++] = {
                     cloud.argb.data() + static_cast<std::size_t>(local) * cloud.width,
-                    cloud.width, bank.shift_x, bank.scale
+                    cloud.width, bank.shift_x, bank.columns_offset, bank.scale
                 };
             }
         }
@@ -457,8 +470,8 @@ void Scene::draw_clouds(const Hardware& hardware, const View& view, const Camera
             if (z[x] != kFar) continue;
             unsigned r = 0, g = 0, b = 0, remaining = 255;
             for (int i = 0; i < count && remaining > 4; ++i) {
-                const int column = static_cast<int>(std::floor(
-                    (view_left + scroll_x + (x + 0.5f) / lines[i].scale) * 2.0f));
+                const int column = cloud_columns_[
+                    static_cast<std::size_t>(lines[i].columns_offset) + x];
                 const std::uint32_t texel =
                     lines[i].texels[static_cast<unsigned>(column - lines[i].shift) &
                                     static_cast<unsigned>(lines[i].width - 1)];
