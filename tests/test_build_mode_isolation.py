@@ -11,6 +11,8 @@ class BuildModeIsolationTests(unittest.TestCase):
         cls.cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
         cls.original_main = (ROOT / "src/main.cpp").read_text(encoding="utf-8")
         cls.remaster_main = (ROOT / "src/remaster/main.cpp").read_text(encoding="utf-8")
+        cls.shared_config = (ROOT / "src/game_config.cpp").read_text(encoding="utf-8")
+        cls.build_script = (ROOT / "build.sh").read_text(encoding="utf-8")
 
     def target_block(self, target):
         match = re.search(
@@ -28,9 +30,9 @@ class BuildModeIsolationTests(unittest.TestCase):
         self.assertNotIn("configure_remaster_mode", self.original_main)
 
     def test_remaster_is_a_distinct_opt_in_target(self):
-        self.assertIn(
-            'option(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP',
+        self.assertRegex(
             self.cmake,
+            r'option\\(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP\\s+"[^"]+"\\s+OFF\\)',
         )
         remaster = self.target_block("CraftknightRemaster")
         self.assertIn("src/remaster/main.cpp", remaster)
@@ -41,6 +43,12 @@ class BuildModeIsolationTests(unittest.TestCase):
     def test_both_executables_use_one_shared_title_configuration(self):
         self.assertIn("src/game_config.cpp", self.target_block("CraftknightReforged"))
         self.assertIn("src/game_config.cpp", self.target_block("CraftknightRemaster"))
+        self.assertNotIn("configure_remaster_mode", self.shared_config)
+
+    def test_regular_build_keeps_original_mode_as_default(self):
+        self.assertIn("BUILD_TARGET=CraftknightReforged", self.build_script)
+        self.assertIn('if [ "${BUILD_REMASTER:-0}" = 1 ]; then', self.build_script)
+        self.assertIn("BUILD_TARGET=CraftknightRemaster", self.build_script)
 
 
 if __name__ == "__main__":
