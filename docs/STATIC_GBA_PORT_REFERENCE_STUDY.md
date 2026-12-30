@@ -54,13 +54,17 @@ Game-specific controls belong in the game's native UI, not in the community Mods
 
 The remaster is a separate presentation path. Its renderer may observe game state, but it must not modify the canonical GBA simulation, save data, collision, scripts, inventory, or input.
 
-### Current measured optimization candidates
+### Implemented CPU-path optimizations and remaining measurements
 
-The live field renderer in `src/remaster/field_runtime.cpp` is CPU-based. Each frame it projects the static scene's triangles, builds a depth-order list, sorts that list, then rasterizes the visible triangles. The sort is an obvious candidate for caching: for an unchanged camera orientation, translating the camera target adds the same depth offset to every static triangle, so the relative order should remain stable. A future cache can rebuild on yaw/pitch changes while still recomputing per-frame projection and screen-bound culling. This change must be accepted only after byte-for-byte or pixel-diff comparisons across camera movement, panning, and rotation tests.
+The live field renderer in `src/remaster/field_runtime.cpp` remains CPU-based. The static triangle depth order is now cached by camera yaw and pitch. When the camera only pans or the output scale changes, the renderer reprojects vertices and recalculates screen visibility but reuses the existing sorted triangle order. This is valid because moving the camera target subtracts the same depth offset from every static vertex, so relative triangle depth order does not change. A yaw or pitch change invalidates the order and rebuilds it. The diagnostic `Scene::depth_order_rebuild_count()` exposes how often this happens.
+
+The cloud renderer now keeps its column lookup and per-cloud shift arrays as scene-owned scratch buffers. Their capacity is reused across frames rather than allocating fresh local vectors every draw. These changes do not alter the original game simulation or the Original Mode executable.
+
+A synthetic C++ regression test compares the cached renderer with a freshly loaded scene after camera panning, camera rotation, and output-scale changes. It also checks that panning and scaling reuse the depth order while rotation rebuilds it. This protects correctness; it does not yet establish a measured frame-time gain on an actual captured Swordcraft scene.
 
 Other candidates to measure—not assumptions to optimize blindly:
 
-- Reuse projected-vertex, depth, and output buffers at a stable resolution.
+- Measure the cost of per-frame projection, visibility culling, and depth-buffer clearing separately.
 - Cache palette/fade lookup tables when the palette and blend registers have not changed.
 - Avoid rebuilding static scene data when only camera translation or player position changes.
 - Measure sprite/actor composition separately from static terrain rasterization.
