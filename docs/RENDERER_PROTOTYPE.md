@@ -13,7 +13,7 @@ Exploration uses a fixed cardinal **top-down** camera profile. Screen X remains
 aligned with the original map X axis, and screen-up remains aligned with map
 north. A long-lens perspective adds restrained depth and scale variation to
 3D walls/buildings while preserving map alignment; the camera does not orbit
-freely or impose a diagonal isometric view. The exact elevation, lens, zoom,
+freely or impose a diagonal isometric view. The exact elevation, lens,
 camera target and viewport bounds still require calibration against a live
 capture from the actual game before authoring the first real area.
 
@@ -31,8 +31,8 @@ The real-time field renderer uses a presentation-only camera rig in
 `src/remaster/host/remaster_camera.h`. Its direction is fixed to the original
 cardinal map axes and its elevation remains fixed at the existing 40-degree
 baseline. It does not orbit around the player: a modernized HD-2D image comes
-from a long-lens perspective projection, reconstructed 3D depth, stable
-following and controlled zoom—not from rotating the map.
+from a long-lens perspective projection, reconstructed 3D depth and stable
+following—not from rotating or interactively scaling the map.
 
 - **Composition:** screen-right stays aligned with the original map X axis and
   screen-up stays aligned with map north. The fixed top-down angle preserves
