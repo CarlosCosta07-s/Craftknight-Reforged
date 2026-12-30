@@ -204,9 +204,10 @@ void Scene::render(const Hardware& hardware, const Location& where, const View& 
     std::memcpy(camera.right, right, sizeof right);
     std::memcpy(camera.up, up, sizeof up);
     // Aim at what is in the middle of the game's screen.
-    const float centre_x = where.camera_x + 120.0f, centre_y = where.camera_y + 80.0f;
+    const float centre_x = where.camera_x + 120.0f + view.target_offset_x;
+    const float centre_y = where.camera_y + 80.0f + view.target_offset_y;
     world(centre_x, centre_y, level_at(centre_x, centre_y), camera.target);
-    camera.pixels_per_unit = 8.0f * view.scale;
+    camera.pixels_per_unit = 8.0f * camera_scale(view);
     camera.half_width = frame_width_ / 2.0f;
     camera.half_height = frame_height_ / 2.0f;
 
@@ -342,6 +343,7 @@ void Scene::draw_triangle(const Projected (&p)[3], const Triangle& triangle) {
 
 void Scene::draw_clouds(const Hardware& hardware, const View& view, const Camera& camera) {
     const int scroll_x = u16(hardware.io + 0x1C), scroll_y = u16(hardware.io + 0x1E);
+    const float render_scale = camera_scale(view);
     // How far each bank slides when the camera leaves the game's angle.
     const float c40 = std::cos(40 * kRadians), s40 = std::sin(40 * kRadians);
     cloud_shifts_.resize(clouds_.size());
@@ -358,10 +360,11 @@ void Scene::draw_clouds(const Hardware& hardware, const View& view, const Camera
     // Cloud texel column (2 per sky pixel) for every output column.
     cloud_columns_.resize(frame_width_);
     for (int x = 0; x < frame_width_; ++x)
-        cloud_columns_[x] = static_cast<int>(std::floor((view_left + scroll_x + (x + 0.5f) / view.scale) * 2));
+        cloud_columns_[x] = static_cast<int>(
+            std::floor((view_left + scroll_x + (x + 0.5f) / render_scale) * 2));
 
     for (int y = 0; y < frame_height_; ++y) {
-        const int row = static_cast<int>((scroll_y + (y + 0.5f) / view.scale) * 2);
+        const int row = static_cast<int>((scroll_y + (y + 0.5f) / render_scale) * 2);
         struct Line { const std::uint32_t* texels; int width, shift; };
         Line lines[8];
         int count = 0;
@@ -458,6 +461,7 @@ void Scene::draw_actors(const Hardware& hardware, const Location& where, const V
                         const Camera& camera) {
     const bool linear = u16(hardware.io) & 0x40;
     const int view_left = (240 - view.width) / 2;
+    const float render_scale = camera_scale(view);
     const float c40 = std::cos(40 * kRadians), s40 = std::sin(40 * kRadians);
     struct Placed { float left, right, depth; };
     Placed placed[128];
@@ -480,26 +484,30 @@ void Scene::draw_actors(const Hardware& hardware, const Location& where, const V
             float back[3];
             world(foot_x, foot_y - 8, level_at(foot_x, foot_y - 8), back);
             const Projected behind = camera.project(back[0], back[1], back[2]);
-            per_row = (behind.d - foot.d) / (8.0f * view.scale);
+            per_row = (behind.d - foot.d) / (8.0f * render_scale);
             depth = foot.d - 0.2f;
         } else {
             // An upright figure seen at mid-body, so it sorts against solids.
             depth = foot.d - o.height / 16.0f * (c40 / s40);
         }
         // A later entry never covers an earlier one that it overlaps.
+        const int output_width = std::max(1, static_cast<int>(std::lround(o.width * render_scale)));
+        const int output_height = std::max(1, static_cast<int>(std::lround(o.height * render_scale)));
         for (int i = 0; i < count; ++i)
-            if (foot.x + o.width * view.scale / 2.0f > placed[i].left &&
-                foot.x - o.width * view.scale / 2.0f < placed[i].right)
+            if (foot.x + output_width / 2.0f > placed[i].left &&
+                foot.x - output_width / 2.0f < placed[i].right)
                 depth = std::max(depth, placed[i].depth + 0.01f);
-        const int left = static_cast<int>(std::lround(foot.x - o.width * view.scale / 2.0f));
-        const int top = static_cast<int>(std::lround(foot.y)) - o.height * view.scale;
-        placed[count++] = {static_cast<float>(left), static_cast<float>(left + o.width * view.scale), depth};
-        for (int y = std::max(0, -top); y < o.height * view.scale && top + y < frame_height_; ++y) {
-            const float at = depth + (flat ? per_row * (o.height * view.scale - y) : 0.0f);
-            for (int x = std::max(0, -left); x < o.width * view.scale && left + x < frame_width_; ++x) {
+        const int left = static_cast<int>(std::lround(foot.x - output_width / 2.0f));
+        const int top = static_cast<int>(std::lround(foot.y)) - output_height;
+        placed[count++] = {static_cast<float>(left), static_cast<float>(left + output_width), depth};
+        for (int y = std::max(0, -top); y < output_height && top + y < frame_height_; ++y) {
+            const float at = depth + (flat ? per_row * (output_height - y) : 0.0f);
+            for (int x = std::max(0, -left); x < output_width && left + x < frame_width_; ++x) {
                 const std::size_t pixel = static_cast<std::size_t>(top + y) * frame_width_ + left + x;
                 if (at >= depth_[pixel]) continue;
-                const std::uint32_t texel = object_pixel(hardware, o, linear, x / view.scale, y / view.scale);
+                const int source_x = std::min(o.width - 1, static_cast<int>(x / render_scale));
+                const int source_y = std::min(o.height - 1, static_cast<int>(y / render_scale));
+                const std::uint32_t texel = object_pixel(hardware, o, linear, source_x, source_y);
                 if (!texel) continue;
                 colour_[pixel] = o.translucent ? mix(colour_[pixel], texel) : texel;
                 if (!o.translucent) depth_[pixel] = at;
