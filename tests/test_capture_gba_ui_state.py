@@ -104,6 +104,11 @@ class CaptureHelpersTests(unittest.TestCase):
                     "game_code": "BSKE",
                 },
             )
+            screenshot_path = out_dir / "state-sample.png"
+            self.assertTrue(screenshot_path.is_file())
+            with Image.open(screenshot_path) as captured:
+                self.assertEqual(captured.size, (240, 160))
+                self.assertEqual(captured.getpixel((0, 0)), (0, 0, 0))
             self.assertEqual(manifest["regions"]["ewram"]["bytes"], 256 * 1024)
             self.assertEqual(manifest["regions"]["iwram"]["bytes"], 32 * 1024)
             self.assertEqual(manifest["regions"]["iwram"]["base_address"], "0x03000000")
