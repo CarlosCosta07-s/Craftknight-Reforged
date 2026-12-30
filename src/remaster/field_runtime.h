@@ -101,9 +101,6 @@ private:
     float order_yaw_ = 0.0f, order_pitch_ = 0.0f;
     std::size_t order_rebuild_count_ = 0;
 
-    // Scratch storage for per-frame cloud projection; resize() retains capacity.
-    std::vector<std::pair<int, int>> cloud_shifts_;
-    std::vector<int> cloud_columns_;
 };
 
 }  // namespace craftknight::field
