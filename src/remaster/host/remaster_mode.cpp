@@ -54,7 +54,7 @@ void load_scenes() {
     std::error_code ec;
     fs::directory_iterator it(directory, ec), end;
     if (ec) {
-        std::fprintf(stderr, "[remaster] cannot inspect scene directory %s: %s\\n",
+        std::fprintf(stderr, "[remaster] cannot inspect scene directory %s: %s\n",
                      directory.string().c_str(), ec.message().c_str());
         return;
     }
@@ -66,17 +66,17 @@ void load_scenes() {
             if (scene->load(scene_path.string(), &error))
                 g_scenes.push_back(std::move(scene));
             else
-                std::fprintf(stderr, "[remaster] %s: %s\\n",
+                std::fprintf(stderr, "[remaster] %s: %s\n",
                              scene_path.string().c_str(), error.c_str());
         }
         it.increment(ec);
         if (ec) {
-            std::fprintf(stderr, "[remaster] scene directory scan stopped: %s\\n",
+            std::fprintf(stderr, "[remaster] scene directory scan stopped: %s\n",
                          ec.message().c_str());
             break;
         }
     }
-    std::fprintf(stderr, "[remaster] %zu scene(s) available\\n", g_scenes.size());
+    std::fprintf(stderr, "[remaster] %zu scene(s) available\n", g_scenes.size());
 }
 
 int watch(void*, SDL_Event* event) {
