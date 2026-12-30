@@ -66,9 +66,23 @@ O port terá dois modos independentes:
 - **Original Mode:** o port atual, preservado como modo estável e padrão. Continua sendo a experiência disponível mesmo que o remaster experimental não esteja pronto.
 - **Experimental Remaster Mode:** experiência alternativa 2.5D com cenários 3D, personagens em pixel art nítida, câmera widescreen, iluminação e sombras dinâmicas e interface baseada na identidade de Summon Night.
 
-O modo experimental não substitui nem modifica o modo original. Inicialmente, os dois usam a mesma lógica, regras e progresso do jogo; somente a apresentação muda. Caso a reconstrução experimental falhe ou não reconheça uma cena, a apresentação original será usada como fallback.
+Os modos são **dois executáveis independentes**, não uma alternância gráfica dentro do mesmo processo:
 
-O seletor só será disponibilizado quando o remaster tiver um renderer funcional e testes de isolamento. Consulte **[docs/MODES_AND_ISOLATION.md](docs/MODES_AND_ISOLATION.md)** e **[docs/GRAPHICS_REMASTER.md](docs/GRAPHICS_REMASTER.md)** para as regras de separação e a direção gráfica.
+- `CraftknightReforged`: executável estável Original Mode. Não compila nem inicializa módulos do remaster.
+- `CraftknightRemaster`: executável experimental separado, compilado sob demanda. Usa a mesma configuração do jogo e o mesmo código de gameplay, mas possui seu próprio ponto de entrada e inclui o host de apresentação 2.5D.
+
+Os dois alvos geram o código recompilado a partir do mesmo `game.toml` e da ROM local. Isso evita manter duas versões divergentes da lógica do jogo. O caminho padrão de salvamento continua associado ao arquivo ROM; qualquer caminho personalizado do launcher ainda precisa passar pelos testes de compatibilidade entre os executáveis.
+
+O remaster é opt-in e não participa da compilação padrão. Para gerar o executável experimental em uma configuração de desenvolvimento:
+
+```sh
+cmake -S . -B build/remaster-app -DCMAKE_BUILD_TYPE=Release -DCRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP=ON
+cmake --build build/remaster-app --target CraftknightRemaster --parallel
+```
+
+A opção fica desligada por padrão. O launcher ainda não oferece um seletor entre os dois executáveis; isso só será adicionado depois da validação de inicialização, renderização, fallback e compatibilidade dos saves. Se o remaster falhar, o executável Original Mode continua independente e disponível. Dentro do executável experimental, cenas sem reconstrução válida continuam mostrando o framebuffer original.
+
+Consulte **[docs/MODES_AND_ISOLATION.md](docs/MODES_AND_ISOLATION.md)** e **[docs/GRAPHICS_REMASTER.md](docs/GRAPHICS_REMASTER.md)** para as regras de separação e a direção gráfica.
 
 **Regra obrigatória de arte:** todo elemento visual do remaster — sprites,
 cenários, texturas, fontes, ícones, interface, padrões e decoração — deve vir
