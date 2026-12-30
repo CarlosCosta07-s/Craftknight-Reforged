@@ -149,7 +149,7 @@ def capture(
                 raise ValueError(
                     f"screenshot returned {len(screenshot_rgb)} RGB bytes; expected {expected}"
                 )
-                Image.frombytes("RGB", (width, height), screenshot_rgb).save(out_dir / screenshot_name)
+            Image.frombytes("RGB", (width, height), screenshot_rgb).save(out_dir / screenshot_name)
         else:
             # For runs where the server cannot read the picture back: a PNG of
             # the same frame taken outside the game, reduced to native pixels.
