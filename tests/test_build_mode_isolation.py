@@ -1,0 +1,47 @@
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class BuildModeIsolationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+        cls.original_main = (ROOT / "src/main.cpp").read_text(encoding="utf-8")
+        cls.remaster_main = (ROOT / "src/remaster/main.cpp").read_text(encoding="utf-8")
+
+    def target_block(self, target):
+        match = re.search(
+            rf"gbarecomp_add_game\\({re.escape(target)}(.*?)\\n\\)",
+            self.cmake,
+            flags=re.DOTALL,
+        )
+        self.assertIsNotNone(match, f"Missing target {target}")
+        return match.group(1)
+
+    def test_stable_target_does_not_compile_remaster_modules(self):
+        stable = self.target_block("CraftknightReforged")
+        self.assertNotIn("src/remaster", stable)
+        self.assertNotIn("remaster_mode", stable)
+        self.assertNotIn("configure_remaster_mode", self.original_main)
+
+    def test_remaster_is_a_distinct_opt_in_target(self):
+        self.assertIn(
+            'option(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP',
+            self.cmake,
+        )
+        remaster = self.target_block("CraftknightRemaster")
+        self.assertIn("src/remaster/main.cpp", remaster)
+        self.assertIn("src/remaster/host/remaster_mode.cpp", remaster)
+        self.assertIn("src/remaster/field_runtime.cpp", remaster)
+        self.assertIn("configure_remaster_mode", self.remaster_main)
+
+    def test_both_executables_use_one_shared_title_configuration(self):
+        self.assertIn("src/game_config.cpp", self.target_block("CraftknightReforged"))
+        self.assertIn("src/game_config.cpp", self.target_block("CraftknightRemaster"))
+
+
+if __name__ == "__main__":
+    unittest.main()
