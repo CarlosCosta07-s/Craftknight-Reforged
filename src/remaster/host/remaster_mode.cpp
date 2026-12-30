@@ -4,7 +4,7 @@
 //
 // Scenes are read from remaster/*.ckscene beside the executable.
 // Exploration keeps a fixed cardinal top-down composition with a mild
-// perspective lens. [/] or the mouse wheel adjust zoom; 0 restores the view.
+// perspective lens. Camera framing has no player-facing adjustment controls.
 #include "remaster_mode.h"
 
 #include "command_menu.h"
@@ -44,8 +44,6 @@ struct Snapshot {
 remaster::CameraRig g_camera;
 field::Scene* g_camera_scene = nullptr;
 bool g_camera_initialized = false;
-bool g_reset_camera = false;
-float g_zoom_impulse = 0.0f;
 int g_scale = 3;
 double g_average_ms = 0.0;
 Uint64 g_last_camera_tick = 0;
@@ -85,18 +83,6 @@ void load_scenes() {
     std::fprintf(stderr, "[remaster] %zu scene(s) available\n", g_scenes.size());
 }
 
-int watch(void*, SDL_Event* event) {
-    if (event->type == SDL_KEYDOWN && !event->key.repeat &&
-        event->key.keysym.scancode == SDL_SCANCODE_0) {
-        g_reset_camera = true;
-    } else if (event->type == SDL_MOUSEWHEEL) {
-        const float direction =
-            event->wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
-        g_zoom_impulse += direction * static_cast<float>(event->wheel.y);
-    }
-    return 1;
-}
-
 float camera_delta_seconds() {
     const Uint64 now = SDL_GetPerformanceCounter();
     if (g_last_camera_tick == 0) {
@@ -112,16 +98,6 @@ float camera_delta_seconds() {
 
 const remaster::CameraPose& move_camera(float delta_seconds,
                                          const field::Location& where) {
-    remaster::CameraInput input;
-    const Uint8* keys = SDL_GetKeyboardState(nullptr);
-    if (keys[SDL_SCANCODE_LEFTBRACKET]) input.zoom_rate -= 1.0f;
-    if (keys[SDL_SCANCODE_RIGHTBRACKET]) input.zoom_rate += 1.0f;
-    input.zoom_impulse = g_zoom_impulse;
-    input.reset = g_reset_camera;
-
-    g_zoom_impulse = 0.0f;
-    g_reset_camera = false;
-
     const float follow_x = static_cast<float>(where.camera_x) + 120.0f;
     const float follow_y = static_cast<float>(where.camera_y) + 80.0f;
     if (!g_camera_initialized || g_camera_scene != g_frame.scene) {
@@ -129,7 +105,7 @@ const remaster::CameraPose& move_camera(float delta_seconds,
         g_camera_scene = g_frame.scene;
         g_camera_initialized = true;
     }
-    return g_camera.update(input, delta_seconds, follow_x, follow_y);
+    return g_camera.update(delta_seconds, follow_x, follow_y);
 }
 
 void observe(const gbarecomp::PresentationFrameInfo* info) {
@@ -164,10 +140,8 @@ void forget() {
 void draw_picture(gbarecomp::HostOverlay* overlay) {
     if (!g_frame.scene) return;
     if (command_menu_visible() || settings_menu_visible() || community_mods_menu_visible()) {
-        // Do not let wheel input gathered over a menu change the field view
-        // when returning to gameplay.
-        g_zoom_impulse = 0.0f;
-        g_reset_camera = false;
+        // Pause camera timing while native menus are open so returning to
+        // gameplay does not produce a large follow step.
         g_last_camera_tick = SDL_GetPerformanceCounter();
         return;
     }
@@ -176,7 +150,6 @@ void draw_picture(gbarecomp::HostOverlay* overlay) {
     field::View view;
     view.yaw = camera.yaw;
     view.pitch = camera.pitch;
-    view.zoom = camera.zoom;
     view.target_offset_x = camera.follow_offset_x;
     view.target_offset_y = camera.follow_offset_y;
     view.perspective_distance = 180.0f;
@@ -217,7 +190,6 @@ void restored_chain() {
 }  // namespace
 
 void configure_remaster_mode(gbarecomp::RunOptions& opts) {
-    SDL_AddEventWatch(watch, nullptr);
     g_previous_overlay = opts.host_overlay;
     g_previous_frame = opts.presentation_frame;
     g_previous_restored = opts.presentation_restored;
