@@ -46,9 +46,20 @@ class BuildModeIsolationTests(unittest.TestCase):
         self.assertNotIn("configure_remaster_mode", self.shared_config)
 
     def test_regular_build_keeps_original_mode_as_default(self):
-        self.assertIn("BUILD_TARGET=CraftknightReforged", self.build_script)
-        self.assertIn('if [ "${BUILD_REMASTER:-0}" = 1 ]; then', self.build_script)
-        self.assertIn("BUILD_TARGET=CraftknightRemaster", self.build_script)
+        self.assertIn("BUILD_TARGETS=(CraftknightReforged)", self.build_script)
+        self.assertIn('case "${BUILD_REMASTER:-0}" in', self.build_script)
+        self.assertIn("BUILD_TARGETS=(CraftknightRemaster)", self.build_script)
+
+    def test_build_script_can_produce_both_separate_executables(self):
+        self.assertIn("both)", self.build_script)
+        self.assertIn(
+            "BUILD_TARGETS=(CraftknightReforged CraftknightRemaster)",
+            self.build_script,
+        )
+        self.assertIn(
+            "-DCRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP=$REMASTER_APP",
+            self.build_script,
+        )
 
 
 if __name__ == "__main__":
