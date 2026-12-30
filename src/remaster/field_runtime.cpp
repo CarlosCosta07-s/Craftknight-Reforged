@@ -513,7 +513,6 @@ void Scene::draw_actors(const Hardware& hardware, const Location& where, const V
                         const Camera& camera) {
     const bool linear = u16(hardware.io) & 0x40;
     const int view_left = (240 - view.width) / 2;
-    const float render_scale = camera_scale(view);
     const float c40 = std::cos(40 * kRadians), s40 = std::sin(40 * kRadians);
     struct Placed { float left, right, depth; };
     Placed placed[128];
@@ -530,17 +529,24 @@ void Scene::draw_actors(const Hardware& hardware, const Location& where, const V
         float point[3];
         world(foot_x, foot_y, level_at(foot_x, foot_y), point);
         const Projected foot = camera.project(point[0], point[1], point[2]);
+        const float render_scale = foot.scale / 8.0f;
+        const float foot_depth = foot.inverse_depth > 0.0f
+                                     ? 1.0f / foot.inverse_depth
+                                     : foot.d;
         const bool flat = o.height <= 8;  // shadows lie on the ground
         float depth, per_row = 0.0f;
         if (flat) {
             float back[3];
             world(foot_x, foot_y - 8, level_at(foot_x, foot_y - 8), back);
             const Projected behind = camera.project(back[0], back[1], back[2]);
-            per_row = (behind.d - foot.d) / (8.0f * render_scale);
-            depth = foot.d - 0.2f;
+            const float behind_depth = behind.inverse_depth > 0.0f
+                                           ? 1.0f / behind.inverse_depth
+                                           : behind.d;
+            per_row = (behind_depth - foot_depth) / (8.0f * render_scale);
+            depth = foot_depth - 0.2f;
         } else {
             // An upright figure seen at mid-body, so it sorts against solids.
-            depth = foot.d - o.height / 16.0f * (c40 / s40);
+            depth = foot_depth - o.height / 16.0f * (c40 / s40);
         }
         // A later entry never covers an earlier one that it overlaps.
         const int output_width = std::max(1, static_cast<int>(std::lround(o.width * render_scale)));
@@ -557,8 +563,10 @@ void Scene::draw_actors(const Hardware& hardware, const Location& where, const V
             for (int x = std::max(0, -left); x < output_width && left + x < frame_width_; ++x) {
                 const std::size_t pixel = static_cast<std::size_t>(top + y) * frame_width_ + left + x;
                 if (at >= depth_[pixel]) continue;
-                const int source_x = std::min(o.width - 1, static_cast<int>(x / render_scale));
-                const int source_y = std::min(o.height - 1, static_cast<int>(y / render_scale));
+                const int source_x = std::min(o.width - 1,
+                    static_cast<int>(static_cast<float>(x) * o.width / output_width));
+                const int source_y = std::min(o.height - 1,
+                    static_cast<int>(static_cast<float>(y) * o.height / output_height));
                 const std::uint32_t texel = object_pixel(hardware, o, linear, source_x, source_y);
                 if (!texel) continue;
                 colour_[pixel] = o.translucent ? mix(colour_[pixel], texel) : texel;
