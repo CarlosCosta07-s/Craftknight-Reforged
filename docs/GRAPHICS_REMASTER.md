@@ -70,7 +70,10 @@ Rebuild the host presentation of menus around the game's real systems:
 The camera must reproduce the original game's composition, not the reference game's camera. **Exploration uses a top-down view with the original cardinal map alignment**; only a restrained elevation is added to reveal 3D wall/building height. **Combat keeps its separate side-scrolling camera**, while menus and dialogue remain 2D compositions. The original game is described as top-down during exploration and side-scrolling during battles【turn432122view0】. Exact pitch, zoom and bounds must be calibrated from a live capture of the actual GBA game. The world remains aligned to the original walkable map, while buildings, roofs, walls, paths, grass, water, cliffs and props gain 3D volume.
 
 - Keep the camera high enough to read map routes while showing façades, roof
-  thickness, ledges and vertical surfaces. Use orthographic projection for the original exploration map unless a live capture demonstrates a need for perspective; avoid map rotation, diagonal isometric yaw and dramatic distortion.
+  thickness, ledges and vertical surfaces. Use a fixed, long-lens perspective
+  that adds subtle scale/depth variation without changing cardinal map
+  alignment; tune lens and elevation from live captures rather than using
+  dramatic distortion or diagonal isometric yaw.
 - Use colorful, clean low-poly geometry with authored surface detail: roof
   tiles, stone seams, grass variation, water ripples, signs, window frames,
   flower beds and layered foliage.
