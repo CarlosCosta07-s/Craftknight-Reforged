@@ -84,6 +84,32 @@ only triage aids. They intentionally do not guess BGR555 palettes, tilemap
 ordering, or sprite grouping. A screenshot and its matching live memory capture
 are the evidence required to turn a block candidate into a named game asset.
 
+### Inventory and equipment capture pass
+
+For the first two new screen families, capture each screen with both RAM
+regions enabled so the visible list can be correlated with the current item and
+equipment state:
+
+```sh
+python tools/capture_gba_ui_state.py --label inventory --include-ewram --include-iwram
+python tools/capture_gba_ui_state.py --label equipment --include-ewram --include-iwram
+python tools/render_gba_ui_capture.py build/ui-captures/inventory.json
+python tools/render_gba_ui_capture.py build/ui-captures/equipment.json
+```
+
+Repeat the capture after scrolling to another page and after moving the cursor
+to another item. Keep the labels distinct for those states (for example,
+`inventory-page-2` and `equipment-selected-2`). The manifest's
+`menu_lists` field reports the list record's structural fields and a bounded
+selected index. EWRAM/IWRAM dumps are retained locally under `build/`; do not
+commit them or copy extracted item data into public fixtures.
+
+The list record alone does not disclose an item's name, description, icon,
+quantity, equipment slot, or stat modifiers. Those must be mapped from the
+matching live capture and the relevant game data before the PC screen can
+display them. Until then, the Original Mode's own Inventory/Equipment screens
+remain the authoritative fallback.
+
 ### Reconstructing captured graphics
 
 Run `python tools/render_gba_ui_capture.py build/ui-captures/inventory.json`
