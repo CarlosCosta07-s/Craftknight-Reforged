@@ -43,6 +43,15 @@ class CaptureHelpersTests(unittest.TestCase):
         iwram[record + 0x0C] = 2
         iwram[record + 0x154:record + 0x156] = (30).to_bytes(2, "little")
 
+        stale_cursor = record + 0x18C
+        iwram[stale_cursor] = 3
+        iwram[stale_cursor + 2] = 4
+        iwram[stale_cursor + 3] = 5
+        iwram[stale_cursor + 7] = 6
+        iwram[stale_cursor + 0x0A:stale_cursor + 0x0C] = (2).to_bytes(2, "little")
+        iwram[stale_cursor + 0x0C] = 6
+        iwram[stale_cursor + 0x154:stale_cursor + 0x156] = (12).to_bytes(2, "little")
+
         records = inspect_menu_list_records(bytes(iwram))
         self.assertEqual(len(records), 4)
         self.assertTrue(records[0]["active_candidate"])
@@ -52,7 +61,9 @@ class CaptureHelpersTests(unittest.TestCase):
         self.assertEqual(records[0]["cursor_row"], 2)
         self.assertEqual(records[0]["item_count"], 30)
         self.assertEqual(records[0]["selected_index"], 14)
-        self.assertFalse(records[1]["active_candidate"])
+        self.assertTrue(records[1]["active_candidate"])
+        self.assertEqual(records[1]["cursor_row"], 6)
+        self.assertEqual(records[1]["visible_rows"], 6)
         self.assertIsNone(records[1]["selected_index"])
 
     def test_rejects_iwram_snapshot_that_cannot_contain_all_menu_records(self):
