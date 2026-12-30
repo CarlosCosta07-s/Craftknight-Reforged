@@ -39,7 +39,7 @@ Rebuild the world around the original walkable map:
 - Preserve the original movement grid, collision boundaries, interactable positions, and event triggers.
 - Use a fixed, cardinal top-down camera that evolves the original game's composition rather than replacing it with a free-orbit or isometric view. A long-lens perspective may add subtle depth to 3D buildings and terrain while keeping map X/Y alignment stable.
 - Smoothly follow the original GBA camera scroll with a small dead zone. Avoid camera shake, exaggerated parallax, or perspective distortion that makes routes and walkable tiles harder to read.
-- Keep camera input presentation-only: zoom and reset may change the host view, but never the recompiled game's input state, collision, events or save data.
+- Keep the camera fixed and presentation-only. It exposes no user zoom, reset or orbit controls and never changes the recompiled game's input state, collision, events or save data.
 
 ### 3. Real-time lighting and shadows
 
@@ -67,7 +67,7 @@ Rebuild the host presentation of menus around the game's real systems:
 
 ## Visual target from the supplied references
 
-The camera must reproduce the original game's composition, not the reference game's camera. **Exploration uses a top-down view with the original cardinal map alignment**; only a restrained elevation is added to reveal 3D wall/building height. **Combat keeps its separate side-scrolling camera**, while menus and dialogue remain 2D compositions. The original game is described as top-down during exploration and side-scrolling during battles【turn432122view0】. Exact pitch, zoom and bounds must be calibrated from a live capture of the actual GBA game. The world remains aligned to the original walkable map, while buildings, roofs, walls, paths, grass, water, cliffs and props gain 3D volume.
+The camera must reproduce the original game's composition, not the reference game's camera. **Exploration uses a top-down view with the original cardinal map alignment**; only a restrained elevation is added to reveal 3D wall/building height. **Combat keeps its separate side-scrolling camera**, while menus and dialogue remain 2D compositions. The original game is described as top-down during exploration and side-scrolling during battles【turn432122view0】. Exact pitch, focal distance and viewport bounds must be calibrated from a live capture of the actual GBA game. The world remains aligned to the original walkable map, while buildings, roofs, walls, paths, grass, water, cliffs and props gain 3D volume.
 
 - Keep the camera high enough to read map routes while showing façades, roof
   thickness, ledges and vertical surfaces. Use a fixed, long-lens perspective
