@@ -61,6 +61,22 @@ class BuildModeIsolationTests(unittest.TestCase):
             self.build_script,
         )
 
+    def test_remaster_application_keeps_the_same_launcher_identity(self):
+        self.assertIn(
+            "target_sources(CraftknightRemaster_launcher PRIVATE",
+            self.cmake,
+        )
+        self.assertIn(
+            "CRAFTKNIGHT_GAME_HUB_LAYOUT=1",
+            self.cmake,
+        )
+
+    def test_rom_and_decoded_assets_are_ignored(self):
+        ignored = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("roms/", ignored)
+        self.assertIn("*.gba", ignored)
+        self.assertIn("build*/", ignored)
+
 
 if __name__ == "__main__":
     unittest.main()
