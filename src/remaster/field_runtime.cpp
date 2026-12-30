@@ -363,7 +363,7 @@ void Scene::draw_clouds(const Hardware& hardware, const View& view, const Camera
             const int local = ((row - cloud_shifts_[i].second - c.first_row * 2) % 512 + 512) % 512;
             if (local < c.height)
                 lines[count++] = {c.argb.data() + static_cast<std::size_t>(local) * c.width,
-                                  c.width, shift[i].first};
+                                  c.width, cloud_shifts_[i].first};
         }
         const float* z = depth_.data() + static_cast<std::size_t>(y) * frame_width_;
         std::uint32_t* out = colour_ + static_cast<std::size_t>(y) * frame_width_;
