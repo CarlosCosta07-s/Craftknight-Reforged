@@ -196,7 +196,16 @@ void forget() {
 
 void draw_picture(gbarecomp::HostOverlay* overlay) {
     if (!g_frame.scene) return;
-    if (command_menu_visible() || settings_menu_visible() || community_mods_menu_visible()) return;
+    if (command_menu_visible() || settings_menu_visible() || community_mods_menu_visible()) {
+        // Do not let mouse input gathered over a menu rotate/zoom the field
+        // when returning to gameplay.
+        g_mouse_delta_x = 0.0f;
+        g_mouse_delta_y = 0.0f;
+        g_zoom_impulse = 0.0f;
+        g_reset_camera = false;
+        g_last_camera_tick = SDL_GetPerformanceCounter();
+        return;
+    }
     const remaster::CameraPose& camera =
         move_camera(camera_delta_seconds(), g_frame.where);
     field::View view;
