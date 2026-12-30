@@ -33,6 +33,9 @@ bool read_location(const std::uint8_t* io, const std::uint8_t* ewram,
 struct View {
     float yaw = 0.0f;     // degrees, 0 = the game's own angle
     float pitch = 40.0f;  // degrees from straight down
+    float zoom = 1.0f;    // presentation-only scene zoom; 1.0 preserves original framing
+    float target_offset_x = 0.0f;  // smoothed host follow offset in map pixels
+    float target_offset_y = 0.0f;
     int scale = 3;        // output pixels per game pixel
     int width = 240;      // game pixels across (284 for 16:9)
 };
