@@ -45,6 +45,8 @@ public:
     void render(const Hardware& hardware, const Location& where, const View& view,
                 std::vector<std::uint32_t>& out);
     std::size_t triangle_count() const { return triangles_.size(); }
+    // Diagnostic: increments only when the static depth order is rebuilt.
+    std::size_t depth_order_rebuild_count() const { return order_rebuild_count_; }
 
 private:
     struct Texture { int width = 0, height = 0; std::vector<std::uint32_t> argb; };
@@ -85,6 +87,14 @@ private:
     std::vector<float> depth_;
     std::vector<std::pair<float, std::uint32_t>> order_;
     std::vector<Projected> projected_;
+    std::vector<std::uint8_t> visible_;
+    bool order_valid_ = false;
+    float order_yaw_ = 0.0f, order_pitch_ = 0.0f;
+    std::size_t order_rebuild_count_ = 0;
+
+    // Scratch storage for per-frame cloud projection; resize() retains capacity.
+    std::vector<std::pair<int, int>> cloud_shifts_;
+    std::vector<int> cloud_columns_;
 };
 
 }  // namespace craftknight::field
