@@ -1,4 +1,4 @@
-#include "remaster/host/remaster_camera.h"
+#include "remaster_camera.h"
 
 #include <cmath>
 #include <cstdio>
