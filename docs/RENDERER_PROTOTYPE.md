@@ -9,12 +9,13 @@ GBA PPU and host renderer.
 
 ## Camera follows the original game
 
-Exploration uses a cardinal **top-down** camera profile. Screen X remains aligned
-with the original map X axis, and screen-up remains aligned with map north. The
-camera has only a mild elevation to reveal the vertical faces of 3D walls and
-buildings; it does not rotate the map diagonally or impose an isometric view.
-The exact pitch, zoom, camera target and viewport bounds must be calibrated
-against a live capture from the actual game before authoring the first real area.
+Exploration uses a fixed cardinal **top-down** camera profile. Screen X remains
+aligned with the original map X axis, and screen-up remains aligned with map
+north. A long-lens perspective adds restrained depth and scale variation to
+3D walls/buildings while preserving map alignment; the camera does not orbit
+freely or impose a diagonal isometric view. The exact elevation, lens, zoom,
+camera target and viewport bounds still require calibration against a live
+capture from the actual game before authoring the first real area.
 
 Combat has a separate **side-scrolling** camera profile because original battles
 use a lateral 2D composition. Menus and dialogue remain their own 2D layers.
