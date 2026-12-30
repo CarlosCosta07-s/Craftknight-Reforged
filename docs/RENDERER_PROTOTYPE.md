@@ -24,6 +24,31 @@ The two initial profile presets are a starting point for renderer testing, not
 claimed measurements of the original GBA camera. A live capture remains the
 source of truth for final calibration.
 
+## Experimental Remaster live camera controls
+
+The real-time field renderer uses a presentation-only camera rig in
+`src/remaster/host/remaster_camera.h`. It keeps the default cardinal yaw and
+40-degree elevation, eases toward input targets, and smooths follow offsets
+toward the authoritative GBA camera scroll. Large discontinuities are snapped
+rather than eased across room transitions.
+
+- **Keyboard:** `Comma` / `Period` orbit, `Minus` / `Equals` adjust
+  elevation, `[` / `]` move between the original framing and closer zoom,
+  and `0` eases back to the default view.
+- **Mouse:** hold the middle button and drag to orbit; use the wheel to zoom.
+- **Gamepad:** the right stick orbits and changes elevation, with a filtered
+  dead zone to prevent drift.
+- **Bounds:** yaw is limited to -18..18 degrees, pitch to 35..50 degrees, and
+  zoom to 1.0x..1.35x. Zoom-out below the original 1.0x composition is
+  intentionally unavailable until scene-edge visibility is validated.
+- **Rendering:** zoom applies consistently to environment geometry, cloud
+  sampling and world-anchored sprites; the original 2D HUD remains at its
+  native screen-space size. Follow smoothing and zoom do not invalidate the
+  orientation-only static depth-order cache.
+- **Isolation:** the camera host is compiled only into
+  `CraftknightRemaster`. It is suspended while the native menus are open and
+  never writes game memory or alters Original Mode controls.
+
 ## Sprites are world-space textures
 
 A sprite is a RGBA texture applied to a camera-facing quad in 3D world space.
