@@ -37,7 +37,19 @@ fi
 # being interpreted. INTERPRETER=1 ./build.sh restores the fallback.
 PROFILE=qa-stop
 if [ "${INTERPRETER:-0}" = 1 ]; then PROFILE=hle; fi
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGBARECOMP_EXECUTION_PROFILE=$PROFILE
+
+# Default is always Original Mode. Set BUILD_REMASTER=1 to build the separate
+# experimental executable instead; the option is never enabled implicitly.
+BUILD_TARGET=CraftknightReforged
+REMASTER_APP=OFF
+if [ "${BUILD_REMASTER:-0}" = 1 ]; then
+    BUILD_TARGET=CraftknightRemaster
+    REMASTER_APP=ON
+fi
+
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DGBARECOMP_EXECUTION_PROFILE=$PROFILE \
+    -DCRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP=$REMASTER_APP
 # Each compile job can use a few GB of RAM. Raise JOBS if you have plenty.
-cmake --build build --target CraftknightReforged -j "${JOBS:-4}"
-echo "Done: build/CraftknightReforged"
+cmake --build build --target "$BUILD_TARGET" -j "${JOBS:-4}"
+echo "Done: build/$BUILD_TARGET"
