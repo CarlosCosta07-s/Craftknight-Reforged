@@ -9,6 +9,8 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         cls.command = (root / "src" / "command_menu.cpp").read_text(encoding="utf-8")
         cls.menu = (root / "src" / "community_mods_menu.cpp").read_text(encoding="utf-8")
         cls.main = (root / "src" / "main.cpp").read_text(encoding="utf-8")
+        cls.game_config = (root / "src" / "game_config.cpp").read_text(encoding="utf-8")
+        cls.remaster_main = (root / "src" / "remaster" / "main.cpp").read_text(encoding="utf-8")
         cls.cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
 
     def test_command_menu_exposes_pc_only_community_entry(self):
@@ -141,8 +143,14 @@ class CommunityModsMenuContractTests(unittest.TestCase):
         self.assertIn("const std::vector<SavedOption> staged_options", self.menu)
         self.assertIn("The staged values were kept.", self.menu)
 
-    def test_overlay_is_chained_after_options(self):
-        self.assertIn("configure_community_mods_menu(opts);", self.main)
+    def test_overlay_is_chained_after_options_in_shared_game_config(self):
+        # Both executable entry points delegate to the same native title setup.
+        self.assertIn("craftknight::configure_game_options(opts, mobile);", self.main)
+        self.assertIn("configure_community_mods_menu(opts);", self.game_config)
+        self.assertIn("configure_command_menu(opts);", self.game_config)
+        self.assertIn("configure_settings_menu(opts);", self.game_config)
+        self.assertIn("craftknight::configure_game_options(opts, mobile);", self.remaster_main)
+        self.assertIn("configure_remaster_mode(opts);", self.remaster_main)
         self.assertIn("g_previous_overlay = opts.host_overlay;", self.menu)
         self.assertIn("g_previous_input = opts.input_frame;", self.menu)
         self.assertIn("opts.host_overlay = draw;", self.menu)
