@@ -164,7 +164,7 @@ void forget() {
 void draw_picture(gbarecomp::HostOverlay* overlay) {
     if (!g_frame.scene) return;
     if (command_menu_visible() || settings_menu_visible() || community_mods_menu_visible()) {
-        // Do not let mouse input gathered over a menu rotate/zoom the field
+        // Do not let wheel input gathered over a menu change the field view
         // when returning to gameplay.
         g_zoom_impulse = 0.0f;
         g_reset_camera = false;
