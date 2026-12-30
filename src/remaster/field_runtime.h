@@ -36,6 +36,9 @@ struct View {
     float zoom = 1.0f;    // presentation-only scene zoom; 1.0 preserves original framing
     float target_offset_x = 0.0f;  // smoothed host follow offset in map pixels
     float target_offset_y = 0.0f;
+    // Zero keeps the old orthographic reference view. Positive values enable a
+    // mild perspective lens with this camera distance, in scene world units.
+    float perspective_distance = 0.0f;
     int scale = 3;        // output pixels per game pixel
     int width = 240;      // game pixels across (284 for 16:9)
 };
@@ -57,10 +60,13 @@ private:
     struct Triangle { std::uint16_t texture; Vertex vertex[3]; };
     struct Cloud { int width = 0, height = 0, first_row = 0; float depth = 0;
                    std::vector<std::uint32_t> argb; };  // premultiplied
-    struct Projected { float x, y, d; };
+    struct Projected {
+        float x, y, d, scale;
+        float inverse_depth;
+    };
     struct Camera {
         float right[3], up[3], forward[3], target[3];
-        float pixels_per_unit, half_width, half_height;
+        float pixels_per_unit, half_width, half_height, perspective_distance;
         Projected project(float x, float y, float z) const;
     };
 
