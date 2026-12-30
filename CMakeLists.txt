@@ -169,6 +169,20 @@ option(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP
     "Build the separate Experimental Remaster application" OFF)
 
 if(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP)
+    # Keep generated font data target-local as well: CMake generators should
+    # not have two executable targets claiming the same generated output.
+    set(REMASTER_UI_FONT_HEADER
+        "${CMAKE_CURRENT_BINARY_DIR}/remaster-ui-generated/jersey15_ttf.h")
+    add_custom_command(OUTPUT "${REMASTER_UI_FONT_HEADER}"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory
+                "${CMAKE_CURRENT_BINARY_DIR}/remaster-ui-generated"
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_file.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/third_party/jersey15/jersey15.ttf"
+                "${REMASTER_UI_FONT_HEADER}" kJersey15
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/jersey15/jersey15.ttf"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_file.py"
+        VERBATIM)
+
     gbarecomp_add_game(CraftknightRemaster
         CONFIG game.toml
         WINDOW_TITLE "Craftknight Reforged - Experimental Remaster"
@@ -177,10 +191,10 @@ if(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP)
                 src/remaster/host/remaster_mode.cpp
                 src/remaster/field_runtime.cpp)
 
-    target_sources(CraftknightRemaster PRIVATE "${UI_FONT_HEADER}")
+    target_sources(CraftknightRemaster PRIVATE "${REMASTER_UI_FONT_HEADER}")
     target_include_directories(CraftknightRemaster PRIVATE
         src src/ui src/remaster
-        "${CMAKE_CURRENT_BINARY_DIR}/ui-generated"
+        "${CMAKE_CURRENT_BINARY_DIR}/remaster-ui-generated"
         "${GBARECOMP_ROOT}/src/runtime"
         "${RECOMP_UI_ROOT}/src"
         "${CMAKE_CURRENT_SOURCE_DIR}/recomp-ui/src/third_party")
