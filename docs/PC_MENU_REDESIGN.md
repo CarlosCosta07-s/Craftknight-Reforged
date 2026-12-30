@@ -184,8 +184,14 @@ persistence policy, and a test before it appears in the menu.
   authorized by the project owner. Both drive the original menu with normal
   button presses. They are linked directly into the title executable and
   cannot be disabled. Widescreen and difficulty are also native title systems;
-  none of these features requires a Mods package or plugin. Other submenus are
-  still the original screens.
+  none of these features requires a Mods package or plugin.
+- The COMMAND **Status** entry now opens a PC character summary using only
+  fields already read by the COMMAND screen: character name, ATK, DEF, AGL,
+  EXP, current area and money. It follows the same parchment panels, palette,
+  framing, character cutout and input hints as the existing PC menus. It is a
+  limited summary, not a claim that the full original Status submenu has been
+  mapped; other game submenus remain original until their live screens and
+  memory fields are captured and verified.
 - The Options input catalog now has separate Controls and Movement tabs; all ten GBA KEYINPUT bits can be rebound for keyboard/gamepad, including the four D-pad directions.
 - The exact 16 MiB USA ROM identity was verified locally (SHA-1 and CRC32).
 - The scanner found 2,810 LZ77 candidates. In the selected 256-byte to 64-KiB
