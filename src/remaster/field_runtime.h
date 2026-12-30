@@ -1,7 +1,8 @@
 // Real-time 2.5D view of a baked field scene, drawn entirely on the CPU.
 //
-// Reads the game's state and never writes it. The camera is orthographic, so
-// texturing is affine and a frame costs about as much as the pixels it covers.
+// Reads the game's state and never writes it. A zero perspective_distance
+// keeps the orthographic reference path; the Remaster host uses a fixed,
+// long-lens perspective to add subtle depth without rotating the map.
 #pragma once
 
 #include <cstddef>
