@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
 
 using craftknight::remaster::CameraInput;
 using craftknight::remaster::CameraPose;
