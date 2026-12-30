@@ -38,18 +38,33 @@ fi
 PROFILE=qa-stop
 if [ "${INTERPRETER:-0}" = 1 ]; then PROFILE=hle; fi
 
-# Default is always Original Mode. Set BUILD_REMASTER=1 to build the separate
-# experimental executable instead; the option is never enabled implicitly.
-BUILD_TARGET=CraftknightReforged
+# Default is always Original Mode. The optional values are:
+#   BUILD_REMASTER=1|only  Build only the separate experimental executable.
+#   BUILD_REMASTER=both    Build both independent executables in one configure.
+BUILD_TARGETS=(CraftknightReforged)
 REMASTER_APP=OFF
-if [ "${BUILD_REMASTER:-0}" = 1 ]; then
-    BUILD_TARGET=CraftknightRemaster
-    REMASTER_APP=ON
-fi
+case "${BUILD_REMASTER:-0}" in
+    0) ;;
+    1|only)
+        BUILD_TARGETS=(CraftknightRemaster)
+        REMASTER_APP=ON
+        ;;
+    both)
+        BUILD_TARGETS=(CraftknightReforged CraftknightRemaster)
+        REMASTER_APP=ON
+        ;;
+    *)
+        echo "Invalid BUILD_REMASTER value: ${BUILD_REMASTER}" >&2
+        echo "Use 0, only, 1, or both." >&2
+        exit 2
+        ;;
+esac
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DGBARECOMP_EXECUTION_PROFILE=$PROFILE \
     -DCRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP=$REMASTER_APP
 # Each compile job can use a few GB of RAM. Raise JOBS if you have plenty.
-cmake --build build --target "$BUILD_TARGET" -j "${JOBS:-4}"
-echo "Done: build/$BUILD_TARGET"
+cmake --build build --target "${BUILD_TARGETS[@]}" -j "${JOBS:-4}"
+for target in "${BUILD_TARGETS[@]}"; do
+    echo "Done: build/$target"
+done
