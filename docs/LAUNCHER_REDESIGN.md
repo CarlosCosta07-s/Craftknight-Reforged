@@ -34,7 +34,7 @@ The page must reflow at smaller window sizes. The hero and controller panels can
 - On wide GBA launcher windows (at least 980 logical pixels), the game/artwork card receives roughly 62% of the available width and the controller plus available system panels are grouped on the right. Both columns fill the available dashboard height; other profiles and narrow windows keep the shared upstream layout.
 - The patcher verifies that the required upstream panel declarations and the community Mods navigation still exist before modifying the generated source. Unknown renderer shapes fail closed instead of generating a likely broken build.
 - The community Mods navigation and its dashboard spacing remain intact; the title enables the catalog separately through `mod_game_id`.
-- A unit test suite covers patch insertion, idempotency, missing upstream panel contracts, and the responsive child sizing.
+- A unit test suite covers patch insertion, idempotency, missing upstream panel contracts, responsive sizing, minimum details-column width, optional-panel ordering, and the locked-device behavior.
 - CI checks out the exact pinned `recomp-ui` revision and runs the patcher against its real `launcher_imgui.cpp`, in addition to the synthetic unit tests.
 - Optional local artwork inputs:
   - `CRAFTKNIGHT_LAUNCHER_BOXART`: local 24-bit or 32-bit TGA staged as `assets/img/boxart.tga`.
