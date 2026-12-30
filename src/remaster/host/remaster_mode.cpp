@@ -3,8 +3,8 @@
 // only; unsupported scenes keep the authentic original framebuffer.
 //
 // Scenes are read from remaster/*.ckscene beside the executable.
-// Controls: , and . turn the camera, - and = tilt it, 0 restores the camera's
-// angle. A controller's right stick does the same.
+// Controls: ,/. orbit, -/= adjust elevation, [/] zoom, 0 reset; hold the middle
+// mouse button and drag to orbit, use the wheel to zoom, or use the right stick.
 #include "remaster_mode.h"
 
 #include "command_menu.h"
@@ -12,6 +12,7 @@
 #include "host_overlay.h"
 #include "port_features.h"
 #include "remaster/field_runtime.h"
+#include "remaster_camera.h"
 #include "settings_menu.h"
 
 #include <SDL.h>
@@ -40,9 +41,15 @@ struct Snapshot {
     std::vector<std::uint8_t> io, vram, palette, oam;
 } g_frame;
 
-float g_yaw = 0.0f, g_pitch = 40.0f;
+remaster::CameraRig g_camera;
+field::Scene* g_camera_scene = nullptr;
+bool g_camera_initialized = false;
+bool g_reset_camera = false;
+float g_mouse_delta_x = 0.0f, g_mouse_delta_y = 0.0f;
+float g_zoom_impulse = 0.0f;
 int g_scale = 3;
 double g_average_ms = 0.0;
+Uint64 g_last_camera_tick = 0;
 std::vector<std::uint32_t> g_picture;
 
 void load_scenes() {
@@ -80,32 +87,82 @@ void load_scenes() {
 }
 
 int watch(void*, SDL_Event* event) {
-    if (event->type != SDL_KEYDOWN || event->key.repeat) return 1;
-    if (event->key.keysym.scancode == SDL_SCANCODE_0) {
-        g_yaw = 0.0f;
-        g_pitch = 40.0f;
+    if (event->type == SDL_KEYDOWN && !event->key.repeat &&
+        event->key.keysym.scancode == SDL_SCANCODE_0) {
+        g_reset_camera = true;
+    } else if (event->type == SDL_MOUSEMOTION &&
+               (event->motion.state & SDL_BUTTON_MMASK) != 0) {
+        g_mouse_delta_x += static_cast<float>(event->motion.xrel);
+        g_mouse_delta_y += static_cast<float>(event->motion.yrel);
+    } else if (event->type == SDL_MOUSEWHEEL) {
+        const float direction =
+            event->wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
+        g_zoom_impulse += direction * static_cast<float>(event->wheel.y);
     }
     return 1;
 }
 
-void move_camera() {
-    float turn = 0.0f, tilt = 0.0f;
-    const Uint8* keys = SDL_GetKeyboardState(nullptr);
-    if (keys[SDL_SCANCODE_COMMA]) turn -= 1.0f;
-    if (keys[SDL_SCANCODE_PERIOD]) turn += 1.0f;
-    if (keys[SDL_SCANCODE_MINUS]) tilt -= 1.0f;
-    if (keys[SDL_SCANCODE_EQUALS]) tilt += 1.0f;
-    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
-        SDL_GameController* pad = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
-        if (!pad) continue;
-        const int x = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTX);
-        const int y = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTY);
-        if (std::abs(x) > 8000) turn += x / 32767.0f;
-        if (std::abs(y) > 8000) tilt += y / 32767.0f;
+float normalized_axis(Sint16 raw) {
+    const float value = static_cast<float>(raw) / 32767.0f;
+    const float magnitude = std::fabs(value);
+    constexpr float dead_zone = 0.18f;
+    if (magnitude <= dead_zone) return 0.0f;
+    return std::copysign((magnitude - dead_zone) / (1.0f - dead_zone), value);
+}
+
+float camera_delta_seconds() {
+    const Uint64 now = SDL_GetPerformanceCounter();
+    if (g_last_camera_tick == 0) {
+        g_last_camera_tick = now;
+        return 1.0f / 60.0f;
     }
-    // The models are built to be seen from the front, so the range is limited.
-    g_yaw = std::clamp(g_yaw + turn * 0.8f, -30.0f, 30.0f);
-    g_pitch = std::clamp(g_pitch + tilt * 0.5f, 34.0f, 52.0f);
+    const Uint64 elapsed = now - g_last_camera_tick;
+    g_last_camera_tick = now;
+    const double seconds = static_cast<double>(elapsed) /
+                           static_cast<double>(SDL_GetPerformanceFrequency());
+    return static_cast<float>(std::clamp(seconds, 0.0, 0.05));
+}
+
+const remaster::CameraPose& move_camera(float delta_seconds,
+                                         const field::Location& where) {
+    remaster::CameraInput input;
+    const Uint8* keys = SDL_GetKeyboardState(nullptr);
+    if (keys[SDL_SCANCODE_COMMA]) input.orbit_x -= 1.0f;
+    if (keys[SDL_SCANCODE_PERIOD]) input.orbit_x += 1.0f;
+    if (keys[SDL_SCANCODE_MINUS]) input.orbit_y -= 1.0f;
+    if (keys[SDL_SCANCODE_EQUALS]) input.orbit_y += 1.0f;
+    if (keys[SDL_SCANCODE_LEFTBRACKET]) input.zoom_rate -= 1.0f;
+    if (keys[SDL_SCANCODE_RIGHTBRACKET]) input.zoom_rate += 1.0f;
+
+    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
+        SDL_GameController* pad =
+            SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
+        if (!pad) continue;
+        input.orbit_x += normalized_axis(
+            SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTX));
+        input.orbit_y += normalized_axis(
+            SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTY));
+    }
+    input.orbit_x = std::clamp(input.orbit_x, -1.0f, 1.0f);
+    input.orbit_y = std::clamp(input.orbit_y, -1.0f, 1.0f);
+    input.mouse_delta_x = g_mouse_delta_x;
+    input.mouse_delta_y = g_mouse_delta_y;
+    input.zoom_impulse = g_zoom_impulse;
+    input.reset = g_reset_camera;
+
+    g_mouse_delta_x = 0.0f;
+    g_mouse_delta_y = 0.0f;
+    g_zoom_impulse = 0.0f;
+    g_reset_camera = false;
+
+    const float follow_x = static_cast<float>(where.camera_x) + 120.0f;
+    const float follow_y = static_cast<float>(where.camera_y) + 80.0f;
+    if (!g_camera_initialized || g_camera_scene != g_frame.scene) {
+        g_camera.reset(follow_x, follow_y);
+        g_camera_scene = g_frame.scene;
+        g_camera_initialized = true;
+    }
+    return g_camera.update(input, delta_seconds, follow_x, follow_y);
 }
 
 void observe(const gbarecomp::PresentationFrameInfo* info) {
@@ -131,15 +188,23 @@ void observe(const gbarecomp::PresentationFrameInfo* info) {
     }
 }
 
-void forget() { g_frame.scene = nullptr; }
+void forget() {
+    g_frame.scene = nullptr;
+    g_camera_scene = nullptr;
+    g_camera_initialized = false;
+}
 
 void draw_picture(gbarecomp::HostOverlay* overlay) {
     if (!g_frame.scene) return;
     if (command_menu_visible() || settings_menu_visible() || community_mods_menu_visible()) return;
-    move_camera();
+    const remaster::CameraPose& camera =
+        move_camera(camera_delta_seconds(), g_frame.where);
     field::View view;
-    view.yaw = g_yaw;
-    view.pitch = g_pitch;
+    view.yaw = camera.yaw;
+    view.pitch = camera.pitch;
+    view.zoom = camera.zoom;
+    view.target_offset_x = camera.follow_offset_x;
+    view.target_offset_y = camera.follow_offset_y;
     view.width = features::widescreen() ? 284 : 240;
     view.scale = overlay->drawable_height() < 480 ? 2 : g_scale;
     const field::Hardware hardware{g_frame.io.data(), g_frame.vram.data(), g_frame.palette.data(),
