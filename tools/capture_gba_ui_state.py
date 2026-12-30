@@ -155,7 +155,12 @@ def inspect_menu_list_records(iwram: bytes) -> list[dict[str, Any]]:
             and 1 <= item_count <= 512
         )
         selected_index = first_item + cursor_row
-        selection_valid = active and first_item < item_count and selected_index < item_count
+        selection_valid = (
+            active
+            and first_item < item_count
+            and cursor_row < visible_rows
+            and selected_index < item_count
+        )
 
         records.append({
             "record_index": index,
