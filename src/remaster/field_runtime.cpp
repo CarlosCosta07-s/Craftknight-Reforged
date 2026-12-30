@@ -164,9 +164,20 @@ bool Scene::matches(const Location& where) const {
 
 Scene::Projected Scene::Camera::project(float x, float y, float z) const {
     const float dx = x - target[0], dy = y - target[1], dz = z - target[2];
-    return {half_width + (dx * right[0] + dy * right[1] + dz * right[2]) * pixels_per_unit,
-            half_height - (dx * up[0] + dy * up[1] + dz * up[2]) * pixels_per_unit,
-            dx * forward[0] + dy * forward[1] + dz * forward[2]};
+    const float depth = dx * forward[0] + dy * forward[1] + dz * forward[2];
+    float scale = pixels_per_unit;
+    float inverse_depth = 0.0f;
+    if (perspective_distance > 0.0f) {
+        // Long-lens perspective adds depth and a gentle diorama feel without
+        // turning the source map into a distorted or freely rotating view.
+        const float camera_depth = std::max(perspective_distance * 0.70f,
+                                            perspective_distance + depth);
+        inverse_depth = 1.0f / camera_depth;
+        scale *= perspective_distance * inverse_depth;
+    }
+    return {half_width + (dx * right[0] + dy * right[1] + dz * right[2]) * scale,
+            half_height - (dx * up[0] + dy * up[1] + dz * up[2]) * scale,
+            depth, scale, inverse_depth};
 }
 
 float Scene::level_at(float px, float py) const {
@@ -210,6 +221,10 @@ void Scene::render(const Hardware& hardware, const Location& where, const View& 
     camera.pixels_per_unit = 8.0f * camera_scale(view);
     camera.half_width = frame_width_ / 2.0f;
     camera.half_height = frame_height_ / 2.0f;
+    camera.perspective_distance =
+        std::isfinite(view.perspective_distance)
+            ? std::clamp(view.perspective_distance, 0.0f, 2048.0f)
+            : 0.0f;
 
     // Project and cull each frame because the target and viewport can move.
     // The relative depth of static triangles depends only on camera yaw/pitch:
@@ -298,11 +313,26 @@ void Scene::draw_triangle(const Projected (&p)[3], const Triangle& triangle) {
         dx = ((b - a) * (p[2].y - p[0].y) - (c - a) * (p[1].y - p[0].y)) * inverse;
         dy = ((c - a) * (p[1].x - p[0].x) - (b - a) * (p[2].x - p[0].x)) * inverse;
     };
-    float dx_d, dy_d, dx_u, dy_u, dx_v, dy_v;
     const Vertex* v = triangle.vertex;
+    const bool perspective = p[0].inverse_depth > 0.0f &&
+                             p[1].inverse_depth > 0.0f &&
+                             p[2].inverse_depth > 0.0f;
+    float dx_d = 0.0f, dy_d = 0.0f, dx_u = 0.0f, dy_u = 0.0f;
+    float dx_v = 0.0f, dy_v = 0.0f, dx_inverse_depth = 0.0f, dy_inverse_depth = 0.0f;
     gradient(p[0].d, p[1].d, p[2].d, dx_d, dy_d);
-    gradient(v[0].u, v[1].u, v[2].u, dx_u, dy_u);
-    gradient(v[0].v, v[1].v, v[2].v, dx_v, dy_v);
+    if (perspective) {
+        gradient(v[0].u * p[0].inverse_depth,
+                 v[1].u * p[1].inverse_depth,
+                 v[2].u * p[2].inverse_depth, dx_u, dy_u);
+        gradient(v[0].v * p[0].inverse_depth,
+                 v[1].v * p[1].inverse_depth,
+                 v[2].v * p[2].inverse_depth, dx_v, dy_v);
+        gradient(p[0].inverse_depth, p[1].inverse_depth, p[2].inverse_depth,
+                 dx_inverse_depth, dy_inverse_depth);
+    } else {
+        gradient(v[0].u, v[1].u, v[2].u, dx_u, dy_u);
+        gradient(v[0].v, v[1].v, v[2].v, dx_v, dy_v);
+    }
 
     const Texture& texture = textures_[triangle.texture];
     const int max_u = texture.width - 1, max_v = texture.height - 1;
@@ -324,19 +354,41 @@ void Scene::draw_triangle(const Projected (&p)[3], const Triangle& triangle) {
         if (x0 > x1) continue;
         const float ox = x0 + 0.5f - p[0].x, oy = centre - p[0].y;
         float depth = p[0].d + dx_d * ox + dy_d * oy;
-        // 16.16 fixed point texture coordinates.
-        int u = static_cast<int>((v[0].u + dx_u * ox + dy_u * oy) * 65536.0f);
-        int t = static_cast<int>((v[0].v + dx_v * ox + dy_v * oy) * 65536.0f);
-        const int step_u = static_cast<int>(dx_u * 65536.0f), step_v = static_cast<int>(dx_v * 65536.0f);
+        float inverse_depth = perspective
+                                  ? p[0].inverse_depth + dx_inverse_depth * ox + dy_inverse_depth * oy
+                                  : 0.0f;
+        float u_value = v[0].u + dx_u * ox + dy_u * oy;
+        float v_value = v[0].v + dx_v * ox + dy_v * oy;
         float* z = depth_.data() + static_cast<std::size_t>(y) * frame_width_ + x0;
         std::uint32_t* out = colour_ + static_cast<std::size_t>(y) * frame_width_ + x0;
-        for (int x = x0; x <= x1; ++x, depth += dx_d, u += step_u, t += step_v, ++z, ++out) {
-            if (depth >= *z) continue;
-            const int tu = std::clamp(u >> 16, 0, max_u), tv = std::clamp(t >> 16, 0, max_v);
-            const std::uint32_t texel = texture.argb[static_cast<std::size_t>(tv) * texture.width + tu];
-            if (texel < 0x80000000u) continue;
-            *z = depth;
-            *out = texel | 0xFF000000u;
+        for (int x = x0; x <= x1; ++x, ++z, ++out) {
+            float test_depth = depth;
+            float tex_u = u_value;
+            float tex_v = v_value;
+            if (perspective) {
+                if (inverse_depth <= 0.0f) {
+                    inverse_depth += dx_inverse_depth;
+                    u_value += dx_u;
+                    v_value += dx_v;
+                    continue;
+                }
+                test_depth = 1.0f / inverse_depth;
+                tex_u /= inverse_depth;
+                tex_v /= inverse_depth;
+            }
+            if (test_depth < *z) {
+                const int tu = std::clamp(static_cast<int>(tex_u * 65536.0f), 0, max_u << 16) >> 16;
+                const int tv = std::clamp(static_cast<int>(tex_v * 65536.0f), 0, max_v << 16) >> 16;
+                const std::uint32_t texel = texture.argb[static_cast<std::size_t>(tv) * texture.width + tu];
+                if (texel >= 0x80000000u) {
+                    *z = test_depth;
+                    *out = texel | 0xFF000000u;
+                }
+            }
+            depth += dx_d;
+            inverse_depth += dx_inverse_depth;
+            u_value += dx_u;
+            v_value += dx_v;
         }
     }
 }
