@@ -172,7 +172,7 @@ int main() {
     fresh_scene.render(test_hardware, panned, hd2d, fresh_pixels);
     check(cached_pixels == fresh_pixels,
           "fixed top-down perspective matches a fresh reference render");
-    check(cached_pixels != unzoomed_pixels,
+    check(cached_pixels != base_pixels,
           "HD-2D perspective changes geometry projection without a screen filter");
     check(cached_scene.depth_order_rebuild_count() == 3,
           "the fixed top-down angle rebuilds the orientation-only cache once");
