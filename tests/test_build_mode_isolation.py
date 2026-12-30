@@ -14,7 +14,7 @@ class BuildModeIsolationTests(unittest.TestCase):
 
     def target_block(self, target):
         match = re.search(
-            rf"gbarecomp_add_game\({re.escape(target)}(.*?)\n\)",
+            rf"gbarecomp_add_game\({re.escape(target)}(.*?)\)",
             self.cmake,
             flags=re.DOTALL,
         )
