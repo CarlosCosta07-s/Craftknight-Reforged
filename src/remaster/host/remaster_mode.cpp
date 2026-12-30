@@ -52,16 +52,31 @@ void load_scenes() {
     const fs::path directory = fs::u8path(base ? base : "") / "remaster";
     SDL_free(base);
     std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(directory, ec)) {
-        if (entry.path().extension() != ".ckscene") continue;
-        auto scene = std::make_unique<field::Scene>();
-        std::string error;
-        if (scene->load(entry.path().string(), &error))
-            g_scenes.push_back(std::move(scene));
-        else
-            std::fprintf(stderr, "[remaster] %s: %s\n", entry.path().string().c_str(), error.c_str());
+    fs::directory_iterator it(directory, ec), end;
+    if (ec) {
+        std::fprintf(stderr, "[remaster] cannot inspect scene directory %s: %s\\n",
+                     directory.string().c_str(), ec.message().c_str());
+        return;
     }
-    std::fprintf(stderr, "[remaster] %zu scene(s) available\n", g_scenes.size());
+    while (it != end) {
+        const fs::path scene_path = it->path();
+        if (scene_path.extension() == ".ckscene") {
+            auto scene = std::make_unique<field::Scene>();
+            std::string error;
+            if (scene->load(scene_path.string(), &error))
+                g_scenes.push_back(std::move(scene));
+            else
+                std::fprintf(stderr, "[remaster] %s: %s\\n",
+                             scene_path.string().c_str(), error.c_str());
+        }
+        it.increment(ec);
+        if (ec) {
+            std::fprintf(stderr, "[remaster] scene directory scan stopped: %s\\n",
+                         ec.message().c_str());
+            break;
+        }
+    }
+    std::fprintf(stderr, "[remaster] %zu scene(s) available\\n", g_scenes.size());
 }
 
 int watch(void*, SDL_Event* event) {
@@ -95,8 +110,10 @@ void move_camera() {
 
 void observe(const gbarecomp::PresentationFrameInfo* info) {
     g_frame.scene = nullptr;
-    if (!info || info->io_size < 0x60 || info->vram_size < 0x18000 ||
-        info->palette_size < 0x400 || info->oam_size < 0x400 || info->ewram_size < 0x40000 ||
+    if (!info || !info->io || !info->vram || !info->palette || !info->oam ||
+        !info->ewram || !info->iwram || info->io_size < 0x60 ||
+        info->vram_size < 0x18000 || info->palette_size < 0x400 ||
+        info->oam_size < 0x400 || info->ewram_size < 0x40000 ||
         info->iwram_size < 0x8000)
         return;
     load_scenes();
