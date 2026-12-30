@@ -32,7 +32,7 @@ class BuildModeIsolationTests(unittest.TestCase):
     def test_remaster_is_a_distinct_opt_in_target(self):
         self.assertRegex(
             self.cmake,
-            r'option\\(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP\\s+"[^"]+"\\s+OFF\\)',
+            r'option\(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP\s+"[^"]+"\s+OFF\)',
         )
         remaster = self.target_block("CraftknightRemaster")
         self.assertIn("src/remaster/main.cpp", remaster)
