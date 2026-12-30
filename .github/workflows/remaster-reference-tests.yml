@@ -8,6 +8,12 @@ on:
       - "src/community_mods_menu.cpp"
       - "src/command_menu.cpp"
       - "src/main.cpp"
+      - "src/remaster/main.cpp"
+      - "src/game_config.cpp"
+      - "src/settings_menu.cpp"
+      - "src/hard_mode.cpp"
+      - "src/mouse_menu.cpp"
+      - "src/widescreen.cpp"
       - "src/ui/**"
       - "README.md"
       - "docs/COMMUNITY_MODS.md"
@@ -107,5 +113,6 @@ jobs:
             -I gbarecomp/external/arm-recomp-core/profiles/armv4t_gba \
             -I gbarecomp/external/shared-cores/recomp-presentation-core/include \
             -I recomp-ui/src \
-            src/main.cpp src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp \
+            src/main.cpp src/remaster/main.cpp src/game_config.cpp \
+            src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp \
             src/command_menu.cpp src/settings_menu.cpp src/community_mods_menu.cpp
