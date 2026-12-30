@@ -61,7 +61,16 @@ foreach(target IN ITEMS CraftknightRemasterPrototype CraftknightRemasterContract
     endif()
 endforeach()
 enable_testing()
+add_executable(CraftknightRemasterCameraTests
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/remaster_camera_test.cpp")
+target_include_directories(CraftknightRemasterCameraTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/host")
+target_compile_features(CraftknightRemasterCameraTests PRIVATE cxx_std_17)
+if(NOT MSVC)
+    target_compile_options(CraftknightRemasterCameraTests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 add_test(NAME CraftknightFieldRuntimeTests COMMAND CraftknightFieldRuntimeTests)
+add_test(NAME CraftknightRemasterCameraTests COMMAND CraftknightRemasterCameraTests)
 add_test(NAME CraftknightRemasterContractTests COMMAND CraftknightRemasterContractTests)
 add_test(NAME CraftknightRemasterRendererTests COMMAND CraftknightRemasterRendererTests)
 add_test(NAME CraftknightGbaSpriteCatalogTests COMMAND CraftknightGbaSpriteCatalogTests)
@@ -75,7 +84,7 @@ add_test(NAME CraftknightRemasterSceneBuilderTests COMMAND CraftknightRemasterSc
 add_test(NAME CraftknightRemasterScenePreviewConfigTests COMMAND CraftknightRemasterScenePreviewConfigTests)
 add_custom_target(CraftknightRemasterPrototypeCheck
     COMMAND "${CMAKE_CTEST_COMMAND}" --output-on-failure
-    DEPENDS CraftknightFieldRuntimeTests CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightGbaSpriteCatalogTests CraftknightSurfaceShadingTests CraftknightRemasterTextureCatalogTests CraftknightRemasterSpriteAnimationTests CraftknightRemasterGameplayAnimationBridgeTests CraftknightRemasterGameplayMemoryStateTests CraftknightRemasterTilemapTests CraftknightRemasterSceneBuilderTests CraftknightRemasterScenePreviewConfigTests
+    DEPENDS CraftknightRemasterCameraTests CraftknightFieldRuntimeTests CraftknightRemasterContractTests CraftknightRemasterRendererTests CraftknightGbaSpriteCatalogTests CraftknightSurfaceShadingTests CraftknightRemasterTextureCatalogTests CraftknightRemasterSpriteAnimationTests CraftknightRemasterGameplayAnimationBridgeTests CraftknightRemasterGameplayMemoryStateTests CraftknightRemasterTilemapTests CraftknightRemasterSceneBuilderTests CraftknightRemasterScenePreviewConfigTests
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     COMMENT "Running isolated remaster safety and software-renderer tests" VERBATIM)
 add_custom_target(CraftknightRemasterRenderBlockout
