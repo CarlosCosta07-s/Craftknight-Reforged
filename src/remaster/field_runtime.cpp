@@ -90,6 +90,10 @@ bool Scene::load(const std::string& path, std::string* error) {
     const auto fail = [&](const char* why) {
         if (error) *error = why;
         triangles_.clear();
+        order_.clear();
+        projected_.clear();
+        visible_.clear();
+        order_valid_ = false;
         return false;
     };
     if (!r.in) return fail("scene file not found");
@@ -134,7 +138,15 @@ bool Scene::load(const std::string& path, std::string* error) {
         c.depth = r.get<float>();
         if (!r.pixels(c.argb, c.width, c.height)) return fail("bad cloud bank");
     }
-    return r.ok ? true : fail("truncated scene file");
+    if (!r.ok) return fail("truncated scene file");
+    order_.clear();
+    projected_.clear();
+    visible_.clear();
+    order_valid_ = false;
+    order_rebuild_count_ = 0;
+    cloud_shifts_.clear();
+    cloud_columns_.clear();
+    return true;
 }
 
 bool Scene::matches(const Location& where) const {
@@ -191,23 +203,44 @@ void Scene::render(const Hardware& hardware, const Location& where, const View& 
     camera.half_width = frame_width_ / 2.0f;
     camera.half_height = frame_height_ / 2.0f;
 
-    // Nearest triangles first, so hidden pixels are rejected by depth early.
-    order_.clear();
+    // Project and cull each frame because the target and viewport can move.
+    // The relative depth of static triangles depends only on camera yaw/pitch:
+    // moving the target subtracts the same depth offset from every vertex.
+    // Therefore the sorted order is reusable until the camera orientation changes.
     projected_.resize(triangles_.size() * 3);
-    for (std::uint32_t i = 0; i < triangles_.size(); ++i) {
+    visible_.resize(triangles_.size());
+    for (std::size_t i = 0; i < triangles_.size(); ++i) {
         Projected* p = projected_.data() + i * 3;
         for (int k = 0; k < 3; ++k) {
             const Vertex& v = triangles_[i].vertex[k];
             p[k] = camera.project(v.x, v.y, v.z);
         }
-        if (std::max({p[0].x, p[1].x, p[2].x}) < 0 || std::min({p[0].x, p[1].x, p[2].x}) > frame_width_ ||
-            std::max({p[0].y, p[1].y, p[2].y}) < 0 || std::min({p[0].y, p[1].y, p[2].y}) > frame_height_)
-            continue;
-        order_.push_back({p[0].d + p[1].d + p[2].d, i});
+        visible_[i] = static_cast<std::uint8_t>(
+            !(std::max({p[0].x, p[1].x, p[2].x}) < 0 ||
+              std::min({p[0].x, p[1].x, p[2].x}) > frame_width_ ||
+              std::max({p[0].y, p[1].y, p[2].y}) < 0 ||
+              std::min({p[0].y, p[1].y, p[2].y}) > frame_height_));
     }
-    std::sort(order_.begin(), order_.end());
+
+    if (!order_valid_ || order_yaw_ != view.yaw || order_pitch_ != view.pitch) {
+        order_.clear();
+        order_.reserve(triangles_.size());
+        for (std::uint32_t i = 0; i < triangles_.size(); ++i) {
+            const Projected* p = projected_.data() + static_cast<std::size_t>(i) * 3;
+            order_.push_back({p[0].d + p[1].d + p[2].d, i});
+        }
+        std::sort(order_.begin(), order_.end());
+        order_yaw_ = view.yaw;
+        order_pitch_ = view.pitch;
+        order_valid_ = true;
+        ++order_rebuild_count_;
+    }
+
+    // Iterating the cached global order and consulting current visibility keeps
+    // camera panning/resizing correct without sorting the visible subset again.
     for (const auto& entry : order_) {
-        const Projected* p = projected_.data() + entry.second * 3;
+        if (!visible_[entry.second]) continue;
+        const Projected* p = projected_.data() + static_cast<std::size_t>(entry.second) * 3;
         const Projected corners[3] = {p[0], p[1], p[2]};
         draw_triangle(corners, triangles_[entry.second]);
     }
@@ -304,7 +337,7 @@ void Scene::draw_clouds(const Hardware& hardware, const View& view, const Camera
     const int scroll_x = u16(hardware.io + 0x1C), scroll_y = u16(hardware.io + 0x1E);
     // How far each bank slides when the camera leaves the game's angle.
     const float c40 = std::cos(40 * kRadians), s40 = std::sin(40 * kRadians);
-    std::vector<std::pair<int, int>> shift(clouds_.size());
+    cloud_shifts_.resize(clouds_.size());
     for (std::size_t i = 0; i < clouds_.size(); ++i) {
         const float behind[3] = {0.0f, s40 * clouds_[i].depth, -c40 * clouds_[i].depth};
         float x = 0, y = 0;
@@ -312,13 +345,13 @@ void Scene::draw_clouds(const Hardware& hardware, const View& view, const Camera
             x += behind[k] * camera.right[k];
             y += behind[k] * camera.up[k];
         }
-        shift[i] = {static_cast<int>(std::lround(x * 8 * 2)), static_cast<int>(std::lround(-y * 8 * 2))};
+        cloud_shifts_[i] = {static_cast<int>(std::lround(x * 8 * 2)), static_cast<int>(std::lround(-y * 8 * 2))};
     }
     const int view_left = (240 - view.width) / 2;
     // Cloud texel column (2 per sky pixel) for every output column.
-    std::vector<int> columns(frame_width_);
+    cloud_columns_.resize(frame_width_);
     for (int x = 0; x < frame_width_; ++x)
-        columns[x] = static_cast<int>(std::floor((view_left + scroll_x + (x + 0.5f) / view.scale) * 2));
+        cloud_columns_[x] = static_cast<int>(std::floor((view_left + scroll_x + (x + 0.5f) / view.scale) * 2));
 
     for (int y = 0; y < frame_height_; ++y) {
         const int row = static_cast<int>((scroll_y + (y + 0.5f) / view.scale) * 2);
@@ -327,7 +360,7 @@ void Scene::draw_clouds(const Hardware& hardware, const View& view, const Camera
         int count = 0;
         for (std::size_t i = 0; i < clouds_.size() && count < 8; ++i) {
             const Cloud& c = clouds_[i];
-            const int local = ((row - shift[i].second - c.first_row * 2) % 512 + 512) % 512;
+            const int local = ((row - cloud_shifts_[i].second - c.first_row * 2) % 512 + 512) % 512;
             if (local < c.height)
                 lines[count++] = {c.argb.data() + static_cast<std::size_t>(local) * c.width,
                                   c.width, shift[i].first};
@@ -339,7 +372,7 @@ void Scene::draw_clouds(const Hardware& hardware, const View& view, const Camera
             unsigned r = 0, g = 0, b = 0, remaining = 255;
             for (int i = 0; i < count && remaining > 4; ++i) {
                 const std::uint32_t texel =
-                    lines[i].texels[static_cast<unsigned>(columns[x] - lines[i].shift) &
+                    lines[i].texels[static_cast<unsigned>(cloud_columns_[x] - lines[i].shift) &
                                     static_cast<unsigned>(lines[i].width - 1)];
                 const unsigned alpha = texel >> 24;
                 if (!alpha) continue;
