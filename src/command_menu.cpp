@@ -51,6 +51,7 @@ constexpr Entry kMenu[kEntries] = {
 };
 
 bool g_visible = false;
+bool g_status_visible = false;
 int g_selected = 0;
 bool g_disabled[2][7] = {};
 
@@ -134,6 +135,7 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo*) {
 
     if (!g_visible) {
         g_pending = Pending::None;
+        g_status_visible = false;
         // Keys still held from the menu stay hidden until released.
         g_block = static_cast<std::uint16_t>(g_block & ~host);
         bus->io().set_blocked_keyinput(g_block);
@@ -141,8 +143,14 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo*) {
         g_block = 0x03FF;
         bus->io().set_blocked_keyinput(g_block);
         const ui::Input& mouse = ui::input();
-        const int hovered = hovered_entry();
-        if (g_pending == Pending::None) {
+        if (g_status_visible) {
+            int pointer_x = 0, pointer_y = 0;
+            const bool pointed = ui::pointer(pointer_x, pointer_y);
+            const bool footer_click = mouse.left && pointed && pointer_y >= 626;
+            if ((down & (kB | kStart)) || mouse.right || footer_click)
+                g_status_visible = false;
+        } else if (g_pending == Pending::None) {
+            const int hovered = hovered_entry();
             if (down & kUp) g_selected = (g_selected + kEntries - 1) % kEntries;
             if (down & kDown) g_selected = (g_selected + 1) % kEntries;
             if (mouse.moved && hovered >= 0) g_selected = hovered;
@@ -158,6 +166,12 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo*) {
                 if (kMenu[g_selected].page == 0) {
                     craftknight::open_community_mods_menu();
                     g_pending = Pending::None;
+                } else if (g_selected == 8) {
+                    // This PC profile page uses only the character fields
+                    // already read by COMMAND; the original game state remains
+                    // live underneath and is never written.
+                    g_status_visible = true;
+                    g_pending = Pending::None;
                 } else {
                     g_pending = Pending::Select;
                     g_patience = 240;
@@ -166,7 +180,7 @@ std::uint16_t input(const gbarecomp::TouchFrameInfo*) {
         } else if (--g_patience < 0) {
             g_pending = Pending::None;
         }
-        steer(page);
+        if (!g_status_visible) steer(page);
     }
 
     std::uint16_t keys = 0x03FF;
@@ -282,6 +296,67 @@ void compose() {
     ui::hint(left - 22, 660, ui::key_name(0) + " / Click", "Select");
 }
 
+void compose_status() {
+    using ui::Align;
+    ui::background();
+    ui::title(40, 46, "STATUS");
+
+    ui::framed(1042, 24, 196, 48, ui::kCream, ui::kEdge);
+    ui::text(1062, 48, 28, "PROFILE", ui::kRed);
+
+    ui::panel(30, 90, 510, 516);
+    ui::panel(560, 90, 678, 516);
+    ui::panel(30, 626, 1208, 68);
+
+    ui::text(62, 128, 30, "CHARACTER", ui::kRed);
+    static const std::unordered_set<std::uint32_t> paper = [] {
+        std::unordered_set<std::uint32_t> colors;
+        colors.reserve(64);
+        for (int x = 98; x < 116; ++x)
+            for (int y = 24; y < 120; ++y) colors.insert(ui::game(x, y));
+        return colors;
+    }();
+    ui::cutout(122, 16, 112, 86, 118, 158, 3, paper);
+
+    const std::string name = guest_string(kCharacter + 4, 10);
+    ui::framed(64, 454, 442, 92, ui::kCream, ui::kGold);
+    ui::text(88, 482, 25, "Name", ui::kRed);
+    ui::text(88, 518, 38, name.empty() ? "Unknown" : name, ui::kInk, Align::Left, true);
+
+    ui::text(594, 128, 30, "BATTLE ATTRIBUTES", ui::kRed);
+    const auto stat = [](int x, const char* label, std::uint32_t value) {
+        ui::framed(x, 154, 194, 112, ui::kCream, ui::kGold);
+        ui::text(x + 18, 184, 24, label, ui::kRed);
+        ui::text(x + 174, 230, 48, std::to_string(value), ui::kInk, Align::Right);
+    };
+    stat(594, "ATK", bus_read_u16(kCharacter + 0x22));
+    stat(804, "DEF", bus_read_u16(kCharacter + 0x2C));
+    stat(1014, "AGL", bus_read_u16(kCharacter + 0x36));
+
+    const std::uint32_t exp = bus_read_u32(kCharacter + 0x4C);
+    const std::uint32_t next = bus_read_u32(kCharacter + 0x50);
+    ui::framed(594, 292, 614, 126, ui::kCream, ui::kGold);
+    ui::text(620, 326, 28, "EXPERIENCE", ui::kRed);
+    ui::text(1182, 326, 32, std::to_string(exp) + " / " + std::to_string(next),
+             ui::kInk, Align::Right);
+    ui::meter(620, 356, 562, 22, next ? static_cast<float>(exp) / next : 0.0f,
+              0xFF08C800u);
+
+    const std::string place = guest_string(kPlace, 40);
+    ui::framed(594, 442, 386, 104, ui::kCream, ui::kGold);
+    ui::text(620, 474, 25, "Current area", ui::kRed);
+    ui::text(620, 514, 32, place.empty() ? "Unknown" : place, ui::kInk);
+
+    ui::framed(994, 442, 214, 104, ui::kCream, ui::kGold);
+    ui::text(1018, 474, 25, "Money", ui::kRed);
+    ui::text(1184, 514, 32, std::to_string(bus_read_u32(kMoney)) + " b",
+             ui::kInk, Align::Right);
+
+    ui::text(56, 660, 30, "Live character summary. Original game data is unchanged.", ui::kInk);
+    const int left = ui::hint(1216, 660, ui::key_name(1) + " / Right click", "Back");
+    ui::hint(left - 22, 660, ui::key_name(0) + " / Click", "Return");
+}
+
 void draw(gbarecomp::HostOverlay* overlay) {
     if (!g_visible) return;
     // Refresh the art only while the game is really showing a COMMAND page.
@@ -290,7 +365,8 @@ void draw(gbarecomp::HostOverlay* overlay) {
         ui::capture_art({2, 156, 236, 4, 98, 24, 18, 96, 6, 136, 234, 154, 200, 145});
         ui::find_hammer(0, 12);
     }
-    compose();
+    if (g_status_visible) compose_status();
+    else compose();
     ui::present(overlay);
 }
 
