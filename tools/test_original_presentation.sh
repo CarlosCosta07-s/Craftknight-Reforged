@@ -55,6 +55,9 @@ if ! grep -Fq 'opts.mod_game_id = "swordcraft2";' "$ROOT_DIR/src/game_config.cpp
     echo "Community Mods regression: the title package catalog is not enabled." >&2
     exit 1
 fi
+
+# Verify that the stable target cannot accidentally absorb experimental code.
+python3 -m unittest discover -s "$ROOT_DIR/tests" -p 'test_build_mode_isolation.py' -v
 if ! grep -Fq 'archive.extension() != ".zip"' "$ENGINE_DIR/src/runtime/mod_runtime.cpp" ||
    ! grep -Fq '"Community mod package (.zip)"' "$ENGINE_DIR/src/runtime/mod_runtime.cpp"; then
     echo "Community Mods regression: standard ZIP package installation is unavailable." >&2
