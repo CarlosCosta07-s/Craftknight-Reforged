@@ -107,7 +107,7 @@ jobs:
             -DGBARECOMP_GAME_VERSION=\"0.0.1\" \
             -DGBARECOMP_DEFAULT_GAME_CONFIG=\"game.toml\" \
             -DGBARECOMP_PROGRAM_NAME=\"./CraftknightReforged\" \
-            -I/usr/include/SDL2 -I src -I src/ui \
+            -I/usr/include/SDL2 -I src -I src/ui -I src/remaster \
             -I gbarecomp/src/runtime -I gbarecomp/src/armv4t \
             -I gbarecomp/src/gba -I gbarecomp/src \
             -I gbarecomp/external/arm-recomp-core/profiles/armv4t_gba \
@@ -115,4 +115,5 @@ jobs:
             -I recomp-ui/src \
             src/main.cpp src/remaster/main.cpp src/game_config.cpp \
             src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp \
-            src/command_menu.cpp src/settings_menu.cpp src/community_mods_menu.cpp
+            src/command_menu.cpp src/settings_menu.cpp src/community_mods_menu.cpp \
+            src/remaster/host/remaster_mode.cpp src/remaster/field_runtime.cpp
