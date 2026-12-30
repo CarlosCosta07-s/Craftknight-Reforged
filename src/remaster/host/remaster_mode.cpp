@@ -1,9 +1,9 @@
-// Experimental Remaster Mode: F10 swaps the field picture for a 2.5D view built
-// from the game's own graphics. Original mode is the default. The mode only
-// observes the game; anywhere it has no baked scene the original picture stays.
+// Dedicated Experimental Remaster executable host. This process always tries
+// the 2.5D presentation when a validated scene matches. It observes game state
+// only; unsupported scenes keep the authentic original framebuffer.
 //
 // Scenes are read from remaster/*.ckscene beside the executable.
-// Controls: , and . turn the camera, - and = tilt it, 0 restores the game's
+// Controls: , and . turn the camera, - and = tilt it, 0 restores the camera's
 // angle. A controller's right stick does the same.
 #include "remaster_mode.h"
 
