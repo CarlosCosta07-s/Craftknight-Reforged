@@ -97,6 +97,7 @@ private:
     std::vector<std::pair<float, std::uint32_t>> order_;
     std::vector<Projected> projected_;
     std::vector<std::uint8_t> visible_;
+    std::vector<int> cloud_columns_;
     bool order_valid_ = false;
     float order_yaw_ = 0.0f, order_pitch_ = 0.0f;
     std::size_t order_rebuild_count_ = 0;
