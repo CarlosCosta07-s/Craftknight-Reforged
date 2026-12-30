@@ -93,7 +93,7 @@ int main() {
         test_palette(0x400, 0), test_oam(0x400, 0);
     const Hardware test_hardware{test_io.data(), test_vram.data(),
         test_palette.data(), test_oam.data()};
-    Location initial{256, 256, 0, 0, ground_hash, object_hash};
+    Location initial{256, 256, 0, 0, 0x12345678u, 0x87654321u};
     View test_view;
     test_view.scale = 2;
     test_view.yaw = 0.0f;
