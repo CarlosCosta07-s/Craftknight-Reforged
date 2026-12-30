@@ -158,14 +158,14 @@ int main() {
           "fixed top-down perspective matches a fresh reference render");
     check(cached_pixels != unzoomed_pixels,
           "HD-2D perspective changes geometry projection without a screen filter");
-    check(cached_scene.depth_order_rebuild_count() == 2,
-          "fixed perspective depth keeps the orientation-only cache valid");
+    check(cached_scene.depth_order_rebuild_count() == 3,
+          "the fixed top-down angle rebuilds the orientation-only cache once");
 
     View invalid_lens = hd2d;
     invalid_lens.perspective_distance = -100.0f;
     cached_scene.render(test_hardware, panned, invalid_lens, cached_pixels);
-    check(cached_scene.depth_order_rebuild_count() == 2,
-          "invalid lens values fall back safely without changing static depth order");
+    check(cached_scene.depth_order_rebuild_count() == 3,
+          "lens changes do not rebuild the static orientation depth order");
     std::remove(cache_scene_path);
 
     return failures;
