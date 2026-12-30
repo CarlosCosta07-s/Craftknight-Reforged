@@ -80,6 +80,8 @@ cmake -S . -B build/remaster-app -DCMAKE_BUILD_TYPE=Release -DGBARECOMP_ROM=/pat
 cmake --build build/remaster-app --target CraftknightRemaster --parallel
 ```
 
+No MSYS2/Windows, também existe o arquivo `BUILD-REMASTER-WINDOWS.bat`: arraste sua ROM USA para ele. Para Linux ou MSYS2, `BUILD_REMASTER=1 ./build.sh caminho/para/SummonNight2.gba` constrói o executável experimental. Sem essa variável, `build.sh` continua construindo somente `CraftknightReforged`.
+
 A opção fica desligada por padrão. O launcher ainda não oferece um seletor entre os dois executáveis; isso só será adicionado depois da validação de inicialização, renderização, fallback e compatibilidade dos saves. Se o remaster falhar, o executável Original Mode continua independente e disponível. Dentro do executável experimental, cenas sem reconstrução válida continuam mostrando o framebuffer original.
 
 Consulte **[docs/MODES_AND_ISOLATION.md](docs/MODES_AND_ISOLATION.md)** e **[docs/GRAPHICS_REMASTER.md](docs/GRAPHICS_REMASTER.md)** para as regras de separação e a direção gráfica.
