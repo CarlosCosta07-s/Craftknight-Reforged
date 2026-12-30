@@ -51,7 +51,7 @@ if grep -Eq 'mod_game_id|mod_owns_adaptive_view|GBA_MOD_CONSTRUCTOR|gba_mod_regi
     echo "Native PC regression: a built-in title feature still depends on the Mods catalog." >&2
     exit 1
 fi
-if ! grep -Fq 'opts.mod_game_id = "swordcraft2";' "$ROOT_DIR/src/main.cpp"; then
+if ! grep -Fq 'opts.mod_game_id = "swordcraft2";' "$ROOT_DIR/src/game_config.cpp"; then
     echo "Community Mods regression: the title package catalog is not enabled." >&2
     exit 1
 fi
@@ -83,6 +83,15 @@ if ! grep -Fq 'gba_title_function_entry' "$ENGINE_DIR/src/armv4t/runtime_arm.h" 
 fi
 if ! grep -Fq 'opts.adaptive_view_enabled_provider' "$ENGINE_DIR/src/runtime/runtime.cpp"; then
     echo "Native PC regression: the runtime does not consume the title-owned view setting." >&2
+    exit 1
+fi
+if grep -Eq 'src/remaster|remaster_mode' "$ROOT_DIR/src/main.cpp"; then
+    echo "Original Mode regression: remaster code is referenced by the stable entry point." >&2
+    exit 1
+fi
+if ! grep -Fq 'option(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP' "$ROOT_DIR/CMakeLists.txt" ||
+   ! grep -Fq 'SOURCES src/remaster/main.cpp' "$ROOT_DIR/CMakeLists.txt"; then
+    echo "Remaster isolation regression: the separate app target is missing." >&2
     exit 1
 fi
 if ! grep -Fq 'set(GBARECOMP_ENABLE_PIXEL_FILTERS OFF' "$ROOT_DIR/CMakeLists.txt"; then
