@@ -227,10 +227,10 @@ std::string guest_string(std::uint32_t address, int limit) {
 }
 
 std::string fit_text(std::string value, int px, int width) {
-    const std::string original = value;
-    while (!value.empty() && ui::text_width(value, px) > width) value.pop_back();
-    if (value.size() != original.size() && ui::text_width("...", px) <= width)
-        value += "...";
+    if (ui::text_width(value, px) <= width) return value;
+    while (!value.empty() && ui::text_width(value + "...", px) > width)
+        value.pop_back();
+    if (ui::text_width("...", px) <= width) value += "...";
     return value;
 }
 
