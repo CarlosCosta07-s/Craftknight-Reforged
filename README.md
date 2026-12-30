@@ -76,7 +76,7 @@ Os dois alvos geram o código recompilado a partir do mesmo `game.toml` e da ROM
 O remaster é opt-in e não participa da compilação padrão. Para gerar o executável experimental em uma configuração de desenvolvimento:
 
 ```sh
-cmake -S . -B build/remaster-app -DCMAKE_BUILD_TYPE=Release -DCRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP=ON
+cmake -S . -B build/remaster-app -DCMAKE_BUILD_TYPE=Release -DGBARECOMP_ROM=/path/to/your/SummonNight2.gba -DCRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP=ON
 cmake --build build/remaster-app --target CraftknightRemaster --parallel
 ```
 
