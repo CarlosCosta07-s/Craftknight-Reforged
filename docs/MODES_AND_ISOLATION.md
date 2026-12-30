@@ -52,12 +52,12 @@ If the experimental mode ever introduces actual gameplay-rule changes rather tha
 
 The experimental mode must be designed to fail safely:
 
-1. Validate renderer availability before switching.
+1. Validate renderer availability before the experimental executable begins presenting remastered scenes.
 2. Validate the current scene descriptor and all required assets before using the remaster scene.
 3. Keep the original framebuffer available as a complete fallback.
 4. Treat missing meshes, invalid scene coordinates, unsupported sprite projections, and resource allocation failures as remaster failures, not as permission to guess.
-5. Release only resources owned by the remaster module when disabling it.
-6. On any recoverable failure, switch presentation back to Original Mode without resetting the game or changing its canonical state.
+5. Release only resources owned by the remaster process when that executable exits.
+6. On any recoverable rendering failure, keep the original framebuffer visible inside the remaster executable, log the problem, and leave canonical game state untouched.
 7. Keep experimental logs and captures separate from normal-mode diagnostics.
 
 The process and core game must not depend on experimental GPU resources. If the renderer cannot create its context or render targets, the original renderer continues normally.
