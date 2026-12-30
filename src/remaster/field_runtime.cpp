@@ -33,6 +33,13 @@ std::uint32_t fnv1a(const std::uint8_t* data, std::size_t size) {
     return hash;
 }
 
+float camera_scale(const View& view) {
+    const float zoom = std::isfinite(view.zoom)
+                           ? std::clamp(view.zoom, 1.0f, 1.35f)
+                           : 1.0f;
+    return static_cast<float>(std::max(1, view.scale)) * zoom;
+}
+
 // Little-endian reader that fails once and stays failed.
 struct Reader {
     std::ifstream in;
