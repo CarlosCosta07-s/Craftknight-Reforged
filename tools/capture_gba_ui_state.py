@@ -121,6 +121,58 @@ def read_region(
     return bytes(result)
 
 
+def inspect_menu_list_records(iwram: bytes) -> list[dict[str, Any]]:
+    """Decode the four known GBA scrolling-list records from an IWRAM snapshot.
+
+    Offsets follow the read-only list contract documented in src/mouse_menu.cpp.
+    This reports structural state only; it does not guess item names or values.
+    """
+    base = 0x3190
+    stride = 0x18C
+    count = 4
+    required = base + (count - 1) * stride + 0x156
+    if len(iwram) < required:
+        raise ValueError(
+            f"IWRAM snapshot is {len(iwram)} bytes; menu-list records require {required}"
+        )
+
+    records: list[dict[str, Any]] = []
+    for index in range(count):
+        offset = base + index * stride
+        state = iwram[offset]
+        x_tiles = iwram[offset + 2]
+        y_tiles = iwram[offset + 3]
+        visible_rows = iwram[offset + 7]
+        first_item = int.from_bytes(iwram[offset + 0x0A:offset + 0x0C], "little")
+        cursor_row = iwram[offset + 0x0C]
+        item_count = int.from_bytes(iwram[offset + 0x154:offset + 0x156], "little")
+
+        active = (
+            state == 3
+            and x_tiles < 30
+            and y_tiles < 20
+            and 1 <= visible_rows <= 10
+            and 1 <= item_count <= 512
+        )
+        selected_index = first_item + cursor_row
+        selection_valid = active and first_item < item_count and selected_index < item_count
+
+        records.append({
+            "record_index": index,
+            "record_address": f"0x{0x03000000 + offset:08X}",
+            "state": state,
+            "x_tiles": x_tiles,
+            "y_tiles": y_tiles,
+            "visible_rows": visible_rows,
+            "first_item": first_item,
+            "cursor_row": cursor_row,
+            "item_count": item_count,
+            "active_candidate": active,
+            "selected_index": selected_index if selection_valid else None,
+        })
+    return records
+
+
 def capture(
     host: str,
     port: int,
@@ -136,6 +188,7 @@ def capture(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     client = DebugClient(host, port, timeout)
+    menu_lists: list[dict[str, Any]] | None = None
     try:
         screenshot_name = f"{clean}.png"
         if screenshot is None:
@@ -196,6 +249,7 @@ def capture(
                 "bytes": len(data),
                 "file": filename,
             }
+            menu_lists = inspect_menu_list_records(data)
 
         optional: dict[str, Any] = {}
         for key, command in (("ppu", "ppu_state"), ("registers", "get_registers")):
@@ -224,6 +278,7 @@ def capture(
             "format": "RGB PNG",
         },
         "regions": region_meta,
+        "menu_lists": menu_lists,
         "runtime_state": optional,
         "copyright_notice": (
             "Local diagnostic capture derived from the user's own game image. "
