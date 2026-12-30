@@ -33,11 +33,8 @@ std::uint32_t fnv1a(const std::uint8_t* data, std::size_t size) {
     return hash;
 }
 
-float camera_scale(const View& view) {
-    const float zoom = std::isfinite(view.zoom)
-                           ? std::clamp(view.zoom, 1.0f, 1.25f)
-                           : 1.0f;
-    return static_cast<float>(std::max(1, view.scale)) * zoom;
+float camera_pixel_scale(const View& view) {
+    return static_cast<float>(std::max(1, view.scale));
 }
 
 // Little-endian reader that fails once and stays failed.
@@ -217,7 +214,7 @@ void Scene::render(const Hardware& hardware, const Location& where, const View& 
     const float centre_x = where.camera_x + 120.0f + view.target_offset_x;
     const float centre_y = where.camera_y + 80.0f + view.target_offset_y;
     world(centre_x, centre_y, level_at(centre_x, centre_y), camera.target);
-    camera.pixels_per_unit = 8.0f * camera_scale(view);
+    camera.pixels_per_unit = 8.0f * camera_pixel_scale(view);
     camera.half_width = frame_width_ / 2.0f;
     camera.half_height = frame_height_ / 2.0f;
     camera.perspective_distance =
@@ -394,7 +391,7 @@ void Scene::draw_triangle(const Projected (&p)[3], const Triangle& triangle) {
 
 void Scene::draw_clouds(const Hardware& hardware, const View& view, const Camera& camera) {
     const int scroll_x = u16(hardware.io + 0x1C), scroll_y = u16(hardware.io + 0x1E);
-    const float render_scale = camera_scale(view);
+    const float render_scale = camera_pixel_scale(view);
     const float c40 = std::cos(40 * kRadians), s40 = std::sin(40 * kRadians);
     const int view_left = (240 - view.width) / 2;
 
