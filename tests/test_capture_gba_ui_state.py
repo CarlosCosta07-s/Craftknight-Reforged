@@ -146,6 +146,8 @@ class CaptureHelpersTests(unittest.TestCase):
                 (out_dir / "state-sample.iwram.bin").read_bytes()[0],
                 0x03,
             )
+            self.assertEqual(len(manifest["menu_lists"]), 4)
+            self.assertTrue(all(not item["active_candidate"] for item in manifest["menu_lists"]))
 
     def test_rejects_tcp_response_with_wrong_length(self):
         requests = []
