@@ -304,7 +304,8 @@ def build(map_dir: Path, area: Path, render: Path, out: Path, yaw_deg: float,
     if stones.any():
         shown = field_models.slab_model(
             painted_top, runs, rock_side.size,
-            lambda sx, sy, drop: world(sx, sy, -drop), emit(stone_textures, "stone"))
+            lambda sx, sy, drop: world(sx, sy, heights.at(min(sx, width - 1), min(sy, height - 1)) - drop),
+            emit(stone_textures, "stone"))
         # Painted pixels no wall covers stay on top, so nothing goes missing.
         top_pixels = stone_pixels.copy()
         top_pixels[shown & ~painted_top] = 0

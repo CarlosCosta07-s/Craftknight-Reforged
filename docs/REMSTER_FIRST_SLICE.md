@@ -417,7 +417,27 @@ sprites.
 **Clouds.** The game's sky layer supplies cloud shapes, placement and colours.
 Each bank is ray-marched as a soft volume at its own depth.
 
-Status: offline images of one area only. The models are made for a camera that
-turns up to about 45 degrees, not all the way round, there is no scene lighting
-or shadow, and nothing is connected to the game window. The CPU renderer is far
-too slow for play; the game needs a GPU version.
+**In the game.** `tools/pack_field_scene.py` bakes a built scene into one
+`.ckscene` file. The game loads every `remaster/*.ckscene` beside the executable
+and draws it with a CPU renderer (no video card needed; one core). F10 turns the
+mode on and off (off by default, the choice is saved), `,` and `.` turn the
+camera, `-` and `=` tilt it, `0` resets, and the right stick does both. The mode
+only reads game state. Menus, unknown areas and changed tilemaps show the
+original picture.
+
+```bash
+python tools/pack_field_scene.py \
+  --scene build/remaster-scenes/field-start/scene-a/scene.txt \
+  --capture build/ui-captures/field-start.json \
+  --area tools/remaster_areas/field-start.json \
+  --out build/remaster-scenes/field-start/field-start.ckscene
+```
+
+The scene must be built with `--shape-pitch 40`. The file holds pictures from
+the ROM: never commit or share it. `tools/remaster_field_bench.cpp` times the
+renderer from a capture; on one core of a cloud VM it took about 3 ms per frame
+at 720x480, and about 5 ms inside the game at 852x480. It has not been measured
+on an i3 notebook or on Windows.
+
+Status: one area only. The models are made for a camera that turns up to about
+45 degrees, and there is no scene lighting or shadow.

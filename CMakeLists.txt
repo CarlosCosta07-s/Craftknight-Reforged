@@ -14,7 +14,8 @@ gbarecomp_add_game(CraftknightReforged
     CONFIG game.toml
     WINDOW_TITLE "Craftknight Reforged"
     SOURCES src/main.cpp src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp src/command_menu.cpp
-            src/settings_menu.cpp src/community_mods_menu.cpp src/ui/ui_kit.cpp)
+            src/settings_menu.cpp src/community_mods_menu.cpp src/ui/ui_kit.cpp
+            src/remaster_mode.cpp src/remaster/field_runtime.cpp)
 
 # The shared launcher remains the source of truth for ROM, controller,
 # system-level settings, and Play behavior. Game-specific features stay in-game. Compile a generated copy of its ImGui translation

@@ -1,0 +1,90 @@
+// Real-time 2.5D view of a baked field scene, drawn entirely on the CPU.
+//
+// Reads the game's state and never writes it. The camera is orthographic, so
+// texturing is affine and a frame costs about as much as the pixels it covers.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace craftknight::field {
+
+// What one frame needs from the console, copied or borrowed by the caller.
+struct Hardware {
+    const std::uint8_t* io = nullptr;       // at least 0x60 bytes
+    const std::uint8_t* vram = nullptr;     // 0x18000 bytes
+    const std::uint8_t* palette = nullptr;  // 0x400 bytes
+    const std::uint8_t* oam = nullptr;      // 0x400 bytes
+};
+
+// Where the game is, taken from its own layer records.
+struct Location {
+    int map_width = 0, map_height = 0;
+    int camera_x = 0, camera_y = 0;
+    std::uint32_t ground_hash = 0, object_hash = 0;
+};
+
+// False unless both world layers of a field area are live.
+bool read_location(const std::uint8_t* io, const std::uint8_t* ewram,
+                   const std::uint8_t* iwram, Location& out);
+
+struct View {
+    float yaw = 0.0f;     // degrees, 0 = the game's own angle
+    float pitch = 40.0f;  // degrees from straight down
+    int scale = 3;        // output pixels per game pixel
+    int width = 240;      // game pixels across (284 for 16:9)
+};
+
+class Scene {
+public:
+    bool load(const std::string& path, std::string* error);
+    bool matches(const Location& where) const;
+    // Fills out with width*scale x 160*scale ARGB pixels.
+    void render(const Hardware& hardware, const Location& where, const View& view,
+                std::vector<std::uint32_t>& out);
+    std::size_t triangle_count() const { return triangles_.size(); }
+
+private:
+    struct Texture { int width = 0, height = 0; std::vector<std::uint32_t> argb; };
+    struct Vertex { float x, y, z, u, v; };
+    struct Triangle { std::uint16_t texture; Vertex vertex[3]; };
+    struct Cloud { int width = 0, height = 0, first_row = 0; float depth = 0;
+                   std::vector<std::uint32_t> argb; };  // premultiplied
+    struct Projected { float x, y, d; };
+    struct Camera {
+        float right[3], up[3], forward[3], target[3];
+        float pixels_per_unit, half_width, half_height;
+        Projected project(float x, float y, float z) const;
+    };
+
+    float level_at(float px, float py) const;
+    void world(float px, float py, float level, float out[3]) const;
+    void draw_clouds(const Hardware& hardware, const View& view, const Camera& camera);
+    void draw_triangle(const Projected (&p)[3], const Triangle& triangle);
+    void draw_actors(const Hardware& hardware, const Location& where, const View& view,
+                     const Camera& camera);
+    void draw_interface(const Hardware& hardware, const View& view);
+
+    int map_width_ = 0, map_height_ = 0;
+    std::uint32_t ground_hash_ = 0, object_hash_ = 0;
+    float stretch_ = 1.0f, rise_ = 1.0f;
+    int grid_width_ = 0, grid_height_ = 0;
+    std::vector<std::int16_t> levels_;
+    std::uint16_t palette_banks_ = 0;
+    std::uint32_t palette_total_[3]{};
+    std::uint8_t sky_[3]{};
+    std::vector<Texture> textures_;
+    std::vector<Triangle> triangles_;
+    std::vector<Cloud> clouds_;
+
+    // Per-frame buffers, kept to avoid allocating while playing.
+    int frame_width_ = 0, frame_height_ = 0;
+    std::uint32_t* colour_ = nullptr;
+    std::vector<float> depth_;
+    std::vector<std::pair<float, std::uint32_t>> order_;
+    std::vector<Projected> projected_;
+};
+
+}  // namespace craftknight::field

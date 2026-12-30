@@ -4,6 +4,7 @@
 #include "game_entry.h"
 #include "hard_mode.h"
 #include "mouse_menu.h"
+#include "remaster_mode.h"
 #include "settings_menu.h"
 #include "widescreen.h"
 
@@ -36,6 +37,7 @@ void configure_game(gbarecomp::RunOptions& opts, bool /*mobile*/) {
     craftknight::configure_command_menu(opts);
     craftknight::configure_settings_menu(opts);
     craftknight::configure_community_mods_menu(opts);
+    craftknight::configure_remaster_mode(opts);
     opts.launcher_expose_widescreen = false;
     opts.launcher_expose_adaptive_view = false;
 }

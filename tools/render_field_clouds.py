@@ -64,6 +64,50 @@ def load_sky(capture: Path):
     return cover[:, :PERIOD_X], blue, white, (hofs % PERIOD_X, vofs % 256)
 
 
+def noise_grid() -> np.ndarray:
+    return np.random.default_rng(7).random((64, 64, 64)).astype(np.float32)
+
+
+def cloud_banks(cover: np.ndarray) -> list:
+    """(top, bottom, depth, thickness, coverage, half thickness), nearest first."""
+    found = []
+    for top, bottom, depth, thickness in sorted(BANKS, key=lambda b: b[2]):
+        bank = np.zeros_like(cover)
+        bank[top:bottom] = cover[top:bottom]
+        # Feather the cut between banks.
+        fade = np.clip(np.minimum(np.arange(256) - top, bottom - np.arange(256)) / 6, 0, 1)
+        bank *= fade[:, None]
+        tiled = np.tile(bank, (1, 3))
+        inside = ndimage.distance_transform_edt(tiled > 0.06)[:, PERIOD_X:2 * PERIOD_X]
+        d = np.minimum(inside, thickness)
+        half = np.sqrt(d * (2 * thickness - d)).astype(np.float32)
+        found.append((top, bottom, depth, thickness, bank, half))
+    return found
+
+
+def march(colour, remaining, layer, index, sx, sy, z, length, grid, blue, white) -> None:
+    """Add one ray-march sample of a cloud bank to colour and remaining."""
+    _, _, _, thickness, bank, half = layer
+    shade = blue + 0.62 * (white - blue)
+    n = (value_noise(sx / 7, sy / 7, z / 7 + index * 11, grid) * 0.65 +
+         value_noise(sx / 3, sy / 3, z / 3, grid) * 0.35) - 0.5
+    xy = [(sy + n * 5) % 256, (sx + n * 7) % PERIOD_X]
+    amount = ndimage.map_coordinates(bank, xy, order=1, mode="grid-wrap")
+    limit = ndimage.map_coordinates(half, xy, order=1, mode="grid-wrap")
+    body = np.clip((limit * (1 + 1.3 * n) - np.abs(z)) / 3 + 0.3, 0, 1) * (amount > 0.02)
+    if not body.any():
+        return
+    # Full alpha along the view equals the painted coverage.
+    span = np.maximum(2 * limit, 3)
+    alpha = 1 - (1 - np.minimum(amount * 1.05, 0.97)) ** (body * length / span * 1.25)
+    # Thin air above a sample lets light in; buried samples sit in shade.
+    above = ndimage.map_coordinates(bank, [(xy[0] - 7) % 256, xy[1]], order=1, mode="grid-wrap")
+    light = np.clip(0.75 + 1.1 * (amount - above) - z / (8 * thickness) * 0.3, 0, 1)
+    sample = shade + light[:, None] * (white - shade)
+    colour += (remaining * alpha)[:, None] * sample
+    remaining *= 1 - alpha
+
+
 def render(frame: np.ndarray, capture: Path, map_dir: Path, yaw_deg: float,
            pitch_deg: float) -> np.ndarray:
     cover, blue, white, (hofs, vofs) = load_sky(capture)
@@ -91,48 +135,18 @@ def render(frame: np.ndarray, capture: Path, map_dir: Path, yaw_deg: float,
 
     colour = np.zeros((len(rows), 3), np.float32)
     remaining = np.ones(len(rows), np.float32)
-    grid = np.random.default_rng(7).random((64, 64, 64)).astype(np.float32)
-    shade = blue + 0.62 * (white - blue)
-    for index, (top, bottom, depth, thickness) in enumerate(sorted(BANKS, key=lambda b: b[2])):
-        bank = np.zeros_like(cover)
-        bank[top:bottom] = cover[top:bottom]
-        # Feather the cut between banks.
-        fade = np.clip(np.minimum(np.arange(256) - top, bottom - np.arange(256)) / 6, 0, 1)
-        bank *= fade[:, None]
-        tiled = np.tile(bank, (1, 3))
-        inside = ndimage.distance_transform_edt(tiled > 0.06)[:, PERIOD_X:2 * PERIOD_X]
-        radius = thickness
-        d = np.minimum(inside, radius)
-        half = np.sqrt(d * (2 * radius - d)).astype(np.float32)
-
+    grid = noise_grid()
+    for index, bank in enumerate(cloud_banks(cover)):
+        _, _, depth, thickness, _, _ = bank
         reach = thickness * 1.6 / 8
         start = (depth - reach - origin[:, 2]) / direction[2]
         step = 2 * reach / direction[2] / STEPS
         for i in range(STEPS):
             point = origin + np.outer(start + (i + 0.5) * step, direction)
-            map_x = point[:, 0] * 8 + map_w / 2
-            map_y = map_h / 2 - point[:, 1] * 8
-            sx = map_x - camera_x + hofs
-            sy = map_y - camera_y + vofs
-            z = (point[:, 2] - depth) * 8
-            n = (value_noise(sx / 7, sy / 7, z / 7 + index * 11, grid) * 0.65 +
-                 value_noise(sx / 3, sy / 3, z / 3, grid) * 0.35) - 0.5
-            xy = [(sy + n * 5) % 256, (sx + n * 7) % PERIOD_X]
-            amount = ndimage.map_coordinates(bank, xy, order=1, mode="grid-wrap")
-            limit = ndimage.map_coordinates(half, xy, order=1, mode="grid-wrap")
-            body = np.clip((limit * (1 + 1.3 * n) - np.abs(z)) / 3 + 0.3, 0, 1) * (amount > 0.02)
-            if not body.any():
-                continue
-            # Full alpha along the view equals the painted coverage.
-            span = np.maximum(2 * limit, 3)
-            alpha = 1 - (1 - np.minimum(amount * 1.05, 0.97)) ** (body * step * 8 / span * 1.25)
-            # Thin air above a sample lets light in; buried samples sit in shade.
-            above = ndimage.map_coordinates(bank, [(xy[0] - 7) % 256, xy[1]], order=1,
-                                            mode="grid-wrap")
-            light = np.clip(0.75 + 1.1 * (amount - above) - z / (8 * thickness) * 0.3, 0, 1)
-            sample = shade + light[:, None] * (white - shade)
-            colour += (remaining * alpha)[:, None] * sample
-            remaining *= 1 - alpha
+            sx = point[:, 0] * 8 + map_w / 2 - camera_x + hofs
+            sy = map_h / 2 - point[:, 1] * 8 - camera_y + vofs
+            march(colour, remaining, bank, index, sx, sy, (point[:, 2] - depth) * 8,
+                  step * 8, grid, blue, white)
 
     out = frame.copy()
     out[rows, cols] = np.clip(colour + remaining[:, None] * blue, 0, 255).astype(np.uint8)
