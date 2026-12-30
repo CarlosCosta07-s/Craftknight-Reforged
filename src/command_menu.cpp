@@ -45,7 +45,7 @@ constexpr Entry kMenu[kEntries] = {
     {"Quest Items", 2, 0, 371, "Look at the important items you carry."},
     {"Techniques", 2, 1, 408, "Review the techniques you know."},
     {"Bestiary", 2, 2, 445, "Records of the enemies you have met."},
-    {"Status", 1, 5, 514, "See your character in detail."},
+    {"Status", 1, 5, 514, "View your name, battle attributes, experience and money."},
     {"Options", 2, 3, 550, "Game, video, controls and difficulty settings."},
     {"Community Mods", 0, -1, 586, "Manage optional mods created by the community."},
 };
@@ -226,6 +226,14 @@ std::string guest_string(std::uint32_t address, int limit) {
     return out;
 }
 
+std::string fit_text(std::string value, int px, int width) {
+    const std::string original = value;
+    while (!value.empty() && ui::text_width(value, px) > width) value.pop_back();
+    if (value.size() != original.size() && ui::text_width("...", px) <= width)
+        value += "...";
+    return value;
+}
+
 void compose() {
     using ui::Align;
     ui::background();
@@ -321,7 +329,8 @@ void compose_status() {
     const std::string name = guest_string(kCharacter + 4, 10);
     ui::framed(64, 454, 442, 92, ui::kCream, ui::kGold);
     ui::text(88, 482, 25, "Name", ui::kRed);
-    ui::text(88, 518, 38, name.empty() ? "Unknown" : name, ui::kInk, Align::Left, true);
+    ui::text(88, 518, 38, fit_text(name.empty() ? "Unknown" : name, 38, 394),
+             ui::kInk, Align::Left, true);
 
     ui::text(594, 128, 30, "BATTLE ATTRIBUTES", ui::kRed);
     const auto stat = [](int x, const char* label, std::uint32_t value) {
@@ -345,11 +354,11 @@ void compose_status() {
     const std::string place = guest_string(kPlace, 40);
     ui::framed(594, 442, 386, 104, ui::kCream, ui::kGold);
     ui::text(620, 474, 25, "Current area", ui::kRed);
-    ui::text(620, 514, 32, place.empty() ? "Unknown" : place, ui::kInk);
+    ui::text(620, 514, 32, fit_text(place.empty() ? "Unknown" : place, 32, 338), ui::kInk);
 
     ui::framed(994, 442, 214, 104, ui::kCream, ui::kGold);
     ui::text(1018, 474, 25, "Money", ui::kRed);
-    ui::text(1184, 514, 32, std::to_string(bus_read_u32(kMoney)) + " b",
+    ui::text(1184, 514, 28, fit_text(std::to_string(bus_read_u32(kMoney)) + " b", 28, 166),
              ui::kInk, Align::Right);
 
     ui::text(56, 660, 30, "Live character summary. Original game data is unchanged.", ui::kInk);
