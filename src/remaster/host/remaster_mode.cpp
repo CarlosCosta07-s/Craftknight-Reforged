@@ -3,8 +3,8 @@
 // only; unsupported scenes keep the authentic original framebuffer.
 //
 // Scenes are read from remaster/*.ckscene beside the executable.
-// Controls: ,/. orbit, -/= adjust elevation, [/] zoom, 0 reset; hold the middle
-// mouse button and drag to orbit, use the wheel to zoom, or use the right stick.
+// Exploration keeps a fixed cardinal top-down composition with a mild
+// perspective lens. [/] or the mouse wheel adjust zoom; 0 restores the view.
 #include "remaster_mode.h"
 
 #include "command_menu.h"
@@ -45,7 +45,6 @@ remaster::CameraRig g_camera;
 field::Scene* g_camera_scene = nullptr;
 bool g_camera_initialized = false;
 bool g_reset_camera = false;
-float g_mouse_delta_x = 0.0f, g_mouse_delta_y = 0.0f;
 float g_zoom_impulse = 0.0f;
 int g_scale = 3;
 double g_average_ms = 0.0;
@@ -90,24 +89,12 @@ int watch(void*, SDL_Event* event) {
     if (event->type == SDL_KEYDOWN && !event->key.repeat &&
         event->key.keysym.scancode == SDL_SCANCODE_0) {
         g_reset_camera = true;
-    } else if (event->type == SDL_MOUSEMOTION &&
-               (event->motion.state & SDL_BUTTON_MMASK) != 0) {
-        g_mouse_delta_x += static_cast<float>(event->motion.xrel);
-        g_mouse_delta_y += static_cast<float>(event->motion.yrel);
     } else if (event->type == SDL_MOUSEWHEEL) {
         const float direction =
             event->wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
         g_zoom_impulse += direction * static_cast<float>(event->wheel.y);
     }
     return 1;
-}
-
-float normalized_axis(Sint16 raw) {
-    const float value = static_cast<float>(raw) / 32767.0f;
-    const float magnitude = std::fabs(value);
-    constexpr float dead_zone = 0.18f;
-    if (magnitude <= dead_zone) return 0.0f;
-    return std::copysign((magnitude - dead_zone) / (1.0f - dead_zone), value);
 }
 
 float camera_delta_seconds() {
@@ -127,31 +114,11 @@ const remaster::CameraPose& move_camera(float delta_seconds,
                                          const field::Location& where) {
     remaster::CameraInput input;
     const Uint8* keys = SDL_GetKeyboardState(nullptr);
-    if (keys[SDL_SCANCODE_COMMA]) input.orbit_x -= 1.0f;
-    if (keys[SDL_SCANCODE_PERIOD]) input.orbit_x += 1.0f;
-    if (keys[SDL_SCANCODE_MINUS]) input.orbit_y -= 1.0f;
-    if (keys[SDL_SCANCODE_EQUALS]) input.orbit_y += 1.0f;
     if (keys[SDL_SCANCODE_LEFTBRACKET]) input.zoom_rate -= 1.0f;
     if (keys[SDL_SCANCODE_RIGHTBRACKET]) input.zoom_rate += 1.0f;
-
-    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
-        SDL_GameController* pad =
-            SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
-        if (!pad) continue;
-        input.orbit_x += normalized_axis(
-            SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTX));
-        input.orbit_y += normalized_axis(
-            SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTY));
-    }
-    input.orbit_x = std::clamp(input.orbit_x, -1.0f, 1.0f);
-    input.orbit_y = std::clamp(input.orbit_y, -1.0f, 1.0f);
-    input.mouse_delta_x = g_mouse_delta_x;
-    input.mouse_delta_y = g_mouse_delta_y;
     input.zoom_impulse = g_zoom_impulse;
     input.reset = g_reset_camera;
 
-    g_mouse_delta_x = 0.0f;
-    g_mouse_delta_y = 0.0f;
     g_zoom_impulse = 0.0f;
     g_reset_camera = false;
 
@@ -199,8 +166,6 @@ void draw_picture(gbarecomp::HostOverlay* overlay) {
     if (command_menu_visible() || settings_menu_visible() || community_mods_menu_visible()) {
         // Do not let mouse input gathered over a menu rotate/zoom the field
         // when returning to gameplay.
-        g_mouse_delta_x = 0.0f;
-        g_mouse_delta_y = 0.0f;
         g_zoom_impulse = 0.0f;
         g_reset_camera = false;
         g_last_camera_tick = SDL_GetPerformanceCounter();
@@ -214,6 +179,7 @@ void draw_picture(gbarecomp::HostOverlay* overlay) {
     view.zoom = camera.zoom;
     view.target_offset_x = camera.follow_offset_x;
     view.target_offset_y = camera.follow_offset_y;
+    view.perspective_distance = 180.0f;
     view.width = features::widescreen() ? 284 : 240;
     view.scale = overlay->drawable_height() < 480 ? 2 : g_scale;
     const field::Hardware hardware{g_frame.io.data(), g_frame.vram.data(), g_frame.palette.data(),
