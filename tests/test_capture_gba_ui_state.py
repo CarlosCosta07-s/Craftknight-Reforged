@@ -13,6 +13,7 @@ from tools.capture_gba_ui_state import (
     DebugClient,
     capture,
     decode_hex_response,
+    inspect_menu_list_records,
     read_region,
     safe_label,
 )
@@ -30,6 +31,33 @@ class CaptureHelpersTests(unittest.TestCase):
             decode_hex_response({"data": "0"})
         with self.assertRaises(ValueError):
             decode_hex_response({"data": "zz"})
+
+    def test_inspects_active_gba_menu_list_records_without_guessing_items(self):
+        iwram = bytearray(32 * 1024)
+        record = 0x3190
+        iwram[record] = 3
+        iwram[record + 2] = 4
+        iwram[record + 3] = 5
+        iwram[record + 7] = 6
+        iwram[record + 0x0A:record + 0x0C] = (12).to_bytes(2, "little")
+        iwram[record + 0x0C] = 2
+        iwram[record + 0x154:record + 0x156] = (30).to_bytes(2, "little")
+
+        records = inspect_menu_list_records(bytes(iwram))
+        self.assertEqual(len(records), 4)
+        self.assertTrue(records[0]["active_candidate"])
+        self.assertEqual(records[0]["record_address"], "0x03003190")
+        self.assertEqual(records[0]["visible_rows"], 6)
+        self.assertEqual(records[0]["first_item"], 12)
+        self.assertEqual(records[0]["cursor_row"], 2)
+        self.assertEqual(records[0]["item_count"], 30)
+        self.assertEqual(records[0]["selected_index"], 14)
+        self.assertFalse(records[1]["active_candidate"])
+        self.assertIsNone(records[1]["selected_index"])
+
+    def test_rejects_iwram_snapshot_that_cannot_contain_all_menu_records(self):
+        with self.assertRaises(ValueError):
+            inspect_menu_list_records(bytes(0x3190))
 
     def test_debug_client_and_chunked_reads(self):
         requests = []
