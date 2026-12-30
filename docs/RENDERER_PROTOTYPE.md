@@ -45,12 +45,12 @@ following and controlled zoom—not from rotating the map.
 - **Following:** the host camera smoothly follows the authoritative GBA scroll
   with a two-map-pixel dead zone. Large scroll discontinuities snap instead
   of dragging the previous room's camera across a transition.
-- **Controls:** `[` / `]` and the mouse wheel provide gradual zoom; `0`
-  eases back to 1.0x. No mouse orbit or right-stick camera rotation is bound,
-  so those inputs remain available to the game.
-- **Bounds:** zoom is limited to 1.0x..1.25x. Zoom-out below the original
-  composition is intentionally unavailable until map-edge visibility has been
-  verified for each scene.
+- **Controls:** camera framing is fixed. There is no user zoom, reset,
+  orbit or right-stick camera control; mouse, wheel, keyboard and controller
+  inputs are left to the game's own controls.
+- **Framing:** the scene uses one calibrated composition per camera profile.
+  It does not dynamically magnify or shrink the map, so walkable routes and
+  scene edges remain consistent while the player moves.
 - **Isolation:** this camera is compiled only into `CraftknightRemaster`.
   It is suspended while native menus are open and never writes game memory,
   changes collision, or alters Original Mode controls.
