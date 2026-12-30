@@ -202,8 +202,12 @@ persistence policy, and a test before it appears in the menu.
   candidate blocks; relative-offset tables and computed addresses are not
   covered by that heuristic.
 - Local TCP capture, palette-aware BG/OBJ reconstruction, and a menu/asset map
-  template are in the repository. No live capture from a running game session
-  has been recorded here yet.
+  template are in the repository. The capture manifest can now decode the four
+  known scrolling-list records from IWRAM: active candidate, tile position,
+  visible-row count, first visible item, cursor row, item count, and selected
+  index when its bounds are valid. This is structural metadata only; it does
+  not identify item names, icons, equipment slots, quantities, or attributes.
+  No live capture from a running game session has been recorded here yet.
 - The Python suite contains 19 unit tests across LZ77, tile decoding, TCP
   chunked reads, BGR555 backgrounds, and regular OBJ rendering. The suite is
   available through the CMake target `CraftknightAssetToolTests`; it has not
