@@ -2,54 +2,49 @@
 
 ## Product decision
 
-Craftknight Reforged will offer two ways to play the same game:
+Craftknight Reforged will ship two independent executable targets for the same game:
 
 1. **Original Mode** — the existing port and its current presentation. This is the stable, default mode and must remain available throughout development.
 2. **Experimental Remaster Mode** — the optional 2.5D presentation described in [GRAPHICS_REMASTER.md](GRAPHICS_REMASTER.md). It is experimental and must never replace or silently modify Original Mode.
 
-The remaster is a separate presentation mode, not a replacement release and not a reason to remove the current port. Both modes initially run the same original game logic and rules. The difference is how the game is presented.
+The remaster is a separate application, not a replacement release and not a reason to remove the current port. Both executables are generated from the same game configuration and share the same gameplay source; the remaster target adds its own presentation host. The game logic must not be forked or independently reimplemented.
 
 ## Non-negotiable isolation rules
 
 - Original Mode remains the default on new installations.
 - Original Mode must keep its existing renderer, GBA framebuffer composition, scene behavior, controls, game timing, save handling, and current settings.
 - Experimental Remaster Mode is opt-in and starts only after the player explicitly selects it.
-- No remaster-only renderer, shader, camera, asset manifest, lighting system, or scene reconstruction code may be required by Original Mode.
+- No remaster-only renderer, shader, camera, asset manifest, lighting system, scene reconstruction code, header, or runtime hook may be compiled into the Original Mode executable.
 - The experimental renderer must live behind a separate module/backend boundary. It may observe approved game state, but it must not own or mutate the canonical GBA bus, CPU, PPU state, collision data, scripts, timers, input state, or save data.
 - Remaster-specific state (scene caches, meshes, textures, lights, camera interpolation, render targets, and diagnostics) is local presentation state. It is not serialized into original save files or save states.
 - If a scene is unsupported, its map data is incomplete, its resources cannot be loaded, or the experimental renderer reports an error, the remaster path must fail closed and display the authentic original frame.
-- A failed or disabled experimental renderer must not prevent Original Mode from starting.
+- A failed build, launch, or renderer initialization in the experimental executable must not prevent Original Mode from building or starting.
 - No experimental setting may silently change Original Mode settings or the player's existing progress.
 
 ## Renderer boundary
 
-The stable path remains:
+The stable executable remains:
 
-`Original game logic → existing GBA PPU → existing host presentation`
+`CraftknightReforged → original game logic → existing GBA PPU → original host presentation`
 
-The remaster path is separate:
+The experimental executable is built independently:
 
-`Original game logic → read-only presentation snapshot → experimental 2.5D renderer → remaster compositor`
+`CraftknightRemaster → same original game logic → read-only presentation snapshot → remaster host → experimental 2.5D renderer`
 
-The two paths share only the authoritative game execution and explicitly approved read-only observations. The experimental path cannot write values back into the game simulation.
+The shared source of gameplay truth is compiled into each executable. The remaster host is linked only into `CraftknightRemaster`; it cannot write values back into the game simulation. The renderer may read approved frame data and present a reconstructed scene, with the original framebuffer retained as an in-process fallback for unsupported scenes.
 
-The renderer selector is the only point where the displayed presentation path changes:
-
-- `original`: use the existing renderer exactly as the current stable port does.
-- `experimental_remaster`: request the remaster renderer; if it is unavailable or fails validation, return to the original framebuffer and report a presentation warning.
-
-Avoid duplicating or forking the game simulation. The project should not maintain two divergent copies of the game's CPU, event, collision, battle, inventory, or save logic.
+The future launcher choice will start one executable or the other. It will not switch renderers inside a running process. Avoid maintaining two divergent copies of the game's CPU, event, collision, battle, inventory, or save logic.
 
 ## Mode selection and persistence
 
-When the experimental renderer is ready for interactive testing, offer the choice in the game's own launcher/settings flow:
+When the experimental executable is ready for player-facing testing, the launcher will expose two separate launch actions:
 
-- **Original Mode (Recommended / Default)**
-- **Experimental Remaster Mode (Experimental)**
+- **Play Original** — starts `CraftknightReforged` and remains the default.
+- **Play Remaster (Experimental)** — starts `CraftknightRemaster`.
 
-The selection is a host-side presentation preference, independent from the game's progress save. It must be possible to return to Original Mode without modifying the game save or reinstalling.
+The launcher must never expose a remaster action when that executable is absent or has not passed its startup and fallback checks. It must not silently replace the stable executable. The player can return to Original Mode by launching its separate executable.
 
-Do not expose the option before there is a real working remaster backend and a reliable fallback. A placeholder toggle is not acceptable.
+Do not expose the option before the remaster application has a working backend, reliable fallback, and verified save-path compatibility. A placeholder toggle is not acceptable.
 
 If the experimental mode ever introduces actual gameplay-rule changes rather than presentation changes, those changes require a separately reviewed design and separate save compatibility/profile policy. The initial 2.5D remaster must not change gameplay rules.
 
@@ -69,47 +64,30 @@ The process and core game must not depend on experimental GPU resources. If the 
 
 ## Repository layout boundary
 
-The experimental implementation should be added under a dedicated directory, for example:
+The experimental implementation lives under `src/remaster/`, including its own `main.cpp` and `host/` adapter. It owns scene manifests, asset metadata, camera, geometry, materials, lighting, sprite compositor, and renderer lifecycle. The stable `src/main.cpp` must not include remaster headers or register remaster callbacks.
 
-`src/remaster/`
-
-It should own its scene manifests, asset metadata, camera, geometry, materials, lighting, sprite compositor, and renderer lifecycle. Existing original-mode source files should receive only a narrow, reviewed dispatch seam when integration becomes necessary.
-
-Keep experimental build targets or feature flags disabled by default until the remaster can be tested without affecting the stable path. Do not make the original executable depend on generated remaster assets to boot.
+Keep `CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP` disabled by default. The stable executable must not compile or link any file from `src/remaster/` and must not depend on generated remaster assets to boot. The offline renderer/test target remains independently optional.
 
 The existing `src/` game hooks and GBA runtime path remain the stable foundation. Existing asset-audit tools may be reused as read-only discovery utilities; remaster-generated geometry and local ROM-derived working files remain in ignored `build/` directories.
 
 ## Test gates before enabling the mode selector
 
+- The Original Mode target builds without compiling or linking any remaster module.
 - Original Mode boots and plays with no experimental renderer initialized.
 - Original Mode output, controls, gameplay, save/load, and frame timing match the established baseline.
-- Experimental Mode can be entered and exited without restarting or resetting game progress, once the integration supports safe live switching.
+- The Remaster target builds and launches as a separate process; failure to build or launch it does not affect Original Mode.
 - Missing or invalid experimental assets always show the original frame.
 - Deliberately forcing an experimental renderer initialization failure does not prevent Original Mode from booting.
 - Deliberately forcing a remaster scene failure returns to Original Mode without changing canonical game state.
-- Save files and save states remain compatible when switching between the two presentation modes.
+- Both executables resolve the same default ROM-adjacent save and state files; custom launcher save paths are also verified before release.
 - The experimental module can be disabled or removed without deleting or rewriting Original Mode files.
 
 ## Current implementation status
 
-Original Mode remains the stable implemented mode and is not linked to the
-experimental renderer. The separate C++ CPU reference now includes the
-presentation contract, mesh/sprite renderer, surface shading, validated BG/
-OBJ texture and tilemap catalogs, flat tilemap mesh generation, and calibrated
-scene assembly. A unified depth/composition buffer keeps true 3D camera depth
-primary and applies GBA BG/OBJ priorities only at equal depth. All remaster
-transforms are explicit inputs; screen-to-ground axes may be anisotropic or
-oblique, while sprite texel size remains an independent uniform scale. The
-tools do not guess screen-to-world scale or terrain height.
+Original Mode is the stable executable. Its entry point and CMake source list contain no remaster host, and the default build does not create the experimental application.
 
-An offline CPU preview executable now accepts validated texture/tilemap
-catalogs plus a strict calibration file and writes a PPM under ignored
-`build/`. This is a development tool only; it is not connected to SDL, the
-game runtime, or a player-visible mode selector.
-The isolated pipeline passed nine CTest suites and 111 Python tests on commit
-`01cfa4f`. This does not make the remaster a running in-game mode: there is
-still no GPU/deferred backend, game-window/runtime integration, live scene
-snapshot bridge, complete 3D room reconstruction, or fallback validation
-inside the actual game. The player mode selector must remain hidden until those
-integration gates pass. Original Mode remains the default and must not depend
-on generated remaster assets.
+The repository now has an opt-in `CraftknightRemaster` executable with its own `src/remaster/main.cpp` entry point. It reuses the shared title configuration and gameplay source but links `src/remaster/host/remaster_mode.cpp` and the remaster field runtime only into that target. The build option `CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP` is OFF by default. Automated source-level tests check that the stable target stays free of remaster modules.
+
+The separate C++ CPU reference still contains the presentation contract, mesh/sprite renderer, surface shading, validated BG/OBJ texture and tilemap catalogs, flat tilemap mesh generation, and calibrated scene assembly. An offline preview accepts validated catalogs and calibration files. The previously reported isolated pipeline test result (nine CTest suites and 111 Python tests on commit `01cfa4f`) refers to that earlier renderer state; it is not evidence that the new executable has built or run.
+
+The new executable boundary is an architectural step, not a completed remaster release. The game-window path still needs live scene capture verification, a production GPU backend, broader 3D room reconstruction, reliable fallback checks, and save compatibility tests across both executables. The launcher selector remains hidden until those gates pass. Original Mode continues to build and run independently.
