@@ -80,8 +80,25 @@ int main() {
         };
         for (const auto& vertex : vertices)
             for (float value : vertex) put(value);
-        const std::uint16_t cloud_count = 0;
+        const std::uint16_t cloud_count = 1;
+        const std::uint16_t cloud_width = 16, cloud_height = 8;
+        const std::int16_t cloud_first_row = 0;
+        const float cloud_depth = 24.0f;
         put(cloud_count);
+        put(cloud_width);
+        put(cloud_height);
+        put(cloud_first_row);
+        put(cloud_depth);
+        std::vector<std::uint8_t> cloud_rgba(
+            static_cast<std::size_t>(cloud_width) * cloud_height * 4u);
+        for (std::size_t pixel = 0; pixel < cloud_rgba.size(); pixel += 4) {
+            cloud_rgba[pixel + 0] = 180;
+            cloud_rgba[pixel + 1] = 210;
+            cloud_rgba[pixel + 2] = 255;
+            cloud_rgba[pixel + 3] = 220;
+        }
+        out.write(reinterpret_cast<const char*>(cloud_rgba.data()),
+                  static_cast<std::streamsize>(cloud_rgba.size()));
         check(static_cast<bool>(out), "synthetic cache scene is written");
     }
 
