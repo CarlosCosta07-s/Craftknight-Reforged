@@ -10,12 +10,21 @@ set(GBARECOMP_ENABLE_PIXEL_FILTERS OFF CACHE BOOL "No package-based pixel filter
 
 include("${GBARECOMP_ROOT}/cmake/GbaGame.cmake")
 
+set(CRAFTKNIGHT_COMMON_TITLE_SOURCES
+    src/hard_mode.cpp
+    src/widescreen.cpp
+    src/mouse_menu.cpp
+    src/command_menu.cpp
+    src/settings_menu.cpp
+    src/community_mods_menu.cpp
+    src/ui/ui_kit.cpp
+)
+
+# Stable executable: Original Mode only. Do not add files from src/remaster here.
 gbarecomp_add_game(CraftknightReforged
     CONFIG game.toml
     WINDOW_TITLE "Craftknight Reforged"
-    SOURCES src/main.cpp src/hard_mode.cpp src/widescreen.cpp src/mouse_menu.cpp src/command_menu.cpp
-            src/settings_menu.cpp src/community_mods_menu.cpp src/ui/ui_kit.cpp
-            src/remaster_mode.cpp src/remaster/field_runtime.cpp)
+    SOURCES src/main.cpp src/game_config.cpp ${CRAFTKNIGHT_COMMON_TITLE_SOURCES})
 
 # The shared launcher remains the source of truth for ROM, controller,
 # system-level settings, and Play behavior. Game-specific features stay in-game. Compile a generated copy of its ImGui translation
@@ -152,6 +161,32 @@ target_include_directories(CraftknightReforged PRIVATE
     "${GBARECOMP_ROOT}/src/runtime"
     "${RECOMP_UI_ROOT}/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/recomp-ui/src/third_party")
+
+# Separate experimental application. This target recompiles the same game
+# configuration into its own executable and links the remaster host only here.
+# It is OFF by default; normal builds produce only the stable Original Mode app.
+option(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP
+    "Build the separate Experimental Remaster application" OFF)
+
+if(CRAFTKNIGHT_BUILD_EXPERIMENTAL_REMASTER_APP)
+    gbarecomp_add_game(CraftknightRemaster
+        CONFIG game.toml
+        WINDOW_TITLE "Craftknight Reforged - Experimental Remaster"
+        SOURCES src/remaster/main.cpp src/game_config.cpp
+                ${CRAFTKNIGHT_COMMON_TITLE_SOURCES}
+                src/remaster/host/remaster_mode.cpp
+                src/remaster/field_runtime.cpp)
+
+    target_sources(CraftknightRemaster PRIVATE "${UI_FONT_HEADER}")
+    target_include_directories(CraftknightRemaster PRIVATE
+        src src/ui src/remaster
+        "${CMAKE_CURRENT_BINARY_DIR}/ui-generated"
+        "${GBARECOMP_ROOT}/src/runtime"
+        "${RECOMP_UI_ROOT}/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/recomp-ui/src/third_party")
+    target_compile_definitions(CraftknightRemaster PRIVATE
+        CRAFTKNIGHT_EXPERIMENTAL_REMASTER_APP=1)
+endif()
 
 # Pixel filtering remains nearest-neighbour in the native PC renderer.
 
